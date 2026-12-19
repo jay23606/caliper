@@ -142,9 +142,6 @@ DOCS_ONLY_PREFIXES = (
     "site/",
     "docs-theme/",
     "docs/",
-    "design/",
-    "roadmap/",
-    "candidates/",
 )
 
 # Only docs.yml runs the docs reference checker and its test, and docs.yml runs no native job.
