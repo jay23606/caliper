@@ -2,12 +2,69 @@
 
 Caliper tests use doctest, pytest, and Playwright across native C++, Caliper Py, Caliper JS, and shader targets. The native test sources live in `tests/` and module `tests/` directories under `src/`.
 
+## Test Suite Design
+
+This section states the target design of the test suite, and the suite today does not meet it yet. A first count on `main` on 19 December 2026 found 599 test files, and 23 of them have more than 2,000 lines. The same count found 189 sleep calls in 98 files and 79 lines with a numeric wait or time limit in 43 files. The entries of the [Plan](../roadmap/plan.md) bring the suite to this design. [Old Tests](#old-tests) states the rules until then.
+
+### Test Structure
+
+Tests follow the layers of [System Architecture](system-architecture.md#layers). A module keeps its unit tests in `src/<layer>/<module>/tests/`, and each module has one test target. Tests that span modules sit in one folder for each kind under `tests/`: `commands/`, `interface/`, `acceptance/` and `install/`. Shared fixtures sit only in `support/` under `tests/`, and no test file sits loose at the top of `tests/`. Caliper Py and Caliper JS keep their tests, of the same kinds, in a tests folder beside their sources. The design has no shared test executable, thus the cases of `caliper_tests` move to the test targets of their modules.
+
+### Test Kinds
+
+Each test has one of four kinds, and its kind sets what the test can do:
+
+- **Unit test.** It tests one module and uses only that module and the layers below it. It starts no process, opens no window and uses no network. It writes only to a temporary folder.
+- **Command-level test.** It submits commands to a headless session and waits for the event that proves the result. It includes no app code, opens no window and reads no log text.
+- **Interface test.** It covers only focus, input or pixels, and it states which of the three it covers. It can start the hidden app and use the GPU. It does not test a behavior that a command-level test can prove.
+- **Real-model acceptance.** It follows the path that a person uses on a real model: the app, the real demo model and the real interface. Synthetic fixtures do not replace it. It has two uses, and both stay. Before each merge, the [real-model gate](#local-real-model-gate) runs it. Each plan entry ends with a demo on the real model, and the project owner judges that demo.
+
+The package and install checks, such as `caliper_sdk_install`, sit in `install/` under `tests/`.
+
+### Design Rules
+
+These rules apply to every test of the design, and a new or changed test keeps them today. Until `support/` exists under `tests/`, shared fixtures stay in their current folders:
+
+- **One behavior.** A test proves one behavior that a person or a format relies on, and its name states that behavior. It survives a refactor. A numeric bound in a test cites its source in a comment.
+- **Events, not time.** A test is deterministic. It waits for the event, output line or published state that proves the behavior. It has no time limit, sleep, retry, frame count or speed check, and it never fails because a computer is slow.
+- **No timed waits.** The support library offers no wait that takes a time. The only time guard is the job limit of CI.
+- **Shared fixtures.** Shared fixtures live only in `support/` under `tests/`.
+- **No repeats.** No test repeats another test. A new check extends the existing test of its behavior.
+- **Product code rules.** Tests follow the names, the style and the size limit of product code, as [Code Conventions](code-conventions.md#file-size-unused-code-and-repeated-code) states.
+- **Deletion.** A change deletes a test only when the test repeats another test or guards no behavior. The pull request says which of the two applies.
+
+### Skip Reports
+
+A required GPU or real-model test that cannot run reports "not run" or fails. It never counts as a pass. A check in CI fails when a required suite reports a skip as a pass. Today [GPU Tests](#gpu-tests) gives the skip convention of the native GPU suites, and `scripts/ctest_summary.py` lists each skip as not run in the CI summary.
+
+### Sanitizer Runs
+
+In the design, the unit and command-level suites run under ASan, UBSan and TSan on Linux with no window. A Mac sanitizer job keeps ASan and UBSan for the Mac platform files and the Metal backend. That job runs when a change touches the platform folders of `core` and `app` or the Metal backend file in `compute`. Thus the code that the Mac demo depends on keeps its memory checks. Today all sanitizer jobs run on macOS, as [Sanitizers and Thread Safety](#sanitizers-and-thread-safety) describes.
+
+### Design Checks
+
+The checks in the table hold the design in CI. None of them runs in CI today, and the plan entry in the last column adds each one:
+
+| Check | Fails When | Plan Entry |
+|---|---|---|
+| Time scan | Test code calls a sleep or sets a numeric time limit. Ruff's banned-API rule checks Python, the Playwright lint rule `no-wait-for-timeout` checks web tests, and a repository check script checks C++. | [One Command Path](../roadmap/plan.md#one-command-path) |
+| Boundary checks | A test target includes, imports or links code against the layer order | [Enforced Boundaries](../roadmap/plan.md#enforced-boundaries) |
+| Line count | A test file has more than 2,000 lines | [Enforced Boundaries](../roadmap/plan.md#enforced-boundaries) |
+| Repeated-code scan | jscpd finds more repeated lines in tests than the measured level | [One Name per Concept](../roadmap/plan.md#one-name-per-concept) |
+| Retry scan | A workflow or the test setup adds a retry or repeat option | [One Command Path](../roadmap/plan.md#one-command-path) |
+| Interface driver check | A test outside `interface/` under `tests/` uses the scripted interface drivers, `CALIPER_TEST_UI` and `CALIPER_TEST_BLUEPRINT_UI` | [One Command Path](../roadmap/plan.md#one-command-path) |
+| Skip check | A required suite reports a skip as a pass | [One Command Path](../roadmap/plan.md#one-command-path) |
+
+Parts of the skip check exist today. The sanitizer jobs fail on a JUnit file in which every test skipped. The acceptance steps of the `macos` job fail on a skip for any reason except a missing Metal device.
+
+### Old Tests
+
+An old test that fails with no relation to a change does not stop that change. The plan entries replace or rewrite the old tests under this design. Until then, older tests still carry time limits. The acceptance drivers take a limit (`--limit-s`), and the Playwright configuration stops a test after 60 seconds. Some native waits scale with `CALIPER_TEST_TIMEOUT_SCALE`. These limits are the present state, and [One Command Path](../roadmap/plan.md#one-command-path) removes them.
+
 ## Test Rules
 
-These rules apply to every new and changed test. [Code Conventions](code-conventions.md#file-placement-and-includes) states where a test file goes.
+These rules apply to every new and changed test, together with the [Design Rules](#design-rules):
 
-- **One behavior.** A test states one behavior that a person or a format relies on. It survives a refactor, and it extends an existing test when one covers the same behavior. A numeric bound in a test cites its source in a comment.
-- **Events, not time.** A test waits for the event, output line or published state that proves the behavior. It has no deadline, sleep, margin, frame count or speed check, and it never fails because a computer is slow. The only time guard is the job limit of CI. Older tests still carry wait limits, such as driver limits and frame counts, and a change to such a test removes its limit.
 - **Headless runs.** A test never shows or focuses a window. It uses the hidden app (`--hidden`), hidden test windows and headless browsers.
 - **Offline agents.** A test that starts Caliper AI or another agent sidecar sets `CALIPER_AGENT_OFFLINE=1` and never reaches the network interface of a real model.
 - **Own data folder.** Every test, preview and manual run of a test binary uses its own `CALIPER_DATA_DIR`, as [Test Data Location](#test-data-location) describes.
@@ -16,8 +73,6 @@ These rules apply to every new and changed test. [Code Conventions](code-convent
 - **Small case first.** A test of large data first runs on a small case. The measured cost of that case sets the plan for the full run.
 - **Sanitizer reports.** A sanitizer report in Caliper code blocks the merge. A report in third-party code goes into the suppression file with its proof. [Sanitizer Workflow](ci.md#sanitizer-workflow) gives the rules for each report.
 - **Proportion.** Tests stay in proportion to the code that they cover, and no test exists only to police the process.
-
-A feature is accepted on a real model through the path that a person uses: the app, the real demo model and the real interface. Synthetic fixtures do not replace this run. A feature that draws is accepted on a Mac with Metal. [Local Real-Model Gate](#local-real-model-gate) gives the suites that run before each merge.
 
 ## Suite Reference
 
@@ -57,13 +112,13 @@ The scripts `check_host_names_no_instrument.py`, `check_theme_colors.py`, and `c
 
 `caliper_tests`, `caliper_app_session` (from `test_app_session.cpp`), and `caliper_api_commands` use `RUN_SERIAL`. Thus their network and timer cases do not compete with other CTest entries.
 
-Caliper sets `TIMEOUT 0` for its CTest entries. This explicit value disables the CTest timeout. The `--stop-time` option sets a stop time for the CTest run. CI job limits also apply, and some tests have their own wait limits. [CTest TIMEOUT](https://cmake.org/cmake/help/latest/prop_test/TIMEOUT.html)
+Caliper sets `TIMEOUT 0` for its CTest entries. This explicit value disables the CTest timeout. The `--stop-time` option sets a stop time for the CTest run. CI job limits also apply. Some older tests still have their own wait limits, as [Old Tests](#old-tests) states. [CTest TIMEOUT](https://cmake.org/cmake/help/latest/prop_test/TIMEOUT.html)
 
 The shared doctest listener and the root pytest hook use the 60-second notice interval from Rust libtest. The notice gives the test name and available thread stacks. The test continues after the notice. [Rust libtest interval](https://github.com/rust-lang/rust/blob/main/library/test/src/time.rs#L13) · [Rust libtest event loop](https://github.com/rust-lang/rust/blob/main/library/test/src/lib.rs#L414-L434)
 
 ## Sanitizers and Thread Safety
 
-`tools/sanitize.sh` sets `CALIPER_TEST_TIMEOUT_SCALE=4` for sanitizer builds. The default factor is `1`. The factor applies only to existing waits that call `caliper_test::scaled_wait()` in `tests/test_wait.h`.
+Today `tools/sanitize.sh` sets `CALIPER_TEST_TIMEOUT_SCALE=4` for sanitizer builds. The default factor is `1`. The factor applies only to older waits that call `caliper_test::scaled_wait()` in `tests/test_wait.h`. The design has no timed waits, and [One Command Path](../roadmap/plan.md#one-command-path) removes these waits and the factor.
 
 The `Sanitizers` workflow runs `asan-all` alongside two parallel ThreadSanitizer shards on macOS. The `tsan-main` shard runs CPU suites and general GPU suites, while `tsan-blueprint` runs serial `blueprint_runtime` suites. After each step, `scripts/sanitizer_expectations.py` validates the JUnit file and report folder with `--ctest-exit-code`, `--reports-dir`, and `--require-gpu` on GPU steps. Any sanitizer finding, crash, abort, timeout, or exception fails the job, while `asan-all` accepts only exact per-case assertion entries in `tools/sanitizer-expectations.txt`.
 
@@ -73,19 +128,21 @@ Static lock checks complement dynamic ThreadSanitizer runs on macOS. Targets in 
 
 ## Local Real-Model Gate
 
-Before each merge, run all eight acceptance suites on a Mac with Metal. Configure `CALIPER_ACCEPTANCE_PYTHON` with an interpreter that has the test dependencies and native Python modules. Build the WebAssembly views for the UI acceptance suite. [Setup and Build](setup-and-build.md) gives these steps.
+Each pull request passes the real-model gate before it merges. The real-model suites are the CTest entries with the label `acceptance`. A pull request runs `caliper_dashboard_viewer_acceptance` and each real-model suite that its changed files touch. When it is not clear that a change leaves a suite alone, the pull request runs that suite. Metal and MPS suites run on a Mac with Metal, and a feature that draws passes its acceptance there. CUDA and Linux suites, such as `caliper_vulkan_slot_acceptance`, run on a DGX Spark.
+
+On the Mac, configure `CALIPER_ACCEPTANCE_PYTHON` with an interpreter that has the test dependencies and native Python modules. Build the WebAssembly views for the browser suites. [Setup and Build](setup-and-build.md) gives these steps. Then put the touched suites in the pattern of the last command:
 
 ```sh
 cmake --preset release -DCALIPER_ACCEPTANCE_PYTHON="$PWD/.venv/bin/python"
 cmake --build cmake-build-release --parallel 6
 CALIPER_REQUIRE_GPU=1 CALIPER_HIDDEN=1 CALIPER_TEST_NO_WINDOW=1 CALIPER_AGENT_OFFLINE=1 \
-  ctest --test-dir cmake-build-release --output-on-failure -V \
-  -R '^caliper_(instrument|instrument_building|hosted_runs|gpu_programs|piece_path|mnist_agent|mnist_ui_piece|class_separation)_acceptance$'
+  ctest --test-dir cmake-build-release --output-on-failure -V --no-tests=error \
+  -R '^caliper_(dashboard_viewer|<suite>|<suite>)_acceptance$'
 ```
 
 Record a pass for each suite in the pull request. A skip fails this local gate, including a skip for a missing runtime module. Hosted CI can skip without Metal, thus its result does not replace this gate.
 
-The three MNIST instrument suites check real data in their panels and retained sources. Each fixture sets a history capacity of eight steps and fills it before the run pauses. The expected kept count comes from that capacity, and test comments identify the source. This check permits the live path to coalesce updates through its adaptive cadence.
+The MNIST instrument suites `caliper_mnist_agent_acceptance`, `caliper_mnist_ui_piece_acceptance` and `caliper_class_separation_acceptance` check real data in their panels and retained sources. Each fixture sets a history capacity of eight steps and fills it before the run pauses. The expected kept count comes from that capacity, and test comments identify the source. This check permits the live path to coalesce updates through its adaptive cadence.
 
 ## Environment Variables
 
@@ -102,12 +159,12 @@ The three MNIST instrument suites check real data in their panels and retained s
 | `CALIPER_AGENT_OFFLINE` | Value `1` blocks network model calls in builder, runner, and interpretability suites. |
 | `HF_HUB_OFFLINE` | Value `1` stops Hugging Face Hub downloads during offline interpretability tests. |
 | `CALIPER_REQUIRE_PARITY_APP` | Value `1` fails the comparisons with the app in `draw_parity.spec.ts`, `session_page_parity.spec.ts`, `session_ui_parity.spec.ts`, and `interp_pieces.spec.ts` when the app side, a fixture or the WebAssembly views are absent. Without it, Playwright reports these tests as skipped. |
-| `CALIPER_TEST_TIMEOUT_SCALE` | Factor for existing waits that use `caliper_test::scaled_wait()`. The default is `1`. `tools/sanitize.sh` sets it to `4`. |
+| `CALIPER_TEST_TIMEOUT_SCALE` | Factor for older waits that use `caliper_test::scaled_wait()`. The default is `1`. `tools/sanitize.sh` sets it to `4`. [One Command Path](../roadmap/plan.md#one-command-path) removes it. |
 | `CALIPER_STRESS_SECONDS` | Budget in seconds to start extra passes in the nightly `tsan-stress` job (`2700` in CI). |
 
 ## Fast Unit Suite
 
-`caliper_tests` is one executable that needs no window and no GPU. It holds the layers below, one source file per layer.
+`caliper_tests` is one executable that needs no window and no GPU. It holds the layers below, one source file per layer. Under the [Test Structure](#test-structure), these cases move to the test targets of their modules.
 
 | Layer | Coverage |
 |---|---|
@@ -229,7 +286,7 @@ The Playwright tests of Caliper JS run in three projects of headless Chromium: `
 - `web/test/points3d.spec.ts` checks the 3-D box, default camera, depth cues and rotate toggle in WebAssembly and Canvas 2D. Four WebGPU cases also compare the initial and replaced payload draws through `points@1`.
 - `web/test/renderer.spec.ts` and `web/test/fallback.spec.ts` check which renderer draws a view, with a stub of the loader of the WebAssembly views and without the loader.
 
-Software WebGPU on SwiftShader runs slower than hardware WebGPU, thus two Playwright suites keep targeted stability guards. In `web/test/gpu_marks.spec.ts`, the nightly lasso test calls `test.slow` on the `swiftshader` project to extend its deadline. In `web/test/edges.spec.ts`, `elementPixels` reuses the single PNG capture on `swiftshader` in CI when the element bounds and pixel grid match.
+Software WebGPU on SwiftShader runs slower than hardware WebGPU, thus two Playwright suites have guards for it today. In `web/test/gpu_marks.spec.ts`, the nightly lasso test calls `test.slow` on the `swiftshader` project to extend its deadline. This deadline belongs to the Playwright limit that [Old Tests](#old-tests) names. In `web/test/edges.spec.ts`, `elementPixels` reuses the single PNG capture on `swiftshader` in CI when the element bounds and pixel grid match.
 
 ### Hidden Windows
 

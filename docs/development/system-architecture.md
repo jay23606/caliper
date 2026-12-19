@@ -25,7 +25,7 @@ Each arrow points from a layer to the layer before it in the order. A layer can 
 
 ## Architecture Properties
 
-Eight properties define a clean Caliper codebase. A change that breaks one of them is a defect, also when every test passes. The list is closed, and a new property needs a change to this page.
+Nine properties define a clean Caliper codebase. A change that breaks one of them is a defect, also when every test passes. The list is closed, and a new property needs a change to this page.
 
 1. **One reference.** This page and the three standards pages describe the structure and the code rules. Other pages and files link to them and do not repeat them.
 2. **Ordered layers.** Product code sits in eight layers in one fixed order. A layer uses only the layers before it.
@@ -33,8 +33,9 @@ Eight properties define a clean Caliper codebase. A change that breaks one of th
 4. **One command path.** Every state change is a command with an origin, in one queue that one thread drains. Thus Caliper App, Caliper Web, agents and Caliper API can do the same things, within the role of each client.
 5. **One name per concept.** Code, commands, formats, docs and the interface use one term for each concept. `registry/names.toml` and the [Glossary](../reference/glossary.md) define the terms, and the check for retired terms passes.
 6. **Generated surfaces.** The command table and `registry/` generate every surface that names a command, a code, a limit or a product name. Nobody edits a generated file or copies a registered value by hand.
-7. **Command-level tests.** Tests submit commands to a headless session without a GPU window and wait for the event that proves the result. Interface tests remain only for focus, input and pixels.
+7. **Tests as product code.** Each module has its tests beside it and its own test target, under the same layer rules, names and size limit as product code. A test proves one behavior and waits for events. It has no time limit, no sleep and no retry. Behavior is tested at the command level against a headless session, and interface tests remain only for focus, input and pixels.
 8. **Platform code in platform folders.** OS code sits only in platform folders and in GPU backend files named after their graphics interface. A new platform adds files and does not edit shared code.
+9. **No unused or repeated code.** A build target, a test or a package reaches every file. Tools check for unused code and for repeated code, and no product file or test file exceeds the size limit in [Code Conventions](code-conventions.md#file-size-unused-code-and-repeated-code).
 
 ## Layers
 
@@ -60,9 +61,11 @@ The public C and C++ headers of Caliper SDK and Caliper C++ stand below every la
 | `sdk/` | One folder for each interface for other code: Caliper SDK for instruments, Caliper Py, Caliper C++ and the C headers of the embed library | `protocol`, `compute` and the public headers |
 | `web/` | Caliper JS and the WebAssembly build that Caliper Web runs | `protocol`, `compute`, `core`, `gpu`, `runtime` |
 | `examples/` | Built-in demos and example instruments | `sdk/` |
-| `tests/` | End-to-end, install, parity and multi-module tests, with their helpers and fixtures | Every layer |
+| `tests/` | Tests that span modules, in one folder for each kind, and the shared fixtures | Every layer |
 | `tools/` | Build, package, CI, check and generator scripts | Product code uses none of it |
 | `registry/` | The TOML source of product names, codes, limits, versions, demos and environment variables | It is the only source of generated constants |
+
+A module keeps its tests in `src/<layer>/<module>/tests/`, and each module has one test target. Tests that span modules sit in `commands/`, `interface/`, `acceptance/` and `install/` under `tests/`, and shared fixtures sit only in `support/` under `tests/`. [Test Suite Design](testing.md#test-suite-design) gives the kinds of tests and their rules.
 
 Standard tools check the boundaries, and the project writes no checker of its own. The `checkdeps` tool of Chromium reads one `DEPS` file in each layer folder and checks every C and C++ include line. CMake target scope checks the links, because a layer target links only the targets that the table allows. Import Linter checks the layers of Caliper Py, and the ESLint rule `import/no-restricted-paths` checks the TypeScript of `web/`. [Code Conventions](code-conventions.md#file-placement-and-includes) gives the placement, include and import rules that follow from the layers.
 
@@ -113,7 +116,9 @@ Until a layer folder exists, new code goes into the current folder that maps to 
 | OS files at the top of `src/host/` | The platform folders of `core` and `app` |
 | `python/`, `cpp/`, `include/`, `sdk/` | One folder each under `sdk/` |
 | `scripts/` | `tools/` |
-| `web/`, `examples/`, `tests/`, `registry/` | No change |
+| Tests of one module, in `tests/` or `src/` | `src/<layer>/<module>/tests/` |
+| Other files in `tests/` | `commands/`, `interface/`, `acceptance/`, `install/` and `support/` under `tests/` |
+| `web/`, `examples/`, `registry/` | No change |
 
 Most properties do not hold yet. The table states the state of each property today.
 
@@ -125,5 +130,6 @@ Most properties do not hold yet. The table states the state of each property tod
 | One command path | Partly holds. Caliper API, Caliper MCP, Caliper AI and Caliper Web submit commands to `CommandQueue`. Deferred actions in `src/main.cpp`, the Luau run controls and the live run bar still change state outside the queue. Slow commands drain on a job thread while the frame skips the session, and approval cards close after a wait. |
 | One name per concept | Partly holds. `scripts/registry.py --check` checks product names and retired terms in listed copies. Older names, such as `ui_piece`, widget and project, remain in files and types. |
 | Generated surfaces | Partly holds. `registry/` generates names, codes, limits, versions and environment tables, and the command table generates [Caliper MCP Commands](../reference/mcp-commands.md). The [Caliper API](../agents/http-api.md) page is written by hand, and Caliper Py and Caliper JS have no generated command bindings. |
-| Command-level tests | Partly holds. The builder suites drive the session headless. App lifecycle changes, such as Home, Detach and a workspace open, need the hidden app and the scripted UI drivers. |
+| Tests as product code | Does not hold. The builder modules keep their tests beside them, and the builder suites drive the session headless. Many other tests sit at the top of `tests/`, and the shared `caliper_tests` executable holds the tests of many modules. App lifecycle changes, such as Home, Detach and a workspace open, need the hidden app and the scripted interface drivers. A first count on `main` found 189 sleep calls in 98 test files and 79 lines with a numeric wait or time limit in 43 files. |
 | Platform code in platform folders | Does not hold. OS files sit at the top of `src/host/` beside shared code, and no platform folder exists. Files for one OS already carry the OS in their names. |
+| No unused or repeated code | Does not hold. 28 product files and 23 test files have more than 2,000 lines. No tool checks for unused code or for repeated code. The MNIST demo keeps numbered copies of its pieces, such as seven versions of `mnist_class_axes`. |

@@ -36,7 +36,7 @@ Keep `caliper_host::FeedStore` and `caliper_draw::DrawFeed` distinct despite the
 The layers of [System Architecture](system-architecture.md#layers) decide where a file goes and what it can include. Until the layer folders exist, the table in [Migration State](system-architecture.md#migration-state) maps each current folder to its layer. These rules apply to new and changed code:
 
 - **Lowest layer.** A new file goes into the lowest layer whose allowed dependencies cover all of its includes. It includes no file of a later layer.
-- **Tests beside modules.** A unit test sits in a `tests/` folder beside its module. The top-level `tests/` folder holds end-to-end, install, parity and multi-module tests, with their helpers and fixtures.
+- **Tests beside modules.** A unit test sits in a `tests/` folder beside its module. Tests that span modules and the shared fixtures go to the folders that [Test Suite Design](testing.md#test-structure) names.
 - **OS files.** A file for one OS carries the OS in its name, such as `_mac`, `_win` or `_posix`. New shared code adds no OS conditions, and every change builds on macOS and on Windows.
 - **Generated code.** Generated code sits at the root of the lowest layer that uses it, and `registry/` is its only source.
 - **Include roots.** In the layer tree, every include of a file under `src/` starts at the `src/` root, as in `#include "core/commands/queue.h"`. Public headers keep the `<caliper/...>` spelling. Until the move, new code follows the include style of its folder, and it adds no include that climbs out of its folder with `../`.
@@ -61,6 +61,16 @@ Two repository scripts check host hygiene on request, and CI runs neither of the
 
 - **`scripts/check_windows_includes.py`:** Preprocesses every Windows translation unit on macOS with Clang for `x86_64-pc-windows-msvc` and `-nostdinc`. It fails if Windows code reaches a macOS-only or POSIX-only header (`unistd.h`, `dlfcn.h`, `pthread.h`, `sys/mman.h`) or non-MSVC extensions.
 - **`scripts/check_host_names_no_instrument.py`:** Collects every `[instrument]` ID, name, and `ImGui::Begin(...)` title from `instruments/` and `examples/`. It fails if any appears as a C or C++ string literal under `src/` or `include/`. Its local CTest entry is `caliper_host_names_no_instrument`, with the `manual` label.
+
+## File Size, Unused Code and Repeated Code
+
+Product code and tests stay small, as property 9 of [System Architecture](system-architecture.md#architecture-properties) states. These rules apply to product files and to test files alike:
+
+- **Size limit.** No product file or test file has more than 2,000 lines. Generated files and third-party files are outside the rule. The rule has no exception list.
+- **Unused code.** A build target, a test or a package reaches every file. Vulture checks Python and knip checks TypeScript. A check confirms that every source file under `src/` belongs to a CMake target.
+- **Repeated code.** jscpd scans product code and tests. Its failure threshold stays at the measured level, thus repeated code cannot grow.
+
+No check for these rules runs in CI today. The [Plan](../roadmap/plan.md) adds them: the unused-code checks in [Ordered Layers](../roadmap/plan.md#ordered-layers), the line count in [Enforced Boundaries](../roadmap/plan.md#enforced-boundaries) and jscpd in [One Name per Concept](../roadmap/plan.md#one-name-per-concept). Until then, a change makes no file pass the size limit, adds no unused file and copies no existing code.
 
 ## State Changes and Threads
 
@@ -112,7 +122,7 @@ The network receiver (`src/host/live/live_net_source.mm`) is the first annotated
 
 Every header and implementation module opens with a concise contract comment. That header block states the module purpose, data ownership, error behavior, and thread-safety guarantee (for example, frame-thread-only, mutex-guarded, or lock-free).
 
-Source files, comments, tests, commit messages, and documentation hold no sprint numbers, milestone tags, branch names, or ticket IDs. They hold no personal names, email addresses, or local paths. No clinical or patient data enters the repository. A request that code or a test sends to an outside service carries no personal name or email address. Describe the current implementation directly rather than historical diffs. Open proposals for unbuilt work belong only in `design/`.
+Source files, comments, tests, commit messages, and documentation hold no sprint numbers, milestone tags, branch names, or ticket IDs. They hold no personal names, email addresses, or local paths. No clinical or patient data enters the repository. A request that code or a test sends to an outside service carries no personal name or email address. Describe the current implementation directly rather than historical diffs.
 
 ## Generated Files and Manual Mirrors
 
