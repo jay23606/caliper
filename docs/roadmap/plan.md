@@ -11,6 +11,7 @@ These rules give the plan one fixed form:
 - **Fields.** Every entry has the same four fields: A Person Can, Source, Done When and Needs First. It also has an estimate, labeled as an estimate, and a status: Done, In progress or Not started.
 - **Other work.** Pull requests, tasks and ideas are not plan entries. A pull request or a task links to the entry that it serves, and an idea goes to a GitHub issue.
 - **Done.** Done When is a demo that the project owner judges on the real model, or a check that fails visibly when the result is missing.
+- **Gate and demo.** Each pull request of an entry passes the [real-model gate](../development/testing.md#local-real-model-gate) of Testing before it merges. Each entry ends with a demo that the project owner judges.
 
 ## Current Trajectory
 
@@ -24,7 +25,7 @@ The entries below are in the order of the work. Most entries run one after the o
 - Remote Run is a side track beside One Command Path and One Name per Concept.
 - Watch runs beside Control from Any Window.
 
-Thus the trajectory takes about 12 to 13 weeks from the start (estimate).
+Ordered Layers, Enforced Boundaries, One Command Path and One Name per Concept take 14 weeks in sequence, and about 13 weeks with the overlap (estimate). Thus the trajectory takes about 17 to 18 weeks from the start (estimate).
 
 ### One Reference
 
@@ -39,24 +40,28 @@ One reference states the structure, the code rules and the plan, and every other
 
 ### Ordered Layers
 
-The source tree moves into the eight layer folders of [System Architecture](../development/system-architecture.md#layers), and the interfaces for other code move to `sdk/`. A script moves each file with `git mv` and changes the includes and the CMake source lists. A check runs the script again on the base and compares the result with the pull request. The move also completes the cleanup of the top-level layout. Today the layer folders do not exist, and [Module Map](../development/module-map.md) lists the current folders.
+The first step, Unused Code Removal, is its own pull request before the move. It deletes files in no build target and targets that nothing builds or tests. It also deletes Python modules that nothing imports and scripts that no workflow, document or script calls. These files go and do not move. The amount of unused code is not known yet.
+
+Then the source tree moves into the eight layer folders of [System Architecture](../development/system-architecture.md#layers), and the interfaces for other code move to `sdk/`. A script moves each file with `git mv` and changes the includes and the CMake source lists. A check runs the script again on the base and compares the result with the pull request. Tests move with their modules, other tests go to the four folders of `tests/` that [Testing](../development/testing.md#test-structure) names, and fixtures go to `support/` under `tests/`. The move rewrites no test, and it completes the cleanup of the top-level layout. Today the layer folders do not exist, and [Module Map](../development/module-map.md) lists the current folders.
 
 - **A Person Can.** A contributor finds each module in the folder of its layer and knows from the folder what the module can use.
-- **Source.** Architecture property 2.
-- **Done When.** The folder list on `main` equals the layer table, and the MNIST demo runs as before on the Mac and on the DGX Spark.
+- **Source.** Architecture properties 2 and 9.
+- **Done When.** The folder list on `main` equals the layer table, and the MNIST demo runs as before on the Mac and on the DGX Spark. The three unused-code checks of [Code Conventions](../development/code-conventions.md#file-size-unused-code-and-repeated-code) run in CI and pass. The removal pull request lists every deleted file with the evidence that nothing used it. No test file sits outside a module tests folder, the test folders of Caliper Py and Caliper JS, or the named `tests/` folders.
 - **Needs First.** One Reference.
-- **Estimate.** 1 week (estimate).
+- **Estimate.** 2 weeks (estimate).
 - **Status.** Not started.
 
 ### Enforced Boundaries
 
-The tools that [System Architecture](../development/system-architecture.md#layers) names check every include, import and link, and they replace the boundary check scripts of the project. The build fails on a dependency against the layer order. A count on 19 December 2026 found 28 product files with more than 2,000 lines, and parallel work conflicts most often in them. These files split along their current boundaries, and the main application file goes first. Today CMake targets keep the headless builder free of windows and graphics backends, but no tool checks the direction of an include.
+The tools that [System Architecture](../development/system-architecture.md#layers) names check every include, import and link, and they replace the boundary check scripts of the project. The build fails on a dependency against the layer order. A count on 19 December 2026 found 28 product files and 23 test files with more than 2,000 lines. Parallel work conflicts most often in these files. All of these files split along their current boundaries, and the main application file goes first. Today CMake targets keep the headless builder free of windows and graphics backends, but no tool checks the direction of an include.
+
+Each module gets one test target, and the shared test executable `caliper_tests` goes. A coverage run over the full suite and the real-model acceptance lists the functions that never run. Each of these functions goes, or it gets a named reason to stay.
 
 - **A Person Can.** A contributor sees a change with a wrong include, import or link fail in CI before a review.
-- **Source.** Architecture property 3.
-- **Done When.** A change with a wrong include fails CI. The split of the largest files is on `main`, and the headless builder builds and passes its tests with no window.
+- **Source.** Architecture properties 3 and 9.
+- **Done When.** A change with a wrong include fails CI, and the boundary checks pass on every test target. A CI check counts lines and fails on a product or test file over 2,000 lines, and the count on `main` is 0. The headless builder builds and passes its tests with no window. The unit suites run under the sanitizers on Linux, and the Mac sanitizer job covers the Mac platform files and the Metal backend.
 - **Needs First.** Ordered Layers.
-- **Estimate.** 2 weeks (estimate).
+- **Estimate.** 4 weeks (estimate).
 - **Status.** Not started.
 
 ### One Command Path
@@ -65,20 +70,24 @@ Every state change becomes a command in `CommandQueue`, and one thread drains th
 
 The command table generates the Caliper API reference, the Caliper MCP tools, the Caliper CLI verbs and the bindings of Caliper Py and Caliper JS. It writes optional values in a form that tool clients with single-type schemas accept. Tests submit commands to a headless session with no GPU window and wait for the event that proves the result.
 
+When a behavior gets a command-level test, the same pull request removes its old test that starts the app or drives the scripted interface. Every sleep and numeric time limit leaves the tests, and interface tests exist only in `interface/` under `tests/`. Today the tests have 189 sleep calls, 79 lines with a numeric wait or time limit and 338,000 lines in total. Of the test files, 98 start a process and 21 use the scripted drivers. The suite has no target size, and its size is a result that this entry reports.
+
 - **A Person Can.** A person detaches, pauses or opens an instrument from any client, and every client shows the result.
-- **Source.** Architecture property 4, with properties 6 and 7.
-- **Done When.** The project owner detaches, pauses and opens an instrument from the browser window, and the app window follows.
+- **Source.** Architecture properties 4, 6 and 7.
+- **Done When.** The project owner detaches, pauses and opens an instrument from the browser window, and the app window follows. The time scan, the retry scan, the interface driver check and the skip check of [Testing](../development/testing.md#design-checks) run in CI and pass. Each test in [issue #549](https://github.com/sternbild-org/caliper-archive/issues/549) has a replacement or a rewrite under the test design. This page reports the new counts against those of today.
 - **Needs First.** Enforced Boundaries. The work starts after the split of the main application file and overlaps the rest of Enforced Boundaries.
-- **Estimate.** 3 weeks (estimate).
+- **Estimate.** 5 weeks (estimate).
 - **Status.** Not started.
 
 ### One Name per Concept
 
 Each concept gets one name in the code, the commands, the formats, the docs and the interface. Workspace replaces project, and session means only the state of one open workspace. The terms panel, view, piece, program, entity and primitive overlap, and they become fewer concepts. Blueprint format 5 comes with a reader for format 4. Today `scripts/registry.py` checks product names and retired terms in the listed copies, but older names such as project and widget remain in files and types.
 
+Each MNIST piece keeps one version in the tree, and the demo blueprints pin that version. Blueprint format 5 rewrites the pins in the same step. Test names state behaviors in the words of the [Glossary](../reference/glossary.md). Today jscpd finds 37,600 repeated lines, and about 29,000 of them are in the numbered copies of the MNIST pieces.
+
 - **A Person Can.** A person meets the same word for workspace, instrument and run in Caliper App, Caliper Web, Caliper CLI and the docs.
-- **Source.** Architecture property 5.
-- **Done When.** Workspace, instrument and run have one meaning in the app, the browser, the CLI help and the docs. The scan for retired words passes in CI.
+- **Source.** Architecture properties 5 and 9.
+- **Done When.** Workspace, instrument and run have one meaning in the app, the browser, the CLI help and the docs. The scan for retired words passes in CI and covers tests. Each piece folder holds one version. jscpd runs over product code and tests in CI, with its threshold at the measured level.
 - **Needs First.** One Command Path.
 - **Estimate.** 3 weeks (estimate).
 - **Status.** Not started.
