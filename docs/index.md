@@ -54,4 +54,4 @@ Developers who arrive from GitHub can start at [Getting Started](introduction/ge
 | Train MNIST inside a C++ instrument | [MNIST Example](instruments/mnist-example.md) | LibTorch C++ instrument with live views and controls |
 | Read the C contract for instruments | [Instrument ABI](instruments/instrument-contract.md) | Lifecycle functions, manifest fields, and compatibility rules |
 
-Core contributors start at [Development](development/index.md). Proposals for new work are GitHub issues.
+Core contributors start at [Development](development/index.md). The [Plan](roadmap/plan.md) gives the order of the work, and proposals for new work are GitHub issues.

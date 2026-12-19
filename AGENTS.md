@@ -11,7 +11,7 @@ Read these pages in this order before a first change:
 1. [System Architecture](docs/development/system-architecture.md) gives the properties of a clean codebase, the layers, the command path, the place of new work and the migration state.
 2. [Code Conventions](docs/development/code-conventions.md) gives the rules for production code, documentation, commits and pull requests.
 3. [Testing](docs/development/testing.md) gives the test rules, the suites and the local real-model gate.
-4. [Milestones](docs/roadmap/milestones.md) gives the plan and the order of the work.
+4. [Plan](docs/roadmap/plan.md) gives the current trajectory and the order of its entries.
 5. [Glossary](docs/reference/glossary.md) gives the one name of each concept.
 
 For work on the interface, also read [UI Principles](docs/development/ui-principles.md).
@@ -24,7 +24,7 @@ No tool checks the rules below, and each contributor keeps them. The reference p
 - **Real-model acceptance.** A feature is accepted on a real model through the path that a person uses. Synthetic fixtures do not replace that run.
 - **No time thresholds.** Tests, protocol and interface wait for events, and they never fail on a slow computer. The only time guard is the job limit of CI.
 - **Agent identity.** An AI agent commits under an agent identity with an `@agents.invalid` address, never under the identity of a person.
-- **Plan ownership.** The plan entries and `docs/roadmap/direction.md` change only on the word of the project owner. Agents do not add roadmap items.
+- **Plan ownership.** Plan entries come only from the user walk in [Product Direction](docs/roadmap/direction.md#user-walk) and the [architecture properties](docs/development/system-architecture.md#architecture-properties). Both change only on the word of the project owner. Agents do not add entries.
 
 ## Build and Test Commands
 

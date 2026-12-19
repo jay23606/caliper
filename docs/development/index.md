@@ -19,7 +19,7 @@ Four pages form the reference for production work, and every other page in this 
 3. [Testing](testing.md) states the test rules, the suites, the test lanes and the local real-model gate.
 4. [UI Principles](ui-principles.md) states the structure rules for the text, layout and behavior of the interface.
 
-The [Glossary](../reference/glossary.md) gives the one name of each concept. [Milestones](../roadmap/milestones.md) gives the order of planned work.
+The [Glossary](../reference/glossary.md) gives the one name of each concept. The [Plan](../roadmap/plan.md) gives the order of planned work.
 
 ## Setup
 

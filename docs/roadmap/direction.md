@@ -1,6 +1,6 @@
 # Product Direction
 
-Caliper is a live instrument bench for machine learning models. An ML engineer and an AI agent build interactive instruments on a running model, during training or inference, to see what the model does, understand why, and change it. This page states the direction that the roadmap follows. The roadmap graph and its pillars show the features on the way.
+Caliper is a live instrument bench for machine learning models. An ML engineer and an AI agent build interactive instruments on a running model, during training or inference. The instruments show what the model does and why, and they change it. This page states the north star of Caliper and the user walk. The [Plan](plan.md) takes its entries only from the user walk and from the [architecture properties](../development/system-architecture.md#architecture-properties). This page changes only on the word of the project owner.
 
 ## Users
 
@@ -28,8 +28,13 @@ Caliper is not an experiment tracker, a plotting library, a game engine or a tra
 | Interpret a model | One attention head shows its pattern on a sentence and the tokens it promotes. A control turns the head off, and the output changes. |
 | Explore data and outputs | An embedding map of the dataset shows each class in its own color, and a click on a point opens its example. |
 
-## Priorities
+## User Walk
 
-The roadmap puts four capabilities first. An agent builds an instrument live, with views, controls and events that come back to it. The GPU computes visuals from the model's tensors, including programs that the agent writes. The engineer steers and intervenes: pause, parameters, switching off heads and patching activations. Instruments are saved and used again to complete the full local app. The Beta includes the MNIST demo in Caliper App and in Caliper Web. It also includes the Node Editor in Caliper App. Training debugging, with checkpoints and forks that a person controls, follows the Beta. Recordings, timelines, and compiled WebAssembly modules then extend Caliper to any logged data. Full browser parity, other tensor frameworks, and Windows parity follow.
+The user walk is the path of a person through Caliper, from the first open of a model to a remote run. Each step is one capability. The steps are in the order of use, and the [Plan](plan.md) takes them to a feature set that works:
 
-M27 (Responsive App) keeps instruments ready to show a complete view when the engineer switches tabs. During a load, Caliper continues to respond to input and shows the current stage and its progress. This work comes before recordings and timelines.
+1. **Open a running model.** A person installs Caliper and opens a running PyTorch model in Caliper App. The built-in MNIST demo or a script with one line of Caliper Py is enough.
+2. **Watch it.** Live instruments show the model while it trains. Each view updates in place and never shows a partial draw.
+3. **Ask the agent for an instrument and approve it.** The person asks the agent a question about the running model, and the agent builds an instrument for it. The person approves the card of the agent, and the instrument shows live data.
+4. **Control the run from any window.** The person pauses, steps and changes parameters from Caliper App or from a Caliper Web window. Each window shows the same state.
+5. **Keep and reuse the instrument.** The person saves the instrument and opens it again on a new run.
+6. **Do the same on a remote GPU.** The person takes the same walk while the model trains on a remote GPU machine, such as a DGX Spark.
