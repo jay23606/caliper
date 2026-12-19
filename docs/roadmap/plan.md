@@ -50,7 +50,7 @@ The source tree moves into the eight layer folders of [System Architecture](../d
 
 ### Enforced Boundaries
 
-The tools that [System Architecture](../development/system-architecture.md#layers) names check every include, import and link, and they replace the boundary check scripts of the project. The build fails on a dependency against the layer order. A count on 3 December 2026 found 23 product files with more than 2,000 lines, and parallel work conflicts most often in them. These files split along their current boundaries, and the main application file goes first. Today CMake targets keep the headless builder free of windows and graphics backends, but no tool checks the direction of an include.
+The tools that [System Architecture](../development/system-architecture.md#layers) names check every include, import and link, and they replace the boundary check scripts of the project. The build fails on a dependency against the layer order. A count on 19 December 2026 found 28 product files with more than 2,000 lines, and parallel work conflicts most often in them. These files split along their current boundaries, and the main application file goes first. Today CMake targets keep the headless builder free of windows and graphics backends, but no tool checks the direction of an include.
 
 - **A Person Can.** A contributor sees a change with a wrong include, import or link fail in CI before a review.
 - **Source.** Architecture property 3.
@@ -74,7 +74,7 @@ The command table generates the Caliper API reference, the Caliper MCP tools, th
 
 ### One Name per Concept
 
-Each concept gets one name in the code, the commands, the formats, the docs and the interface. Workspace replaces project, and session means only the state of one open workspace. The terms panel, view, piece, program, entity and primitive overlap, and they become fewer concepts. Blueprint format 5 comes with a reader for format 4, and old command names stay as aliases for one release. Today `scripts/registry.py` checks product names and retired terms in the listed copies, but older names such as project and widget remain in files and types.
+Each concept gets one name in the code, the commands, the formats, the docs and the interface. Workspace replaces project, and session means only the state of one open workspace. The terms panel, view, piece, program, entity and primitive overlap, and they become fewer concepts. Blueprint format 5 comes with a reader for format 4. Today `scripts/registry.py` checks product names and retired terms in the listed copies, but older names such as project and widget remain in files and types.
 
 - **A Person Can.** A person meets the same word for workspace, instrument and run in Caliper App, Caliper Web, Caliper CLI and the docs.
 - **Source.** Architecture property 5.
