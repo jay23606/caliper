@@ -145,7 +145,7 @@ Caliper App starts only the shipped MNIST demo, thus it starts no run of an inst
 Open **Word Attribution** from **Instruments** during or after that capture to inspect the retained steps.
 Both instruments share one capture in the workspace session.
 **Fine-Tune** attaches to the run of the script finetune.py, in the caliper_diffusion package of the demo repository, with the arguments `--steps 200 --sample-every 50`.
-Forking a run is not available in this version. The Training Debugger (M23) restores the scheduled fork at step 100.
+Forking a run is not available in this version. Run History, a later trajectory on the [Plan](../roadmap/plan.md#later-trajectories), adds restarts from a checkpoint.
 
 Installed instruments have the **Demo** tag in the Instruments list.
 Their runs use the demo's virtual environment, cache paths from `env.sh`, and license receipt from `demo.json`.
@@ -335,4 +335,4 @@ For the complete generated catalog of shipped deliverables and pinned dependency
 
 ## Windows Later
 
-The packaged installer currently targets Apple Silicon macOS only. Caliper CLI commands such as `caliper setup` and the optional feature catalog stay platform-neutral, while Windows users build from source today.
+The packaged installer currently targets Apple Silicon macOS only. Caliper CLI commands such as `caliper setup` and the optional feature catalog stay platform-neutral, while Windows users build from source today. Windows packaging, code signing and an installer are outside the current [Plan](../roadmap/plan.md#outside-the-plan).

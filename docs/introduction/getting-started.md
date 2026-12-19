@@ -91,4 +91,4 @@ The documentation organizes guides by role: language SDKs, worked examples, cust
 | [Agents](../agents/index.md) | Side chat, Caliper AI, Caliper MCP, HTTP API, GPU programs, and pieces |
 | [Reference](../reference/index.md) | CLI commands, wire protocols, environment variables, piece format, and limits |
 | [Development](../development/index.md) | Source builds, CMake presets, sanitizers, CI workflows, and module map |
-| [Roadmap](../roadmap/milestones.md) | Product direction and the milestones |
+| [Roadmap](../roadmap/plan.md) | Product direction, the user walk, and the plan of the current trajectory |

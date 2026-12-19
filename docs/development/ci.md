@@ -39,7 +39,7 @@ In the Build and Sanitizers workflows, CTest entries use `TIMEOUT 0`. Steps that
 
 The app uses Metal for the instrument page comparisons. An exit code of 77 fails these comparisons. Hosted macOS runners expose no GPU for PyTorch MPS, thus GPU and MPS acceptance suites can skip for lack of a device. At the end of each native job, `CTest summary` reads the JUnit files of every `ctest` step with `scripts/ctest_summary.py`. The script writes the passed, failed, and `NOT RUN ON THIS RUNNER` table to the CI log and the job summary. It lists each skipped test with its reason and emits one `notice` annotation with those names and reasons. A skipped test never counts as passed there, because the `ctest` line counts skipped tests as passed.
 
-Before a merge, the eight [local real-model acceptance suites](testing.md#local-real-model-gate) run with `CALIPER_REQUIRE_GPU=1` on a Mac with Metal. Every suite must pass, and a skip fails the gate. The pull request records each result.
+Before a merge, each pull request passes the [local real-model gate](testing.md#local-real-model-gate) outside hosted CI. A skip fails the gate, and the pull request records each result.
 
 The macOS build job supplies native interpretation fixtures and WebAssembly views in both lanes. The merge lane checks interpretation layout, hover, and selection. The web workflow checks the start of the instrument page on SwiftShader in the merge lane.
 
@@ -101,7 +101,7 @@ The `tsan` job took about 1.5 times as long as the `asan` job, thus `tsan` runs 
 
 The account runs five macOS jobs at once. A commit that changes `src/` uses them all: `macos-build`, `views` of `web.yml`, `asan-all`, and the two `tsan` shards. A sixth macOS job, or the jobs of another pull request, wait in the queue.
 
-`tools/sanitize.sh` sets `CALIPER_TEST_TIMEOUT_SCALE=4` for existing waits that use `caliper_test::scaled_wait()`. [Test Rules](testing.md#test-rules) gives the rule for new and changed tests.
+`tools/sanitize.sh` sets `CALIPER_TEST_TIMEOUT_SCALE=4` for older waits that use `caliper_test::scaled_wait()`. [Test Suite Design](testing.md#test-suite-design) gives the rules for tests and the plan entry that removes these waits.
 
 The `asan-all` job has a 150-minute limit. Each TSan job has a 120-minute limit. The CPU, GPU, and stress suite steps use the job limit. Some setup, build, and report steps have 45-minute limits. `tools/sanitize.sh` sets sanitizer flags and options, selects suites by label, and limits the worker count.
 

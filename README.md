@@ -14,7 +14,7 @@
   <a href="https://sternbild-org.github.io/caliper/"><b>Website</b></a> ·
   <a href="https://sternbild-org.github.io/caliper/docs/">Documentation</a> ·
   <a href="https://sternbild-org.github.io/caliper/examples/">Examples</a> ·
-  <a href="docs/roadmap/milestones.md">Roadmap</a>
+  <a href="docs/roadmap/plan.md">Roadmap</a>
 </p>
 
 <p align="center">
@@ -253,9 +253,7 @@ Caliper Local is free and open source, and it runs on your own machine and GPU. 
 
 ## Roadmap
 
-The [roadmap](docs/roadmap/milestones.md) gives each milestone with its scope and status. Milestones M0 to M14 and M16 are done. They include agent-built instruments, GPU programs, steering and intervention, live linked views, Caliper C++, the packaged install and the Stable Diffusion demo.
-
-The Beta is in progress. The start screen in current `main` has sections for projects, demos, instruments, and sessions. The Beta covers Class Separation, Stroke Evidence, and Spatial Robustness, with staged loading, a clean install, and documentation. M22 and M28 cover Caliper Web as a second window on the app session. M29 will move UI piece scripts off the app's UI thread and add controls to stop and restart a piece. After the Beta, M23 Training Debugger will add checkpoint policies, rewind, and forks from recorded steps.
+[Product Direction](docs/roadmap/direction.md) gives the north star and the user walk of Caliper. The [plan](docs/roadmap/plan.md) gives the current trajectory, MNIST Bench on Mac and Linux, with its entries in order and the status of each entry.
 
 ## Source Build
 
