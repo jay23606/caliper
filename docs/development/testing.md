@@ -382,7 +382,7 @@ The builder session in the app has its own entries. The entries that start the h
 
 ## Overhead Targets
 
-A measured overhead share or throughput is a target, not a gate. The test prints the value with its target in one line, such as `overhead share 0.0187 (target 0.02): digit_bars`, and adds a line that starts with `warning:` on a miss. It fails only above twice the target overhead, which is a share above twice its target or a throughput below 90 % for the target of 95 % (`python/tests/overhead_targets.py`).
+A measured overhead share or throughput is a reported measurement, and no test passes or fails on it. The test prints the value with its target in one line, such as `overhead share 0.0187 (target 0.02): digit_bars`, and adds a line that starts with `warning:` on a miss (`python/tests/overhead_targets.py`). A test fails only when the measurement is missing or not valid. The two targets are product budgets from [GPU Programs](../agents/gpu-programs.md): an overhead share of 0.02 of the training step while views attach, and a throughput of 95 % for a watched run. A slow computer thus never fails a test.
 
 ## Instrument Acceptance
 
