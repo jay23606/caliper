@@ -51,7 +51,7 @@ The checks in the table hold the design in CI. None of them runs in CI today, an
 | Boundary checks | A test target includes, imports or links code against the layer order | [Enforced Boundaries](../roadmap/plan.md#enforced-boundaries) |
 | Line count | A test file has more than 2,000 lines | [Enforced Boundaries](../roadmap/plan.md#enforced-boundaries) |
 | Repeated-code scan | jscpd finds more repeated lines in tests than the measured level | [One Name per Concept](../roadmap/plan.md#one-name-per-concept) |
-| Retry scan | A workflow or the test setup adds a retry or repeat option | [One Command Path](../roadmap/plan.md#one-command-path) |
+| Retry scan | A workflow or the test setup adds an option that runs a failed test again until it passes | [One Command Path](../roadmap/plan.md#one-command-path) |
 | Interface driver check | A test outside `interface/` under `tests/` uses the scripted interface drivers, `CALIPER_TEST_UI` and `CALIPER_TEST_BLUEPRINT_UI` | [One Command Path](../roadmap/plan.md#one-command-path) |
 | Skip check | A required suite reports a skip as a pass | [One Command Path](../roadmap/plan.md#one-command-path) |
 
@@ -59,7 +59,7 @@ Parts of the skip check exist today. The sanitizer jobs fail on a JUnit file in 
 
 ### Old Tests
 
-An old test that fails with no relation to a change does not stop that change. The plan entries replace or rewrite the old tests under this design. Until then, older tests still carry time limits. The acceptance drivers take a limit (`--limit-s`), and the Playwright configuration stops a test after 60 seconds. Some native waits scale with `CALIPER_TEST_TIMEOUT_SCALE`. These limits are the present state, and [One Command Path](../roadmap/plan.md#one-command-path) removes them.
+An old test can fail by its own check with no relation to a change. Such a failure does not stop that change, and the contributor runs the job again. A sanitizer report is different, and the rule in [CI](ci.md) holds for it. The plan entries replace or rewrite the old tests under this design. Until then, older tests still carry time limits. The acceptance drivers take a limit (`--limit-s`), and the Playwright configuration stops a test after 60 seconds. Some native waits scale with `CALIPER_TEST_TIMEOUT_SCALE`. These limits are the present state, and [One Command Path](../roadmap/plan.md#one-command-path) removes them.
 
 ## Test Rules
 
@@ -128,7 +128,7 @@ Static lock checks complement dynamic ThreadSanitizer runs on macOS. Targets in 
 
 ## Local Real-Model Gate
 
-Each pull request passes the real-model gate before it merges. The real-model suites are the CTest entries with the label `acceptance`. A pull request runs `caliper_dashboard_viewer_acceptance` and each real-model suite that its changed files touch. When it is not clear that a change leaves a suite alone, the pull request runs that suite. Metal and MPS suites run on a Mac with Metal, and a feature that draws passes its acceptance there. CUDA and Linux suites, such as `caliper_vulkan_slot_acceptance`, run on a DGX Spark.
+Each pull request passes the real-model gate before it merges. The real-model suites are the CTest entries with the label `acceptance`. A pull request runs `caliper_dashboard_viewer_acceptance` and each real-model suite that its changed files touch. When it is not clear that a change leaves a suite alone, the pull request runs that suite. A pull request that changes only documentation touches no suite and runs none. Metal and MPS suites run on a Mac with Metal, and a feature that draws passes its acceptance there. CUDA and Linux suites, such as `caliper_vulkan_slot_acceptance`, run on a DGX Spark.
 
 On the Mac, configure `CALIPER_ACCEPTANCE_PYTHON` with an interpreter that has the test dependencies and native Python modules. Build the WebAssembly views for the browser suites. [Setup and Build](setup-and-build.md) gives these steps. Then put the touched suites in the pattern of the last command:
 

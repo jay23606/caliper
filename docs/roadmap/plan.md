@@ -74,7 +74,7 @@ When a behavior gets a command-level test, the same pull request removes its old
 
 - **A Person Can.** A person detaches, pauses or opens an instrument from any client, and every client shows the result.
 - **Source.** Architecture properties 4, 6 and 7.
-- **Done When.** The project owner detaches, pauses and opens an instrument from the browser window, and the app window follows. The time scan, the retry scan, the interface driver check and the skip check of [Testing](../development/testing.md#design-checks) run in CI and pass. Each test in [issue #549](https://github.com/sternbild-org/caliper-archive/issues/549) has a replacement or a rewrite under the test design. This page reports the new counts against those of today.
+- **Done When.** The project owner detaches, pauses and opens an instrument from the browser window, and the app window follows. The time scan, the retry scan, the interface driver check and the skip check of [Testing](../development/testing.md#design-checks) run in CI and pass. Each old test that fails on and off under the sanitizers has a replacement or a rewrite under the test design. This page reports the new counts against those of today.
 - **Needs First.** Enforced Boundaries. The work starts after the split of the main application file and overlaps the rest of Enforced Boundaries.
 - **Estimate.** 5 weeks (estimate).
 - **Status.** Not started.
