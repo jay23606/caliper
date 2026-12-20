@@ -159,7 +159,9 @@ jobs:
   # finds no native scope.
   linux:
     needs: [scope, linux-build]
-    if: ${{ always() }}
+    # GitHub Actions defaults to success(), which skips this check after a failed or skipped dependency.
+    # A cancelled run has no final result to report.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     env:
       SCOPE_RESULT: ${{ needs.scope.result }}
