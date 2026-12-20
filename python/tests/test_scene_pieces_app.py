@@ -70,8 +70,8 @@ def attach(url, tmp, name, log):
 
 def area_of(png, where):
     img = read_png(png)
-    k = img.shape[1] / 1280
-    ax, ay, aw, ah = (int(round(v * k)) for v in where.area)
+    # Round to the same pixel grid as the scale bar and its crop origin.
+    ax, ay, aw, ah = np.rint(where.area_px).astype(int)
     return img[ay:ay + ah, ax:ax + aw]
 
 
@@ -127,7 +127,7 @@ def test_the_piece_form_draws_as_the_per_shape_parts(monkeypatch):
                                                                          wb.elevation)
         assert a.shape == b.shape
         assert (wa.area, wa.scale, wa.scale_bar) == (wb.area, wb.scale, wb.scale_bar)
-        origin = np.rint(np.asarray(wa.area[:2]) * wa.scale).astype(int)
+        origin = np.rint(wa.area_px[:2]).astype(int)
         band = np.rint(np.asarray(wa.scale_bar) * wa.scale).astype(int) - np.tile(origin, 2)
         x0, y0, x1, y1 = band
         assert 0 <= x0 < x1 <= a.shape[1] and 0 <= y0 < y1 <= a.shape[0]
