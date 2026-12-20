@@ -19,14 +19,11 @@
 
 #include "export_service.h"
 #include <caliper/embed.h>
-#if defined(__APPLE__)
-#include "gfx/metal_backend.h"
-#include "gfx/shaders/generated/programs_metal.h"
-#endif
 #include "live/live_scene.h"
 #include "live/live_views_scene.h"
 #include "net/wire.h"
 #include "scene/camera.h"
+#include "scene/pick.h"
 
 #include "blueprint_test_canvas.h"
 #include "blueprint_test_data.h"
@@ -60,6 +57,7 @@
 #include <variant>
 #include <map>
 #include <memory>
+#include <optional>
 #include <cstdlib>
 #include <string>
 #include <thread>
@@ -172,28 +170,11 @@ struct Events : caliper_builder::EventSink {
     }
 };
 
-// The runtime's scene layer on the canvas's own device and queue.
+// Direct draws need a callable layer, and a runtime with no layer can fall back to the live core.
 BlueprintRuntime::SceneLayer canvas_layer(BlueprintOffscreen* c) {
-    return [c](std::unique_ptr<caliper_gfx::Backend>* owned, caliper_gfx::Backend** gfx,
-               const caliper_gfx::ProgramDesc** programs, std::string* why) {
-#if defined(__APPLE__)
-        *owned = caliper_gfx::make_metal_backend(c->native_device(), c->native_queue());
-        if (!*owned) {
-            *why = "no Metal backend";
-            return false;
-        }
-        *gfx = owned->get();
-        *programs = caliper_gfx::shaders::kMetalPrograms;
-        return true;
-#else
-        (void)c;
-        (void)owned;
-        (void)gfx;
-        (void)programs;
-        *why = "the scene layer of these tests is Metal's";
-        return false;
-#endif
-    };
+    auto layer = c->scene_layer();
+    REQUIRE_MESSAGE(layer, "No scene layer for " << c->renderer_name());
+    return layer;
 }
 
 void dump(const Image& img, const char* name) {
@@ -716,6 +697,81 @@ struct RecordingHost {
     }
 };
 
+// A program ID at the pointer does not exclude a nearer entity in the pick window
+// (Pieces, Selection and Picking). Use the frame's IDs to find an arc free of other geometry.
+struct ArcPixels {
+    using Id = std::array<std::uint32_t, 2>;   // RG32Uint holds the program and item, top row first
+    std::uint32_t width, height, program;
+    std::vector<std::uint8_t> ids, depth;
+
+    explicit ArcPixels(caliper_live_views::SceneView& view)
+        : width(view.width()), height(view.height()) {
+        const auto draws = view.draw_runtimes();
+        REQUIRE(draws.size() == 1);   // tower_arcs is the only program in these panels
+        program = draws.front()->pick_id();
+        REQUIRE(program != 0);   // zero is the clear ID
+        auto& gfx = view.backend();
+        auto read = [&](caliper_gfx::Texture target, std::vector<std::uint8_t>& bytes, size_t stride) {
+            const auto rb = gfx.read_texture(target, 0, 0, width, height);
+            REQUIRE(rb);
+            REQUIRE(gfx.wait(gfx.last_use(target)));   // the copy must finish before take_readback
+            REQUIRE(gfx.take_readback(rb, &bytes));
+            REQUIRE(bytes.size() == size_t(width) * height * stride);
+        };
+        read(view.id_target(), ids, sizeof(Id));
+        read(view.depth_target(), depth, sizeof(float));   // Depth32Float breaks ties at whole points
+    }
+
+    Id texel(std::uint32_t x, std::uint32_t y) const {
+        Id id;
+        std::memcpy(id.data(), ids.data() + (size_t(y) * width + x) * sizeof(id), sizeof(id));
+        return id;
+    }
+
+    std::optional<std::uint32_t> item(float x, float y) const {
+        // A panel coordinate at the far edge can round to the target extent.
+        if (x >= float(width) || y >= float(height)) return {};
+        const Id id = texel(std::uint32_t(x), std::uint32_t(y));
+        if (id[0] != program) return {};
+        const auto w = caliper_scene::pick_window(x, y, caliper_scene::PickWindow{}.radius, width, height);
+        const auto r = caliper_scene::window_region(w, width, height);
+        for (auto j = r.y; j < r.y + r.height; ++j)
+            for (auto i = r.x; i < r.x + r.width; ++i) {
+                const auto other = texel(i, j)[0];
+                if (other != 0 && other != program) return {};
+            }
+
+        // ImGui floors mouse positions. At a pixel boundary equally close texels can
+        // name different arcs. Require the window to resolve to the exact target item.
+        auto region = [&](const std::vector<std::uint8_t>& bytes, size_t stride) {
+            std::vector<std::uint8_t> out(size_t(r.width) * r.height * stride);
+            for (std::uint32_t j = 0; j < r.height; ++j)
+                std::memcpy(out.data() + size_t(j) * r.width * stride,
+                            bytes.data() + (size_t(r.y + j) * width + r.x) * stride, r.width * stride);
+            return out;
+        };
+        const auto z = region(depth, sizeof(float));
+        const auto hit = caliper_scene::decode_frame_pick(region(ids, sizeof(Id)), &z, w, r,
+                                                         [&](std::uint32_t p) { return p == program; });
+        if (!hit || hit->item != id[1]) return {};
+        return id[1];
+    }
+};
+
+// A normalized pick addresses the center of the texel.
+bool arc_pixel(caliper_live_views::SceneView& view, float* u, float* v, std::uint32_t* item) {
+    const ArcPixels pixels(view);
+    for (std::uint32_t y = 0; y < pixels.height; ++y)
+        for (std::uint32_t x = 0; x < pixels.width; ++x)
+            if (const auto arc = pixels.item(float(x) + 0.5f, float(y) + 0.5f)) {
+                *u = (float(x) + 0.5f) / float(pixels.width);
+                *v = (float(y) + 0.5f) / float(pixels.height);
+                *item = *arc;
+                return true;
+            }
+    return false;
+}
+
 }  // namespace
 
 TEST_CASE("programs: the item map gives an item's fields and index, and refuses an item past the count or the bytes") {
@@ -852,23 +908,11 @@ TEST_CASE("programs: a piece in a scene panel is picked at its pixel, gives its 
     REQUIRE(arcs->status().state == caliper_draw::DrawState::running);
     CHECK(arcs->labels().size() == res.labels.size());
 
-    // A texel of the ID target that holds the program's pick id: its pixel picks an arc.
-    caliper_gfx::Backend& gfx = view->backend();
-    const caliper_gfx::Readback rb = gfx.read_texture(view->id_target(), 0, 0, view->width(), view->height());
-    REQUIRE(rb);
-    std::vector<std::uint8_t> ids;
-    for (int k = 0; k < 200 && !gfx.take_readback(rb, &ids); ++k) gfx.wait(gfx.last_use(view->id_target()));
-    REQUIRE(ids.size() == std::size_t(view->width()) * view->height() * 8);
-    int px = -1, py = -1;
-    for (std::uint32_t y = 0; y < view->height() && px < 0; y += 3)
-        for (std::uint32_t x = 0; x < view->width() && px < 0; x += 3) {
-            std::uint32_t texel[2];
-            std::memcpy(texel, ids.data() + (std::size_t(y) * view->width() + x) * 8, 8);
-            if (texel[0] == arcs->pick_id()) px = int(x), py = int(y);
-        }
-    REQUIRE(px >= 0);
+    float u = 0, v = 0;
+    std::uint32_t expected = 0;
+    REQUIRE(arc_pixel(*view, &u, &v, &expected));
     events.got.clear();
-    REQUIRE(rt->pick_scene("world", (float(px) + 0.5f) / float(view->width()), (float(py) + 0.5f) / float(view->height())));
+    REQUIRE(rt->pick_scene("world", u, v));
     const auto pick_event = [&]() -> const caliper_builder::Event* {
         for (const caliper_builder::Event& e : events.got)
             if (e.kind == caliper_builder::EventKind::pick) return &e;
@@ -881,6 +925,7 @@ TEST_CASE("programs: a piece in a scene panel is picked at its pixel, gives its 
     CAPTURE(f.dump());
     CHECK(f["program"] == "tower_arcs");
     const std::uint32_t item = f["item"].get<std::uint32_t>();
+    CHECK(item == expected);
     REQUIRE(item < res.arcs.size());
     const ex::Arc& a = res.arcs[item];
     CHECK(f["fields"]["layer"] == a.layer);
@@ -969,27 +1014,6 @@ struct LiveCore {
     ~LiveCore() { close(); }
 };
 
-// The pixel of the view whose ID texel holds `pick_id`, from 0 to 1 across the view.
-bool arc_pixel(caliper_live_views::SceneView& view, std::uint32_t pick_id, float* u, float* v) {
-    caliper_gfx::Backend& gfx = view.backend();
-    if (!view.id_target()) return false;
-    const caliper_gfx::Readback rb = gfx.read_texture(view.id_target(), 0, 0, view.width(), view.height());
-    if (!rb) return false;
-    std::vector<std::uint8_t> ids;
-    for (int k = 0; k < 200 && !gfx.take_readback(rb, &ids); ++k) gfx.wait(gfx.last_use(view.id_target()));
-    if (ids.size() != std::size_t(view.width()) * view.height() * 8) return false;
-    for (std::uint32_t y = 0; y < view.height(); y += 3)
-        for (std::uint32_t x = 0; x < view.width(); x += 3) {
-            std::uint32_t texel[2];
-            std::memcpy(texel, ids.data() + (std::size_t(y) * view.width() + x) * 8, 8);
-            if (texel[0] != pick_id) continue;
-            *u = (float(x) + 0.5f) / float(view.width());
-            *v = (float(y) + 0.5f) / float(view.height());
-            return true;
-        }
-    return false;
-}
-
 // The runtime of an arcs blueprint on the canvas, with its history of the arcs at step 0.
 struct ArcsPanel {
     BlueprintOffscreen* c;
@@ -1038,17 +1062,21 @@ struct ArcsPanel {
         return nullptr;
     }
     // Asks for a pick at an arc's pixel of the view, as a click does, and draws until the pick
-    // event; its fields, or null when none came.
+    // event. The event must identify that exact item.
     nlohmann::json pick(caliper_live_views::SceneView& view, int frames_before_answer = 0,
                         const std::function<void()>& meanwhile = nullptr) {
         float u = 0, v = 0;
-        REQUIRE(arc_pixel(view, view.draw_runtimes()[0]->pick_id(), &u, &v));
+        std::uint32_t expected = 0;
+        REQUIRE(arc_pixel(view, &u, &v, &expected));
         events.got.clear();
         REQUIRE(rt->pick_scene("world", u, v));
         for (int k = 0; k < frames_before_answer; ++k) draw();
         if (meanwhile) meanwhile();
         for (int k = 0; k < 8 && !pick_event(); ++k) draw();
-        return pick_event() ? pick_event()->fields : nlohmann::json();
+        REQUIRE(pick_event() != nullptr);
+        CAPTURE(pick_event()->fields.dump());
+        CHECK(pick_event()->fields.at("item") == expected);
+        return pick_event()->fields;
     }
 };
 
@@ -1070,14 +1098,25 @@ TEST_CASE("programs: a pick after a detach, a new attachment or a patch that dro
     // The panel's own scene makes one texture first on its backend, so that its handles are not
     // those of the live scene's backend: a handle of one backend that reached another would read
     // another texture there.
-    BlueprintRuntime::SceneLayer layer = [c](std::unique_ptr<caliper_gfx::Backend>* owned, caliper_gfx::Backend** gfx,
-                                        const caliper_gfx::ProgramDesc** programs, std::string* why) {
-        if (!canvas_layer(c)(owned, gfx, programs, why)) return false;
+    // Only a borrowed backend survives the panel. Return its texture when the test ends.
+    struct BorrowedTexture {
+        caliper_gfx::Backend* backend = nullptr;
+        caliper_gfx::Texture texture;
+        ~BorrowedTexture() {
+            if (backend) backend->release(texture);
+        }
+    } extra;
+    BlueprintRuntime::SceneLayer layer = [open = canvas_layer(c), &extra](
+        std::unique_ptr<caliper_gfx::Backend>* owned, caliper_gfx::Backend** gfx,
+        const caliper_gfx::ProgramDesc** programs, std::string* why) {
+        if (!open(owned, gfx, programs, why)) return false;
         caliper_gfx::TextureDesc d;
         d.width = d.height = 4;
         d.format = caliper_gfx::Format::RGBA8Unorm;
         d.usage = caliper_gfx::kSampled;
-        (void)(*gfx)->create_texture(d);
+        extra.texture = (*gfx)->create_texture(d);
+        REQUIRE(extra.texture);
+        if (!*owned) extra.backend = *gfx;
         return true;
     };
     ArcsPanel p(c, arcs_blueprint(true), layer);
@@ -1427,38 +1466,6 @@ struct PanelInput {
     }
 };
 
-// Two program items next to each other in the view's ID target: the texel (tx, ty) holds item
-// *press, and the texel `reach` texels to its right, or below it when *down, holds another item of
-// the program. False when the frame has none.
-bool adjacent_items(caliper_live_views::SceneView& view, std::uint32_t pick_id, std::uint32_t reach,
-                    std::uint32_t* tx, std::uint32_t* ty, bool* down, std::uint32_t* press) {
-    caliper_gfx::Backend& gfx = view.backend();
-    if (!view.id_target()) return false;
-    const caliper_gfx::Readback rb = gfx.read_texture(view.id_target(), 0, 0, view.width(), view.height());
-    if (!rb) return false;
-    std::vector<std::uint8_t> ids;
-    for (int k = 0; k < 200 && !gfx.take_readback(rb, &ids); ++k) gfx.wait(gfx.last_use(view.id_target()));
-    if (ids.size() != std::size_t(view.width()) * view.height() * 8) return false;
-    auto texel = [&](std::uint32_t x, std::uint32_t y, std::uint32_t k) {
-        std::uint32_t t[2];
-        std::memcpy(t, ids.data() + (std::size_t(y) * view.width() + x) * 8, 8);
-        return t[k];
-    };
-    for (const bool vertical : {false, true})
-        for (std::uint32_t y = 0; y + (vertical ? reach : 0) < view.height(); ++y)
-            for (std::uint32_t x = 0; x + (vertical ? 0 : reach) < view.width(); ++x) {
-                const std::uint32_t x1 = vertical ? x : x + reach, y1 = vertical ? y + reach : y;
-                if (texel(x, y, 0) != pick_id || texel(x1, y1, 0) != pick_id || texel(x, y, 1) == texel(x1, y1, 1))
-                    continue;
-                *tx = x;
-                *ty = y;
-                *down = vertical;
-                *press = texel(x, y, 1);
-                return true;
-            }
-    return false;
-}
-
 int pick_events(const ArcsPanel& p) {
     int n = 0;
     for (const caliper_builder::Event& e : p.events.got) n += e.kind == caliper_builder::EventKind::pick;
@@ -1475,6 +1482,31 @@ struct PanelRect {
         cy = std::round(r[1] + 0.5f * r[3]);
     }
 };
+
+// ImGui accepts whole points. Map both ends of a one-point wobble to the
+// render target independently, as draw_scene_view_in_rect does for the press.
+struct ArcPress {
+    float x, y;
+    bool vertical;
+    std::uint32_t item;
+};
+
+std::optional<ArcPress> adjacent_items(caliper_live_views::SceneView& view, const PanelRect& pr) {
+    const ArcPixels pixels(view);
+    const float kx = float(pixels.width) / pr.r[2], ky = float(pixels.height) / pr.r[3];
+    auto at = [&](float x, float y) { return pixels.item((x - pr.r[0]) * kx, (y - pr.r[1]) * ky); };
+    for (const bool vertical : {false, true}) {
+        const float dx = vertical ? 0 : 1, dy = vertical ? 1 : 0;
+        for (float y = std::ceil(pr.r[1]); y + dy < pr.r[1] + pr.r[3]; ++y)
+            for (float x = std::ceil(pr.r[0]); x + dx < pr.r[0] + pr.r[2]; ++x) {
+                const auto press = at(x, y);
+                if (!press) continue;
+                const auto wobble = at(x + dx, y + dy);
+                if (wobble && *wobble != *press) return ArcPress{x, y, vertical, *press};
+            }
+    }
+    return {};
+}
 
 }  // namespace
 
@@ -1513,13 +1545,11 @@ TEST_CASE("programs: a press and release in one batch pick the arc under the pre
     REQUIRE(view != nullptr);
     const PanelRect pr(p);
     const PanelInput in{p};
-    const float kx = float(view->width()) / pr.r[2], ky = float(view->height()) / pr.r[3];
-    std::uint32_t tx = 0, ty = 0, item = 0;
-    bool vertical = false;
-    REQUIRE(adjacent_items(*view, view->draw_runtimes()[0]->pick_id(), std::uint32_t(std::round(kx)),
-                           &tx, &ty, &vertical, &item));
-    const float x = pr.r[0] + (float(tx) + 0.5f) / kx;
-    const float y = pr.r[1] + (float(ty) + 0.5f) / ky;
+    const auto press = adjacent_items(*view, pr);
+    REQUIRE(press);
+    const float x = press->x, y = press->y;
+    const bool vertical = press->vertical;
+    const std::uint32_t item = press->item;
     for (const bool wobble : {false, true}) {
         CAPTURE(wobble);
         p.events.got.clear();
@@ -1627,13 +1657,11 @@ TEST_CASE("programs: a click in a scene panel with a point of wobble puts the ca
     const PanelRect pr(p);
     const PanelInput in{p};
     // Two arcs next to each other: the press on the one, the wobble of one point onto the other.
-    const float kx = float(view->width()) / pr.r[2], ky = float(view->height()) / pr.r[3];
+    const float kx = float(view->width()) / pr.r[2];
     REQUIRE(std::fabs(kx - std::round(kx)) < 1e-3f);
-    std::uint32_t tx = 0, ty = 0, item = 0;
-    bool vertical = false;
-    REQUIRE(adjacent_items(*view, view->draw_runtimes()[0]->pick_id(), std::uint32_t(std::round(kx)), &tx, &ty,
-                           &vertical, &item));
-    const float x = pr.r[0] + (float(tx) + 0.5f) / kx, y = pr.r[1] + (float(ty) + 0.5f) / ky;
+    const auto press = adjacent_items(*view, pr);
+    REQUIRE(press);
+    const auto [x, y, vertical, item] = *press;
     const float wx = vertical ? x : x + 1.0f, wy = vertical ? y + 1.0f : y;
     for (const int button : {0, 1, 2}) {
         CAPTURE(button);
@@ -1843,12 +1871,10 @@ TEST_CASE("programs: a drag that starts while a click's pick is in flight moves 
     REQUIRE(view != nullptr);
     const PanelRect pr(p);
     const PanelInput in{p};
-    const float kx = float(view->width()) / pr.r[2], ky = float(view->height()) / pr.r[3];
-    std::uint32_t tx = 0, ty = 0, item = 0;
-    bool vertical = false;
-    REQUIRE(adjacent_items(*view, view->draw_runtimes()[0]->pick_id(), std::uint32_t(std::round(kx)), &tx, &ty,
-                           &vertical, &item));
-    const float x = pr.r[0] + (float(tx) + 0.5f) / kx, y = pr.r[1] + (float(ty) + 0.5f) / ky;
+    const auto press = adjacent_items(*view, pr);
+    REQUIRE(press);
+    const float x = press->x, y = press->y;
+    const std::uint32_t item = press->item;
     p.events.got.clear();
     in.move(x, y);
     in.button(0, true);
