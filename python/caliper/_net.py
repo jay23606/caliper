@@ -590,6 +590,7 @@ class Link:
         self.wake = _Wake()
         self.closed = False
         self._required_failed = False
+        self.delivery_failed = False             # A lost frame prevents a normal close on this link.
         self._scoped_delivery = False
         self._announced_views = {}
         self._sending_eval: str | None = None
@@ -950,6 +951,7 @@ class Link:
                 frame = self._snapshot_frame(best.sub, snap, _wire.CAP_TIMELINES in self.caps,
                                              _wire.CAP_PROGRAMS in self.caps)
             except _wire.WireError:
+                self.delivery_failed = True
                 self.p.counters["encode_failed"] += 1
                 if snap.eval_id is not None and _wire.CAP_EVAL_FULL_OCCLUDE in self.caps:
                     self.fail_snapshot(best, "The evaluation snapshot could not be encoded.")
@@ -1526,7 +1528,7 @@ class _Listener:
         self.s = server
         self.ws_server = None
         self.port = 0
-        self.conns: set = set()
+        self.conns: dict[object, Link | None] = {}
 
     async def start(self, port: int) -> None:
         from websockets.asyncio.server import serve
@@ -1568,7 +1570,7 @@ class _Listener:
 
     async def handler(self, ws) -> None:
         s = self.s
-        self.conns.add(ws)
+        self.conns[ws] = None
         link = None
         try:
             if len(self.conns) > MAX_CONNECTIONS:
@@ -1632,6 +1634,7 @@ class _Listener:
                 _wire.ROLE_PRODUCER, caps, s.software, s.identity,
                 control=control)))
             s.producer.links.add(link)
+            self.conns[ws] = link
             s.counters["connections"] += 1
             link.start(caps)
             await self.run(ws, link)
@@ -1641,7 +1644,7 @@ class _Listener:
                 s.counters["handler_errors"] += 1
                 _log.debug("connection failed", exc_info=True)
         finally:
-            self.conns.discard(ws)
+            del self.conns[ws]
             if link is not None:
                 s.producer.links.discard(link)
                 link.close()
@@ -1757,19 +1760,26 @@ class _Listener:
             link.stats["bytes_out"] += n
 
     async def shutdown(self) -> None:
-        bye = _wire.encode(_wire.Bye(_wire.BYE_SHUTDOWN, "the producer is closing"))
-        conns = list(self.conns)
-
-        async def close_one(ws):
+        async def close_one(ws, link):
+            # Only an attached viewer can receive the end of this run. Caliper Net
+            # pairs BYE normal with 1000 and BYE shutdown with 1001.
+            finished = (self.s._finished and link is not None and link.attached and not link.overflow
+                        and not link._required_failed and not link.delivery_failed
+                        and not self.s.counters["pump_errors"])
+            reason = _wire.BYE_NORMAL if finished else _wire.BYE_SHUTDOWN
+            bye = _wire.encode(_wire.Bye(reason, "the producer is closing"))
             try:
                 await asyncio.wait_for(ws.send(bye), 1.0)
             except Exception:
-                pass
+                finished = False
             try:
+                if finished:
+                    await ws.close(_wire.CLOSE_NORMAL, reason)
+                    return
                 await asyncio.wait_for(ws.close(_wire.CLOSE_GOING_AWAY, "shutdown"), 2.0)
             except Exception:
                 pass
-        await asyncio.gather(*(close_one(ws) for ws in conns), return_exceptions=True)
+        await asyncio.gather(*(close_one(ws, link) for ws, link in self.conns.items()), return_exceptions=True)
         if self.ws_server is not None:
             self.ws_server.close()
             try:
@@ -1795,6 +1805,7 @@ class NetServer:
     """
 
     _stream_file = None                 # serve()'s StreamFile while it listens
+    _finished = False                   # Only an explicit finish marks this run complete.
 
     def __init__(self, port: int = 0, *, engine=None, control: bool = True):
         port = int(port)
@@ -2029,7 +2040,11 @@ class NetServer:
                 self.ring.flush(timeout=1.0)
                 asyncio.run_coroutine_threadsafe(self._drain(1.0), self._loop).result(3)
             except Exception:
-                pass
+                self._finished = False
+        else:
+            self._finished = False
+        if sys.exception() is not None:  # Cleanup during an exception is a shutdown.
+            self._finished = False
         self.closed = True
         self.ring.close()
         self.transport.n_attached = 0
@@ -2065,6 +2080,7 @@ class NetServer:
             now = time.monotonic()
             if now >= end:
                 if final:
+                    self._finished = False  # A writer still has data or replies.
                     return
                 final, end = True, now + FINAL_S
             await asyncio.sleep(0.005)

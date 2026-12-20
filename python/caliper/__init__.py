@@ -1797,7 +1797,8 @@ def finish() -> None:
     """Hold a managed model at its final step until the app stops it.
 
     Call this after the last update and before explicit watch or stream cleanup.
-    Standalone scripts return immediately.
+    In a standalone script, mark the current direct stream complete and return immediately.
+    The next close sends the final data before a normal goodbye.
 
     A viewer gets the data of the final step before the finished state. A view of a value that the
     script passes to `show`, `points` or `histogram`, or that `watch` gets from a hook, keeps the
@@ -1808,6 +1809,11 @@ def finish() -> None:
     managed = _managed.current()
     if managed is not None:
         managed.finish()
+    else:
+        # Cleanup also runs after errors. Only the script knows it reached its last update.
+        with LOCK:
+            if _server is not None:
+                _server._finished = True
 
 
 def pause() -> bool:

@@ -355,6 +355,35 @@ def test_a_new_view_is_listed_with_its_sources(sender, monkeypatch):
 
 
 @pytest.mark.parametrize("sender", SENDERS)
+def test_finished_stream_sends_last_sample_then_normal_close(sender, monkeypatch):
+    from websockets.exceptions import ConnectionClosedOK
+
+    async def run(server):
+        async with Viewer(server) as viewer:
+            caliper.series(1.0, "loss")
+            await viewer.next(w.Views, lists("loss"))
+            await viewer.send(w.Subscribe(1, "loss", request_id=1))
+            first = await viewer.next(w.Series)
+            assert first.values.array().tolist() == [1.0]
+
+            # As in a standalone run, finish follows the last update, before cleanup.
+            caliper.series(0.5, "loss")
+            caliper.finish()
+            await asyncio.to_thread(caliper.close)
+            last = await viewer.next((w.Series, w.Bye))
+            assert isinstance(last, w.Series)
+            assert last.start == first.total and last.values.array().tolist() == [0.5]
+            bye = await viewer.next(w.Bye)
+            with pytest.raises(ConnectionClosedOK):
+                await viewer.ws.recv()
+            # Caliper Net pairs the close code with the reason in BYE.
+            assert (viewer.ws.close_code, bye.reason) == (w.CLOSE_NORMAL, w.BYE_NORMAL)
+
+    with serve(monkeypatch, sender) as server:
+        asyncio.run(run(server))
+
+
+@pytest.mark.parametrize("sender", SENDERS)
 def test_late_series_subscriber_reads_unpumped_retained_history_first(sender, monkeypatch):
     """A late subscriber that sends SUBSCRIBE while pre-subscribe series samples sit in st.q
     (because unwatched float taps do not wake the idle pump) receives the retained backfill

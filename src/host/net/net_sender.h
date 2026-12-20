@@ -128,7 +128,8 @@ public:
     UpState upstream();
     int attached() const { return attached_.load(std::memory_order_relaxed); }
 
-    void close();
+    // Ordinary cleanup cannot certify that the run reached its final update.
+    void close(bool finished = false);
     void wake();
     std::vector<Ctl> wait_control(int timeout_ms);
 
@@ -242,6 +243,7 @@ private:
         bool attached = false;
         bool follows_default = true;
         bool closing = false;
+        bool delivery_failed = false;  // A lost frame rules out BYE normal on this connection.
         PeerHeartbeat heartbeat;
         struct QueuedFrame {
             SharedBytes bytes;
@@ -350,6 +352,7 @@ private:
 
     std::unique_ptr<Server> server_;
     std::thread thread_;
+    bool finished_ = false;  // close() publishes this to the server thread through stop_.
     std::atomic<bool> stop_{false};
     std::atomic<int> attached_{0};
     std::string token_;

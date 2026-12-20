@@ -672,10 +672,11 @@ def test_close_leaves_the_controls_to_a_pump_thread_that_still_runs(monkeypatch)
     def closed(alive):
         ns = types.SimpleNamespace
         ctl = ns(flush=lambda final=False: flushes.append((alive, final)))
-        srv = Server(closed=False, _stream_file=None, transport=ns(n_attached=1),
+        srv = Server(closed=False, _finished=True, _stream_file=None, counters={"pump_errors": 0},
+                     transport=ns(n_attached=1),
                      ring=ns(flush=lambda timeout: 0, close=lambda: None),
                      producer=ns(busy=lambda: False, controls=ctl, _event_q=None),
-                     nio=ns(wake=lambda: None, close=lambda: None),
+                     nio=ns(wake=lambda: None, close=lambda finished: closes.append(finished)),
                      _thread=ns(join=lambda timeout=None: None, is_alive=lambda: alive))
         _net_native._SERVERS.add(srv)
         assert srv in _net_native._SERVERS
@@ -684,7 +685,9 @@ def test_close_leaves_the_controls_to_a_pump_thread_that_still_runs(monkeypatch)
         _net_native.NativeServer.close(srv)
         return srv
 
+    closes = []
     assert closed(True).closed and closed(False).closed
+    assert closes == [False, True]  # A pump that still owns replies cannot confirm completion.
     assert flushes == [(False, True)]
 
 def test_step_stays_cheap_with_a_viewer(server, ctl, monkeypatch):
