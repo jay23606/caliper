@@ -33,12 +33,9 @@ Keep `caliper_host::FeedStore` and `caliper_draw::DrawFeed` distinct despite the
 
 ## File Placement and Includes
 
-The layers of [System Architecture](system-architecture.md#layers) decide where a file goes and what it can include. Until the layer folders exist, the table in [Migration State](system-architecture.md#migration-state) maps each current folder to its layer. These rules apply to new and changed code:
+The layers of [System Architecture](system-architecture.md#layers) decide where a file goes and what it can include. Until the layer folders exist, the table in [Migration State](system-architecture.md#migration-state) maps each current folder to its layer. [Extension Rules](system-architecture.md#extension-rules) give the place of a new file, a generated table and an OS file. [Test Structure](testing.md#test-structure) gives the folders of tests. These rules apply to new and changed code:
 
-- **Lowest layer.** A new file goes into the lowest layer whose allowed dependencies cover all of its includes. It includes no file of a later layer.
-- **Tests beside modules.** A unit test sits in a `tests/` folder beside its module. Tests that span modules and the shared fixtures go to the folders that [Test Suite Design](testing.md#test-structure) names.
-- **OS files.** A file for one OS carries the OS in its name, such as `_mac`, `_win` or `_posix`. New shared code adds no OS conditions, and every change builds on macOS and on Windows.
-- **Generated code.** Generated code sits at the root of the lowest layer that uses it, and `registry/` is its only source.
+- **OS conditions.** New shared code adds no OS conditions, and every change builds on macOS and on Windows.
 - **Include roots.** In the layer tree, every include of a file under `src/` starts at the `src/` root, as in `#include "core/commands/queue.h"`. Public headers keep the `<caliper/...>` spelling. Until the move, new code follows the include style of its folder, and it adds no include that climbs out of its folder with `../`.
 - **Python imports.** In Caliper Py, no module outside `caliper.agent` imports `caliper.agent`.
 
@@ -67,7 +64,7 @@ Two repository scripts check host hygiene on request, and CI runs neither of the
 Product code and tests stay small, as property 9 of [System Architecture](system-architecture.md#architecture-properties) states. These rules apply to product files and to test files alike:
 
 - **Size limit.** No product file or test file has more than 2,000 lines. Generated files and third-party files are outside the rule. The rule has no exception list.
-- **Unused code.** A build target, a test or a package reaches every file. Vulture checks Python and knip checks TypeScript. A check confirms that every source file under `src/` belongs to a CMake target.
+- **Unused code.** Vulture checks Python and knip checks TypeScript for the unused code of property 9. A check confirms that every source file under `src/` belongs to a CMake target.
 - **Repeated code.** jscpd scans product code and tests. Its failure threshold stays at the measured level, thus repeated code cannot grow.
 
 No check for these rules runs in CI today. The [Plan](../roadmap/plan.md) adds them: the unused-code checks in [Ordered Layers](../roadmap/plan.md#ordered-layers), the line count in [Enforced Boundaries](../roadmap/plan.md#enforced-boundaries) and jscpd in [One Name per Concept](../roadmap/plan.md#one-name-per-concept). Until then, a change makes no file pass the size limit, adds no unused file and copies no existing code.
@@ -76,7 +73,7 @@ No check for these rules runs in CI today. The [Plan](../roadmap/plan.md) adds t
 
 Every state change of a workspace or of the app goes through a command, as [Command Path](system-architecture.md#command-path) describes. New code adds no other path. A button, a Luau control, a Caliper API route and an agent tool all submit a command.
 
-ImGui and the GPU resources belong to the frame thread, and no other thread calls them. A new background result reaches the frame thread through the command queue or the event stream. Slow work never runs on the frame thread. File access, network waits, SQL queries and model waits run in a job, and the interface shows the progress of the job. [Data Flow and Threads](data-flow-and-threads.md) gives the owner of each thread.
+New code keeps the thread rules of [Threads and Data Flow](system-architecture.md#threads-and-data-flow). A new background result reaches the frame thread through the command queue or the event stream. Work that the frame thread does not do runs in a job, and the interface shows the progress of the job. [Data Flow and Threads](data-flow-and-threads.md) gives the owner of each thread.
 
 ## Error Handling and Refusal Codes
 
@@ -90,7 +87,7 @@ Every refusal code uses the lowercase `domain.reason` form with ASCII letters, d
 
 Caliper versions Instrument ABI, service revisions, Caliper SDK, instruments, and stored data separately, as [Compatibility and Epochs](compatibility-and-epochs.md) specifies. Instrument ABI epoch 4 freezes `sdk/include/caliper/abi.h`, `CaliperHost`, and the UI-stack pin (ImGui, ImPlot, ImPlot3D, ImGuiFileDialog, and `imconfig.h`). Published service tables are immutable, and additive revisions append entries under a new suffixed service ID (`v1_1`, `v1_2`). A feature promotes into core only after a second instrument needs it. Only plain C types with `struct_size` first cross the contract boundary, never `torch::Tensor`, `duckdb::*`, `std::string`, `std::vector`, exceptions, or raw GPU handles.
 
-All host chrome and instrument layouts follow [UI Principles](ui-principles.md). The workstation design uses monochrome parchment on a warm night ground, bronze as the sole accent, square corners, 1 px rules, and zero UI taglines. Every host theme color reads from `sternbild_tokens.h` (pinned to `design-v2.1.0` in `cmake/SternbildTokens.cmake`). `src/host/ui/sternbild_theme_colors.inc` maps tokens into `sternbild::col`, and `web/src/render/palette.gen.ts` mirrors them for TypeScript.
+All host chrome and instrument layouts follow [UI Principles](ui-principles.md), which give the visual direction and the text rules of the interface. Every host theme color reads from `sternbild_tokens.h` (pinned to `design-v2.1.0` in `cmake/SternbildTokens.cmake`). `src/host/ui/sternbild_theme_colors.inc` maps tokens into `sternbild::col`, and `web/src/render/palette.gen.ts` mirrors them for TypeScript.
 
 `scripts/check_theme_colors.py` scans `src/host/ui/sternbild_theme.h`, `src/host/ui/sternbild_theme_colors.inc`, `src/host/ui/sternbild_theme.cpp`, and `src/host/ui/sternbild_fonts.h`. It fails on any raw color literal outside the single `// BEGIN colours without a token` ... `// END colours without a token` block, and it runs `scripts/shared_colors.py --check` to verify every generated color copy.
 
@@ -146,7 +143,7 @@ Two cross-language subsystems remain manual mirrors and require synchronized edi
 
 ## Documentation
 
-All technical documentation under `docs/`, `README.md`, `CONTRIBUTING.md`, and `AGENTS.md` follows ASD-STE100 Simplified Technical English (Issue 9) and American English rules. Titles, headings, and table headers use declarative Title Case noun phrases without initial articles, `Your`, colons, questions, or mini-sentences. Connected prose makes up about 80 percent of each page, while tables hold only scannable lookup data.
+All technical documentation under `docs/`, `README.md`, `CONTRIBUTING.md`, and `AGENTS.md` follows ASD-STE100 Simplified Technical English (Issue 9) and American English rules. Titles, headings, and table headers use declarative Title Case noun phrases without initial articles, `Your`, colons, questions, or mini-sentences. Connected prose makes up about 80 percent of each page, while tables hold only scannable lookup data. [Text](ui-principles.md#text) in UI Principles gives the title and text rules of the interface.
 
 Write in active voice and simple tenses (present, past, or future) with no perfect or progressive verb forms. Avoid `-ing` verb forms outside standard technical nouns. Keep descriptive sentences to at most 25 words, procedural sentences to at most 20 words, and noun clusters to at most three words. Limit paragraphs to at most six sentences with a topic sentence first.
 
@@ -154,7 +151,7 @@ Never use semicolons or contractions. Join clauses with approved connectors (`an
 
 These rules keep the documentation correct and in one place:
 
-- **Same pull request.** A change to behavior or structure changes its reference page in the same pull request. A pull request that changes no page states why in its description. A change to `command_table.json` or to piece definitions regenerates its reference page in the same pull request.
+- **Same pull request.** A change to behavior or structure changes its reference page in the same pull request. A pull request that changes no page states why in its description. [Generated Files and Manual Mirrors](#generated-files-and-manual-mirrors) gives the rule for generated reference pages.
 - **One home per kind of document.** The docs site lives under `docs/`, in one folder per area. A page covers one topic, has a lowercase hyphenated file name, and sits in the folder of its area. Only `instruments/services/` goes deeper. Each `index.md` introduces its section, and a `.nav.yml` file sets the order of a folder.
 - **Repository root.** Among documents, the root holds only `README.md`, `CONTRIBUTING.md`, `AGENTS.md`, `CLAUDE.md`, `LICENSE` and `NOTICE`. Every other document goes in `docs/`.
 - **Living pages.** Tutorials, guides, references and explanations describe the current code. They hold no status tables, schedules or history. The [Plan](../roadmap/plan.md) is the only place for order and status.

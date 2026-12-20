@@ -44,7 +44,7 @@ The repository holds all layers, but the core build compiles no instrument, and 
 
 Caliper App owns the GLFW window, rendering backend, ImGui, ImPlot, and ImPlot3D contexts, and frame clock. In each frame, the app starts the ImGui frame, runs the active instrument with GPU results from background jobs, and swaps buffers. Instruments written in C++ never create windows and never call graphics backends directly. Metal on macOS and Vulkan on Windows serve as native backends with no fallback renderer. When neither backend starts, the app refuses with the renderer name and failure cause ([No Fallback Renderer](../instruments/rendering.md#no-fallback-renderer)).
 
-The frame thread performs no I/O: no file access, no network call, no SQL query, and no store call. The cost of I/O changes with the machine and grows with session age. Thus a call that runs fast on one machine freezes the window on another.
+The frame thread performs no I/O, as [Threads and Data Flow](../development/system-architecture.md#threads-and-data-flow) states. The cost of I/O changes with the machine and grows with session age. Thus a call that runs fast on one machine freezes the window on another.
 
 Work that lasts more than 5 ms moves to a background thread. A `caliper.jobs.v1` job runs work that a user watches or cancels, while an instrument thread keeps internal state. A table that an instrument rebuilds several times each second for live display belongs in a DuckDB `TEMP` table. The persistent store holds data that a user saves on purpose and reads back. The frame watchdog in Caliper App flags any instrument that stalls the frame loop ([Trust Model](../instruments/trust-model.md)).
 

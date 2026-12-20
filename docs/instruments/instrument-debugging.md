@@ -109,7 +109,7 @@ A window that runs at 2 fps while the instrument does nothing has a frame-thread
 
 Timers inside the instrument alone mislead. They hide a cost in the app and do not name the call that blocked.
 
-**The usual cause is I/O on the frame thread.** The frame thread does no I/O: no file access, no network call, no SQL query and no store call ([Frame Loop](../introduction/architecture.md#frame-loop)). The cost of that work differs by platform and by session age, so it can freeze the window on one machine only. These fixes apply to any instrument:
+**The usual cause is I/O on the frame thread.** [Frame Loop](../introduction/architecture.md#frame-loop) gives the rule for I/O on the frame thread. The cost of that work differs by platform and by session age, so it can freeze the window on one machine only. These fixes apply to any instrument:
 
 - Run the work on a thread the instrument owns, or in a job for work the user cares about. Publish the result to the frame thread under a lock with a generation counter.
 - Build tables for live visualization as `TEMP` tables. They live in memory and do not write to the store's log (see [`caliper.data.v1`](services/caliper-data-v1.md#persistence-and-rebuilds)).

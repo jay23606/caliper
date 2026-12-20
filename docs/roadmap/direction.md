@@ -1,6 +1,6 @@
 # Product Direction
 
-Caliper is a live instrument bench for machine learning models. An ML engineer and an AI agent build interactive instruments on a running model, during training or inference. The instruments show what the model does and why, and they change it. This page states the north star of Caliper and the user walk. The [Plan](plan.md) takes its entries only from the user walk and from the [architecture properties](../development/system-architecture.md#architecture-properties). This page changes only on the word of the project owner.
+Caliper is a live instrument bench for machine learning models. An ML engineer and an AI agent build interactive instruments on a running model, during training or inference. The instruments show what the model does and why, and they change it. This page states the north star of Caliper and the user walk. The [Plan Rules](plan.md#plan-rules) give the source of each plan entry and the owner of this page.
 
 ## Users
 

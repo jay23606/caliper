@@ -243,17 +243,17 @@ Caliper has one interface for each way to use it. Each name links to its documen
 | [Caliper AI](docs/agents/widget-agent.md) | The agent in Caliper App's side chat that builds instruments |
 | [Caliper MCP](docs/agents/mcp-server.md) | Lets external agents such as Claude Code and Codex drive Caliper App |
 | [Caliper API](docs/agents/http-api.md) | Caliper App's local HTTP interface |
-| [Caliper Net](docs/reference/wire-protocol.md) | The WebSocket protocol that carries live views, selections and run controls. A compute network over Caliper Net is planned. |
+| [Caliper Net](docs/reference/wire-protocol.md) | The WebSocket protocol that carries live views, selections and run controls |
 | [Caliper CLI](docs/reference/cli.md) | The `caliper` command-line commands |
 | [Caliper SDK](docs/instruments/sdk-package.md) | Write instruments that run inside Caliper App |
 
 ## Offerings
 
-Caliper Local is free and open source, and it runs on your own machine and GPU. All of this README describes Caliper Local. The other offerings will build on it: Caliper Cloud, Bench, Lab, Fab, Quant, Cyber, Hub and Node. They are planned and not yet available.
+Caliper Local is free and open source, and it runs on your own machine and GPU. All of this README describes Caliper Local. Caliper Cloud, Bench, Lab, Fab, Quant, Cyber, Hub and Node are other offerings, and none of them is available.
 
 ## Roadmap
 
-[Product Direction](docs/roadmap/direction.md) gives the north star and the user walk of Caliper. The [plan](docs/roadmap/plan.md) gives the current trajectory, MNIST Bench on Mac and Linux, with its entries in order and the status of each entry.
+[Product Direction](docs/roadmap/direction.md) gives the north star and the user walk of Caliper. The [Plan](docs/roadmap/plan.md) gives the current trajectory, its entries in order and the status of each entry.
 
 ## Source Build
 

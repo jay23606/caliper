@@ -1,17 +1,17 @@
 # Plan
 
-This page is the one plan of Caliper. It gives the current trajectory with its entries in the order of the work, the later trajectories, and the work outside the plan. Every entry comes from the user walk in [Product Direction](direction.md#user-walk) or from the [architecture properties](../development/system-architecture.md#architecture-properties). Each estimate on this page is an estimate, not a date.
+This page is the one plan of Caliper. It gives the current trajectory with its entries in the order of the work, the later trajectories, and the work outside the plan. Each estimate on this page is an estimate, not a date.
 
 ## Plan Rules
 
 These rules give the plan one fixed form:
 
 - **Trajectory.** A trajectory takes one domain to a feature set that works. Only the current trajectory has entries.
-- **Source.** An entry exists only if the user walk or the architecture properties have a line for it. Both change only on the word of the project owner, and agents do not add entries.
+- **Source.** An entry exists only if the user walk in [Product Direction](direction.md#user-walk) or the [architecture properties](../development/system-architecture.md#architecture-properties) have a line for it. Product Direction and the architecture properties change only on the word of the project owner, and agents do not add entries.
 - **Fields.** Every entry section has the same three fields: A Person Can, Source and Done When. The table of [Current Trajectory](#current-trajectory) holds the status, Needs First, Runs Beside and estimate of each entry. Each estimate is labeled as an estimate, and the status is Done, In progress or Not started.
 - **Other work.** Pull requests, tasks and ideas are not plan entries. A pull request or a task links to the entry that it serves, and an idea goes to a GitHub issue.
 - **Done.** Done When is a demo that the project owner judges on the real model, or a check that fails visibly when the result is missing.
-- **Gate and demo.** Each pull request of an entry passes the [real-model gate](../development/testing.md#local-real-model-gate) of Testing before it merges. Each entry ends with a demo that the project owner judges.
+- **Gate and demo.** [Testing](../development/testing.md#local-real-model-gate) gives the real-model gate for each pull request of an entry. Each entry ends with a demo that the project owner judges.
 
 ## Current Trajectory
 
@@ -21,7 +21,7 @@ The table gives the entries in the order of the work, with the state of each ent
 
 | # | Entry | Status | Needs First | Runs Beside | Estimate |
 |---|---|---|---|---|---|
-| 1 | [One Reference](#one-reference) | Done, 19 December 2026 | Nothing | | 1 week |
+| 1 | [One Reference](#one-reference) | In progress | Nothing | | 1 week |
 | 2 | [Ordered Layers](#ordered-layers) | Not started | One Reference | | 2 weeks |
 | 3 | [Enforced Boundaries](#enforced-boundaries) | Not started | Ordered Layers | One Command Path | 4 weeks |
 | 4 | [One Command Path](#one-command-path) | Not started | Enforced Boundaries. The work starts after the split of the main application file. | The rest of Enforced Boundaries, Remote Run | 5 weeks |
