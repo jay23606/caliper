@@ -1154,7 +1154,7 @@ class RegistriesIndexTest(RegistryFixtureMixin, unittest.TestCase):
             index,
         )
         self.assertIn("[Compatibility and Epochs](../development/compatibility-and-epochs.md)", index)
-        self.assertIn("Edit `registry/versions.toml`, then run `python scripts/registry.py --write`.", index)
+        self.assertIn("code-conventions.md#generated-files-and-manual-mirrors", index)
 
         # Generated version code targets are listed.
         for rel in (
@@ -1176,7 +1176,7 @@ class RegistriesIndexTest(RegistryFixtureMixin, unittest.TestCase):
         self.assertIn("[Piece Format Reference](piece-format.md)", index)
         self.assertIn("| Packages and Dependencies |", index)
         self.assertIn("[Packages and Dependencies](packages-and-dependencies.md)", index)
-        self.assertIn("The MkDocs build generates this page from the updated sources.", index)
+        self.assertIn("runs through `mkdocs-gen-files` during the MkDocs build", index)
         self.assertNotIn("generate_packages_reference.py --write", index)
 
     def test_index_discovers_all_five_registries_and_generated_doc_targets(self):
@@ -1291,10 +1291,6 @@ copies = [{ file = "src/host/machine_budget.h", pattern = "CALIPER_HISTORY_BUDGE
         for name in ("versions", "env", "names", "limits", "codes"):
             self.assertIn(
                 f"[`registry/{name}.toml`](https://github.com/sternbild-org/caliper/blob/main/registry/{name}.toml)",
-                index,
-            )
-            self.assertIn(
-                f"Edit `registry/{name}.toml`, then run `python scripts/registry.py --write`.",
                 index,
             )
 

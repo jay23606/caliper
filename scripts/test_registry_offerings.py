@@ -227,8 +227,7 @@ class OfferingsRegistryTest(unittest.TestCase):
             index_text,
         )
         self.assertIn(
-            "Edit `registry/offerings.toml`. "
-            "The Site and Pages builds generate the site page and header menu.",
+            "| The site Offerings page and header menu (Site and Pages builds) |",
             index_text,
         )
 

@@ -63,15 +63,10 @@ _VIRTUAL_DOC_TARGETS: dict[str, tuple[tuple[str, str], ...]] = {
     "examples": (("docs/examples/index.md", "Examples"),),
 }
 
-_REGISTRY_CHANGE_RULES: dict[str, str] = {
-    "examples": (
-        "Edit `registry/examples.toml`. "
-        "The MkDocs and Pages builds generate the docs and site pages."
-    ),
-    "offerings": (
-        "Edit `registry/offerings.toml`. "
-        "The Site and Pages builds generate the site page and header menu."
-    ),
+# Site pages that a build generates from a registry, beside its documentation pages.
+_SITE_PAGE_TARGETS: dict[str, str] = {
+    "examples": "the site Examples page (Pages build)",
+    "offerings": "the site Offerings page and header menu (Site and Pages builds)",
 }
 
 _TITLE_LOWER_WORDS: frozenset[str] = frozenset(
@@ -409,6 +404,13 @@ def render_registries_index(
             ]
             generated_page_cell = ", ".join(page_links)
         else:
+            generated_page_cell = ""
+        site_pages = _SITE_PAGE_TARGETS.get(name)
+        if site_pages and generated_page_cell:
+            generated_page_cell = f"{generated_page_cell}, {site_pages}"
+        elif site_pages:
+            generated_page_cell = site_pages[0].upper() + site_pages[1:]
+        if not generated_page_cell:
             generated_page_cell = "None (verified in place)"
 
         if code_rels:
@@ -416,12 +418,9 @@ def render_registries_index(
                 f"From `{source_rel}`, `scripts/registry.py` generates {_format_code_list(code_rels)}."
             )
 
-        change_rule = _REGISTRY_CHANGE_RULES.get(
-            name, f"Edit `{source_rel}`, then run `python scripts/registry.py --write`."
-        )
         toml_rows.append(
             f"| {_md_cell(title)} | {_github_link(source_rel)} | {_md_cell(summary)} | "
-            f"{generated_page_cell} | {change_rule} |"
+            f"{generated_page_cell} |"
         )
 
     mcp_sources = (
@@ -487,10 +486,11 @@ def render_registries_index(
         "## TOML Registries",
         "",
         "The `registry/` folder holds canonical TOML registries that `scripts/registry.py` validates and turns into generated code and documentation.",
-        "Each row below links to the canonical source file on GitHub, lists its generated documentation page, and states the update rule.",
+        "Each row below links to the canonical source file on GitHub and lists its generated pages.",
+        "[Generated Files and Manual Mirrors](../development/code-conventions.md#generated-files-and-manual-mirrors) gives the generator and check command of each source.",
         "",
-        "| Registry | Source File | What It Holds | Generated Page | Change Rule |",
-        "|---|---|---|---|---|",
+        "| Registry | Source File | What It Holds | Generated Page |",
+        "|---|---|---|---|",
         *toml_rows,
         "",
         "## Generated Reference Pages",
@@ -499,28 +499,22 @@ def render_registries_index(
         "Two scripts write committed Markdown pages under `docs/reference/`, and continuous integration checks both against their C++ and JSON sources.",
         "The third script (`scripts/generate_packages_reference.py`) runs through `mkdocs-gen-files` during the MkDocs build, thus dependency updates need no committed Markdown file.",
         "",
-        "| Reference | Source Files | What It Holds | Generated Page | Change Rule |",
-        "|---|---|---|---|---|",
+        "| Reference | Source Files | What It Holds | Generated Page |",
+        "|---|---|---|---|",
         (
             f"| MCP Commands | {mcp_sources} | "
             "Command-layer descriptors, MCP tool names, argument schemas, result schemas, and execution flags. | "
-            "[MCP Command Reference](mcp-commands.md) | "
-            "Edit `src/builder/commands/command_table.cpp`, run `caliper-builder-command-table --write src/builder/commands/command_table.json`, "
-            "then run `python scripts/generate_mcp_reference.py --write`. |"
+            "[MCP Command Reference](mcp-commands.md) |"
         ),
         (
             f"| Piece Format | {piece_sources} | "
             "Manifest keys for `piece.toml`, WGSL stage rules, resource limits, and validation codes. | "
-            "[Piece Format Reference](piece-format.md) | "
-            "Edit the piece headers, check definitions, or blueprint schema, "
-            "then run `python scripts/generate_piece_reference.py --write`. |"
+            "[Piece Format Reference](piece-format.md) |"
         ),
         (
             f"| Packages and Dependencies | {packages_sources} | "
             "Shipped deliverables, Python extras, Git submodules, CMake FetchContent pins, browser packages, and the Emscripten pin. | "
-            "[Packages and Dependencies](packages-and-dependencies.md) | "
-            "Edit the manifest or dependency pin file. "
-            "The MkDocs build generates this page from the updated sources. |"
+            "[Packages and Dependencies](packages-and-dependencies.md) |"
         ),
         "",
         "## Change Procedure",
