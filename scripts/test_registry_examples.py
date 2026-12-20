@@ -173,12 +173,7 @@ class ExamplesRegistryTest(unittest.TestCase):
             "(https://github.com/sternbild-org/caliper/blob/main/registry/examples.toml) |",
             index_text,
         )
-        self.assertIn("| [Examples](../examples/index.md) |", index_text)
-        self.assertIn(
-            "Edit `registry/examples.toml`. "
-            "The MkDocs and Pages builds generate the docs and site pages.",
-            index_text,
-        )
+        self.assertIn("| [Examples](../examples/index.md), the site Examples page (Pages build) |", index_text)
         self.assertEqual(
             registry_binding._doc_page_label(self.root, "docs/examples/index.md", None),
             "Examples",
