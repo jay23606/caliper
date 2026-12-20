@@ -1,42 +1,47 @@
 # Plan
 
-This page is the one plan of Caliper. It gives the current trajectory with its entries in the order of the work, the later trajectories, and the work outside the plan. Every entry comes from the user walk in [Product Direction](direction.md#user-walk) or from the [architecture properties](../development/system-architecture.md#architecture-properties). Each estimate on this page is an estimate, not a date.
+This page is the one plan of Caliper. It gives the current trajectory with its entries in the order of the work, the later trajectories, and the work outside the plan. Each estimate on this page is an estimate, not a date.
 
 ## Plan Rules
 
 These rules give the plan one fixed form:
 
 - **Trajectory.** A trajectory takes one domain to a feature set that works. Only the current trajectory has entries.
-- **Source.** An entry exists only if the user walk or the architecture properties have a line for it. Both change only on the word of the project owner, and agents do not add entries.
-- **Fields.** Every entry has the same four fields: A Person Can, Source, Done When and Needs First. It also has an estimate, labeled as an estimate, and a status: Done, In progress or Not started.
+- **Source.** An entry exists only if the user walk in [Product Direction](direction.md#user-walk) or the [architecture properties](../development/system-architecture.md#architecture-properties) have a line for it. Product Direction and the architecture properties change only on the word of the project owner, and agents do not add entries.
+- **Fields.** Every entry section has the same three fields: A Person Can, Source and Done When. The table of [Current Trajectory](#current-trajectory) holds the status, Needs First, Runs Beside and estimate of each entry. Each estimate is labeled as an estimate, and the status is Done, In progress or Not started.
 - **Other work.** Pull requests, tasks and ideas are not plan entries. A pull request or a task links to the entry that it serves, and an idea goes to a GitHub issue.
 - **Done.** Done When is a demo that the project owner judges on the real model, or a check that fails visibly when the result is missing.
-- **Gate and demo.** Each pull request of an entry passes the [real-model gate](../development/testing.md#local-real-model-gate) of Testing before it merges. Each entry ends with a demo that the project owner judges.
+- **Gate and demo.** [Testing](../development/testing.md#local-real-model-gate) gives the real-model gate for each pull request of an entry. Each entry ends with a demo that the project owner judges.
 
 ## Current Trajectory
 
 The current trajectory is MNIST Bench on Mac and Linux. It takes the user walk to a feature set that works on the MNIST demo, in Caliper App and Caliper Web, on Mac and Linux. Its end is the Beta. The first five entries come from the architecture properties, and the last six complete the user walk on that structure.
 
-### Order and Estimate
+The table gives the entries in the order of the work, with the state of each entry. Most entries run one after the other, and the Runs Beside column names the entries that run side by side.
 
-The entries below are in the order of the work. Most entries run one after the other, and these entries run side by side:
+| # | Entry | Status | Needs First | Runs Beside | Estimate |
+|---|---|---|---|---|---|
+| 1 | [One Reference](#one-reference) | In progress | Nothing | | 1 week |
+| 2 | [Ordered Layers](#ordered-layers) | Not started | One Reference | | 2 weeks |
+| 3 | [Enforced Boundaries](#enforced-boundaries) | Not started | Ordered Layers | One Command Path | 4 weeks |
+| 4 | [One Command Path](#one-command-path) | Not started | Enforced Boundaries. The work starts after the split of the main application file. | The rest of Enforced Boundaries, Remote Run | 5 weeks |
+| 5 | [One Name per Concept](#one-name-per-concept) | Not started | One Command Path | Remote Run | 3 weeks |
+| 6 | [Watch](#watch) | Not started | One Name per Concept | Control from Any Window | Half a week |
+| 7 | [Control from Any Window](#control-from-any-window) | Not started | One Command Path | Watch | 2 weeks |
+| 8 | [Ask and Approve](#ask-and-approve) | Not started | Control from Any Window | | 1 week |
+| 9 | [Keep and Reuse](#keep-and-reuse) | Not started | Ask and Approve | | Half a week |
+| 10 | [Remote Run](#remote-run) | Not started | Enforced Boundaries. The final check also needs Control from Any Window. | One Command Path, One Name per Concept | 2 weeks |
+| 11 | [Open a Running Model](#open-a-running-model) | Not started | All other entries | | 1 week |
 
-- One Command Path starts during Enforced Boundaries, after the split of the main application file.
-- Remote Run is a side track beside One Command Path and One Name per Concept.
-- Watch runs beside Control from Any Window.
-
-Ordered Layers, Enforced Boundaries, One Command Path and One Name per Concept take 14 weeks in sequence, and about 13 weeks with the overlap (estimate). Thus the trajectory takes about 17 to 18 weeks from the start (estimate).
+Each value in the Estimate column is an estimate, not a date. Ordered Layers, Enforced Boundaries, One Command Path and One Name per Concept take 14 weeks in sequence, and about 13 weeks with the overlap (estimate). Thus the trajectory takes about 17 to 18 weeks from the start (estimate).
 
 ### One Reference
 
-One reference states the structure, the code rules and the plan, and every other page links to it. [System Architecture](../development/system-architecture.md) and the three standards pages exist. Some older pages still repeat a rule, and each change to such a page removes the copy.
+One reference states the structure, the code rules and the plan, and every other page links to it. [System Architecture](../development/system-architecture.md) and the three standards pages exist.
 
 - **A Person Can.** A contributor finds each rule on one reference page and each plan entry on this page.
 - **Source.** Architecture property 1.
 - **Done When.** The architecture page and the plan page are on `main`, and no second copy of a rule or of the plan exists in the repository.
-- **Needs First.** Nothing.
-- **Estimate.** 1 week (estimate).
-- **Status.** In progress.
 
 ### Ordered Layers
 
@@ -47,9 +52,6 @@ Then the source tree moves into the eight layer folders of [System Architecture]
 - **A Person Can.** A contributor finds each module in the folder of its layer and knows from the folder what the module can use.
 - **Source.** Architecture properties 2 and 9.
 - **Done When.** The folder list on `main` equals the layer table, and the MNIST demo runs as before on the Mac and on the DGX Spark. The three unused-code checks of [Code Conventions](../development/code-conventions.md#file-size-unused-code-and-repeated-code) run in CI and pass. The removal pull request lists every deleted file with the evidence that nothing used it. No test file sits outside a module tests folder, the test folders of Caliper Py and Caliper JS, or the named `tests/` folders.
-- **Needs First.** One Reference.
-- **Estimate.** 2 weeks (estimate).
-- **Status.** Not started.
 
 ### Enforced Boundaries
 
@@ -60,9 +62,6 @@ Each module gets one test target, and the shared test executable `caliper_tests`
 - **A Person Can.** A contributor sees a change with a wrong include, import or link fail in CI before a review.
 - **Source.** Architecture properties 3 and 9.
 - **Done When.** A change with a wrong include fails CI, and the boundary checks pass on every test target. A CI check counts lines and fails on a product or test file over 2,000 lines, and the count on `main` is 0. The headless builder builds and passes its tests with no window. The unit suites run under the sanitizers on Linux, and the Mac sanitizer job covers the Mac platform files and the Metal backend.
-- **Needs First.** Ordered Layers.
-- **Estimate.** 4 weeks (estimate).
-- **Status.** Not started.
 
 ### One Command Path
 
@@ -75,9 +74,6 @@ When a behavior gets a command-level test, the same pull request removes its old
 - **A Person Can.** A person detaches, pauses or opens an instrument from any client, and every client shows the result.
 - **Source.** Architecture properties 4, 6 and 7.
 - **Done When.** The project owner detaches, pauses and opens an instrument from the browser window, and the app window follows. The time scan, the retry scan, the interface driver check and the skip check of [Testing](../development/testing.md#design-checks) run in CI and pass. Each old test that fails on and off under the sanitizers has a replacement or a rewrite under the test design. This page reports the new counts against those of today.
-- **Needs First.** Enforced Boundaries. The work starts after the split of the main application file and overlaps the rest of Enforced Boundaries.
-- **Estimate.** 5 weeks (estimate).
-- **Status.** Not started.
 
 ### One Name per Concept
 
@@ -88,9 +84,6 @@ Each MNIST piece keeps one version in the tree, and the demo blueprints pin that
 - **A Person Can.** A person meets the same word for workspace, instrument and run in Caliper App, Caliper Web, Caliper CLI and the docs.
 - **Source.** Architecture properties 5 and 9.
 - **Done When.** Workspace, instrument and run have one meaning in the app, the browser, the CLI help and the docs. The scan for retired words passes in CI and covers tests. Each piece folder holds one version. jscpd runs over product code and tests in CI, with its threshold at the measured level.
-- **Needs First.** One Command Path.
-- **Estimate.** 3 weeks (estimate).
-- **Status.** Not started.
 
 ### Watch
 
@@ -99,9 +92,6 @@ The MNIST demo has five instruments: Class Separation, Decision Boundary, Digit 
 - **A Person Can.** A person watches Class Separation, Stroke Evidence and Spatial Robustness update live during training, with no freeze and no partial draw.
 - **Source.** User walk, step 2.
 - **Done When.** The project owner watches the three instruments through a full MNIST training run and sees no freeze and no partial draw.
-- **Needs First.** One Name per Concept.
-- **Estimate.** Half a week (estimate).
-- **Status.** Not started.
 
 ### Control from Any Window
 
@@ -110,9 +100,6 @@ Today Caliper App opens its instrument in a browser window, and the C++ runtime 
 - **A Person Can.** A person pauses, steps, changes a parameter and chats from the browser window or the app window, and each window shows the same state.
 - **Source.** User walk, step 4.
 - **Done When.** The project owner controls the run from the browser only, and the app follows.
-- **Needs First.** One Command Path.
-- **Estimate.** 2 weeks (estimate).
-- **Status.** Not started.
 
 ### Ask and Approve
 
@@ -121,9 +108,6 @@ A person asks the agent in the side chat for a new instrument on the running mod
 - **A Person Can.** A person asks the agent for a new instrument on the running model. The person approves its card in the app or the browser at any later time and sees the instrument with live data. Nothing expires.
 - **Source.** User walk, step 3.
 - **Done When.** The project owner asks for an instrument on the real MNIST run and approves it later from the browser. The instrument then shows live data in both windows.
-- **Needs First.** Control from Any Window.
-- **Estimate.** 1 week (estimate).
-- **Status.** Not started.
 
 ### Keep and Reuse
 
@@ -132,9 +116,6 @@ Most of this entry exists. A person saves and edits an instrument, opens a built
 - **A Person Can.** A person saves the instrument that the agent built, closes Caliper, and opens the instrument on a new run.
 - **Source.** User walk, step 5.
 - **Done When.** The project owner opens the saved agent instrument on a new MNIST run and sees live data.
-- **Needs First.** Ask and Approve.
-- **Estimate.** Half a week (estimate).
-- **Status.** Not started.
 
 ### Remote Run
 
@@ -143,9 +124,6 @@ Today a training script on a Linux machine with CUDA streams to a Mac over an SS
 - **A Person Can.** A person takes the whole walk while the model trains on a DGX Spark. The person uses the app over an SSH tunnel or a browser against a session container.
 - **Source.** User walk, step 6.
 - **Done When.** Two session containers run at once, one with MNIST and one with Gemma 2 2B, and a stop of one does not disturb the other.
-- **Needs First.** Enforced Boundaries. The final check also needs Control from Any Window.
-- **Estimate.** 2 weeks (estimate).
-- **Status.** Not started.
 
 ### Open a Running Model
 
@@ -154,9 +132,6 @@ Today a one-command install places Caliper App on Apple Silicon macOS, and a Lin
 - **A Person Can.** A person installs Caliper on a clean Mac or a clean Linux machine with one command, opens the MNIST demo, and attaches a PyTorch script.
 - **Source.** User walk, step 1.
 - **Done When.** The Beta release installs on a clean account on a Mac and on a Linux machine, and it reaches live instruments with no source build.
-- **Needs First.** All other entries.
-- **Estimate.** 1 week (estimate).
-- **Status.** Not started.
 
 ## Later Trajectories
 

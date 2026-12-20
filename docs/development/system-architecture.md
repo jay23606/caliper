@@ -65,7 +65,7 @@ The public C and C++ headers of Caliper SDK and Caliper C++ stand below every la
 | `tools/` | Build, package, CI, check and generator scripts | Product code uses none of it |
 | `registry/` | The TOML source of product names, codes, limits, versions, demos and environment variables | It is the only source of generated constants |
 
-A module keeps its tests in `src/<layer>/<module>/tests/`, and each module has one test target. Tests that span modules sit in `commands/`, `interface/`, `acceptance/` and `install/` under `tests/`, and shared fixtures sit only in `support/` under `tests/`. [Test Suite Design](testing.md#test-suite-design) gives the kinds of tests and their rules.
+[Test Structure](testing.md#test-structure) gives the folders of module tests, of tests that span modules and of shared fixtures. [Test Suite Design](testing.md#test-suite-design) gives the kinds of tests and their rules.
 
 Standard tools check the boundaries, and the project writes no checker of its own. The `checkdeps` tool of Chromium reads one `DEPS` file in each layer folder and checks every C and C++ include line. CMake target scope checks the links, because a layer target links only the targets that the table allows. Import Linter checks the layers of Caliper Py, and the ESLint rule `import/no-restricted-paths` checks the TypeScript of `web/`. [Code Conventions](code-conventions.md#file-placement-and-includes) gives the placement, include and import rules that follow from the layers.
 
@@ -81,21 +81,21 @@ Caliper App windows, Caliper Web pages, agents and programs that call Caliper AP
 
 ## Threads and Data Flow
 
-The frame thread owns the window, ImGui, the renderer and the command drain. It does no file access, no network wait, no SQL query and no model wait. Each other thread owns a fixed set of objects and passes bounded messages, never shared mutable state. Examples are the hub thread, the capture encoder of Caliper API, the model runner, network sources, agent I/O threads and job workers.
+The frame thread owns the window, ImGui, the renderer, the GPU resources and the command drain. No other thread calls ImGui or the GPU resources. It does no file access, no network wait, no SQL query and no model wait. Each other thread owns a fixed set of objects and passes bounded messages, never shared mutable state. Examples are the hub thread, the capture encoder of Caliper API, the model runner, network sources, agent I/O threads and job workers.
 
 Data flows one way, from tensors to pixels. A Python run computes on its run thread, and a pump thread feeds the native sender. The sender writes Caliper Net frames without the Python GIL. The app copies each frame into its own buffers, and the frame thread draws from them. [Data Flow and Threads](data-flow-and-threads.md) gives the pipelines, the processes and the full thread table.
 
 ## Extension Rules
 
-The layers tell a contributor where new work goes. A new module goes into the lowest layer whose allowed dependencies cover all of its includes. A new generated table goes to the root of the lowest layer that uses it, and `registry/` is its source.
+The layers tell a contributor where new work goes. A new module or file goes into the lowest layer whose allowed dependencies cover all of its includes. A new generated table goes to the root of the lowest layer that uses it, and `registry/` is its only source.
 
-A new platform adds files with the OS in their names, such as `_mac`, `_win` or `_linux`, to the platform folder of `core` or `app`. A new graphics backend adds one file to the graphics layer in `compute`, named after its graphics interface, such as `metal_backend.mm`. No folder on the include path takes the name of a graphics interface, because a folder named `vulkan` hides the system header `<vulkan/vulkan.h>`.
+A file for one OS carries the OS in its name, such as `_mac`, `_win`, `_linux` or `_posix`. A new platform adds such files to the platform folder of `core` or `app`. A new graphics backend adds one file to the graphics layer in `compute`, named after its graphics interface, such as `metal_backend.mm`. No folder on the include path takes the name of a graphics interface, because a folder named `vulkan` hides the system header `<vulkan/vulkan.h>`.
 
 A new interface for other code, such as a language binding, goes to `sdk/<language>/`. It uses only `protocol`, `compute` and the public headers. It reaches a running app through Caliper API and Caliper Net, never through app internals.
 
 A new instrument kind adds its manifest `kind` value and its format checks to `core`, and its loader and host to `runtime`. Its term goes into `registry/names.toml` and the glossary before the code uses it. Its edits are commands, and the kind adds no state path of its own.
 
-A new command adds one row to the command table and one handler in the `core` module that owns its state. The generated references change in the same pull request. A new client feature that changes state uses an existing command or adds one, and it adds no other path.
+A new command adds one row to the command table and one handler in the `core` module that owns its state. [Generated Files and Manual Mirrors](code-conventions.md#generated-files-and-manual-mirrors) gives the rule for its generated references. A new client feature that changes state uses an existing command or adds one, and it adds no other path.
 
 ## Migration State
 
@@ -124,7 +124,7 @@ Most properties do not hold yet. The table states the state of each property tod
 
 | Property | State Today |
 |---|---|
-| One reference | Holds for structure and code rules. Some older pages still repeat a rule, and a change to such a page removes the copy. |
+| One reference | Partly holds. The reference pages and `AGENTS.md` link to the home of each rule that they name. CI and Testing still describe the same test lanes. Some pages, `registry/` and the command table still state planned work, such as run forks. |
 | Ordered layers | Does not hold. The layer folders do not exist, and [Module Map](module-map.md) lists the current folders. |
 | Enforced boundaries | Does not hold. CMake targets keep the headless builder free of windows and graphics backends, and `caliper_sdk_install` keeps instruments away from `caliper/embed.h`. No tool checks include direction. The headless builder includes generated tables, base utilities and the Luau interface engine from `src/host/`. |
 | One command path | Partly holds. Caliper API, Caliper MCP, Caliper AI and Caliper Web submit commands to `CommandQueue`. Deferred actions in `src/main.cpp`, the Luau run controls and the live run bar still change state outside the queue. Slow commands drain on a job thread while the frame skips the session, and approval cards close after a wait. |

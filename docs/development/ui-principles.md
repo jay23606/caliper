@@ -1,8 +1,10 @@
 # UI Principles
 
-These rules apply to Caliper App, Caliper Web and every instrument. They describe structure, not visual style. The visual direction is a dense technical workstation in the Sternbild palette, with bronze as the single accent, square corners and 1 px rules. Researchers can have denser panes than first-time users, but the rules hold at any density.
+These rules apply to Caliper App, Caliper Web and every instrument. They describe structure, not visual style. The visual direction is a dense technical workstation in the Sternbild palette. It has monochrome parchment on a warm night ground, bronze as the single accent, square corners and 1 px rules. Researchers can have denser panes than first-time users, but the rules hold at any density.
 
 ## Text
+
+These rules apply to the text of the interface. [Documentation](code-conventions.md#documentation) in Code Conventions gives the title and text rules of the documentation.
 
 - **No taglines or explanatory sentences in the UI.** Arrangement, icons and labels carry the meaning. Thus the UI has no pane subtitles, sentences beside controls, help lines or view footers.
 - **Titles are Title Case noun phrases.** Window titles, pane titles and navigation entries have no article, no "Your", no question and no colon subtitle.

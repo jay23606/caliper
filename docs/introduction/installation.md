@@ -145,7 +145,7 @@ Caliper App starts only the shipped MNIST demo, thus it starts no run of an inst
 Open **Word Attribution** from **Instruments** during or after that capture to inspect the retained steps.
 Both instruments share one capture in the workspace session.
 **Fine-Tune** attaches to the run of the script finetune.py, in the caliper_diffusion package of the demo repository, with the arguments `--steps 200 --sample-every 50`.
-Forking a run is not available in this version. Run History, a later trajectory on the [Plan](../roadmap/plan.md#later-trajectories), adds restarts from a checkpoint.
+Forking a run is not available in this version. The [Plan](../roadmap/plan.md#later-trajectories) gives the order of later work.
 
 Installed instruments have the **Demo** tag in the Instruments list.
 Their runs use the demo's virtual environment, cache paths from `env.sh`, and license receipt from `demo.json`.
@@ -178,7 +178,7 @@ Because every demo file stays inside `<app_data>/demos/<id>/`, `caliper demo rem
 
 ## First Open Without Signing
 
-Caliper App and `Caliper-macos-arm64.dmg` carry ad-hoc code signatures (`codesign --sign -`). A notarized build with a Developer ID signature remains planned.
+Caliper App and `Caliper-macos-arm64.dmg` carry ad-hoc code signatures (`codesign --sign -`). The build is not notarized and has no Developer ID signature.
 
 **Browser download (`.dmg` or `.tar.gz`):** Web browsers such as Safari and Chrome attach the `com.apple.quarantine` extended attribute to `Caliper-macos-arm64.dmg` and `Caliper-macos-arm64.tar.gz`. When you mount the quarantined disk image and copy `Caliper.app`, macOS preserves `com.apple.quarantine` on `Caliper.app`. The Apple policy scanner (`gktool scan`, exit code `70`) and `spctl` (`rejected`, exit code `3`) block the first launch. They reject the bundle because it lacks a Developer ID signature. On macOS 15 (Sequoia) and later, Finder Control-click -> Open no longer bypasses that check.
 
@@ -333,6 +333,6 @@ Use [Linux Training Build](../development/setup-and-build.md#linux-training-buil
 
 For the complete generated catalog of shipped deliverables and pinned dependency versions, see [Packages and Dependencies](../reference/packages-and-dependencies.md).
 
-## Windows Later
+## Windows Support
 
-The packaged installer currently targets Apple Silicon macOS only. Caliper CLI commands such as `caliper setup` and the optional feature catalog stay platform-neutral, while Windows users build from source today. Windows packaging, code signing and an installer are outside the current [Plan](../roadmap/plan.md#outside-the-plan).
+The packaged installer currently targets Apple Silicon macOS only. Caliper CLI commands such as `caliper setup` and the optional feature catalog stay platform-neutral, while Windows users build from source today. The [Plan](../roadmap/plan.md#outside-the-plan) gives the state of Windows work.

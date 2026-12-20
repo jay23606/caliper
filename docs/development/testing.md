@@ -17,7 +17,7 @@ Each test has one of four kinds, and its kind sets what the test can do:
 - **Unit test.** It tests one module and uses only that module and the layers below it. It starts no process, opens no window and uses no network. It writes only to a temporary folder.
 - **Command-level test.** It submits commands to a headless session and waits for the event that proves the result. It includes no app code, opens no window and reads no log text.
 - **Interface test.** It covers only focus, input or pixels, and it states which of the three it covers. It can start the hidden app and use the GPU. It does not test a behavior that a command-level test can prove.
-- **Real-model acceptance.** It follows the path that a person uses on a real model: the app, the real demo model and the real interface. Synthetic fixtures do not replace it. It has two uses, and both stay. Before each merge, the [real-model gate](#local-real-model-gate) runs it. Each plan entry ends with a demo on the real model, and the project owner judges that demo.
+- **Real-model acceptance.** It follows the path that a person uses on a real model: the app, the real demo model and the real interface. Synthetic fixtures do not replace it. It has two uses, and both stay. The [real-model gate](#local-real-model-gate) runs it before each merge. The [Plan Rules](../roadmap/plan.md#plan-rules) give its second use, the demo at the end of each plan entry.
 
 The package and install checks, such as `caliper_sdk_install`, sit in `install/` under `tests/`.
 
@@ -118,7 +118,7 @@ The shared doctest listener and the root pytest hook use the 60-second notice in
 
 ## Sanitizers and Thread Safety
 
-Today `tools/sanitize.sh` sets `CALIPER_TEST_TIMEOUT_SCALE=4` for sanitizer builds. The default factor is `1`. The factor applies only to older waits that call `caliper_test::scaled_wait()` in `tests/test_wait.h`. The design has no timed waits, and [One Command Path](../roadmap/plan.md#one-command-path) removes these waits and the factor.
+Today `tools/sanitize.sh` sets `CALIPER_TEST_TIMEOUT_SCALE=4` for sanitizer builds. The default factor is `1`. The factor applies only to older waits that call `caliper_test::scaled_wait()` in `tests/test_wait.h`. [Old Tests](#old-tests) gives the rule for these waits.
 
 The `Sanitizers` workflow runs `asan-all` alongside two parallel ThreadSanitizer shards on macOS. The `tsan-main` shard runs CPU suites and general GPU suites, while `tsan-blueprint` runs serial `blueprint_runtime` suites. After each step, `scripts/sanitizer_expectations.py` validates the JUnit file and report folder with `--ctest-exit-code`, `--reports-dir`, and `--require-gpu` on GPU steps. Any sanitizer finding, crash, abort, timeout, or exception fails the job, while `asan-all` accepts only exact per-case assertion entries in `tools/sanitizer-expectations.txt`.
 

@@ -2,7 +2,7 @@
 
 Caliper is a live instrument bench for machine learning models. A person and an AI agent build interactive instruments on a running model, during training or inference. The instruments show what the model does and why, and they change it.
 
-This file is the entry point for every contributor, person or AI agent. It gives the read order of the reference and the few rules that no machine checks. The reference pages hold everything else, and this file restates none of it.
+This file is the entry point for every contributor, person or AI agent. It gives the read order of the reference and names the few rules that no machine checks. The reference pages hold every rule, and this file restates none of them.
 
 ## Read Order
 
@@ -18,13 +18,13 @@ For work on the interface, also read [UI Principles](docs/development/ui-princip
 
 ## Unchecked Rules
 
-No tool checks the rules below, and each contributor keeps them. The reference pages hold every other rule:
+The reference pages hold every rule. This list names the rules that no tool checks, and each contributor keeps them:
 
-- **Same pull request.** A change to behavior or structure changes its reference page in the same pull request.
-- **Real-model acceptance.** A feature is accepted on a real model through the path that a person uses, and synthetic fixtures do not replace that run. Each pull request passes the [real-model gate](docs/development/testing.md#local-real-model-gate) before it merges.
-- **No time thresholds.** Tests, protocol and interface wait for events, and they never fail on a slow computer. Tests have no sleep and no retry. The only time guard is the job limit of CI.
-- **Agent identity.** An AI agent commits under an agent identity with an `@agents.invalid` address, never under the identity of a person.
-- **Plan ownership.** Plan entries come only from the user walk in [Product Direction](docs/roadmap/direction.md#user-walk) and the [architecture properties](docs/development/system-architecture.md#architecture-properties). Both change only on the word of the project owner. Agents do not add entries.
+- **Same pull request.** See [Documentation](docs/development/code-conventions.md#documentation) in Code Conventions.
+- **Real-model acceptance.** See [Test Kinds](docs/development/testing.md#test-kinds) and [Local Real-Model Gate](docs/development/testing.md#local-real-model-gate) in Testing.
+- **No time thresholds.** See [Design Rules](docs/development/testing.md#design-rules) in Testing and [Limits, Behaviors and Permissions](docs/development/code-conventions.md#limits-behaviors-and-permissions) in Code Conventions.
+- **Agent identity.** See [Commits and Pull Requests](docs/development/code-conventions.md#commits-and-pull-requests) in Code Conventions.
+- **Plan ownership.** See [Plan Rules](docs/roadmap/plan.md#plan-rules) in the Plan.
 
 ## Build and Test Commands
 
