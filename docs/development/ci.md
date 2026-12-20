@@ -82,7 +82,7 @@ Both platforms in `.github/workflows/build.yml` use these core steps. The extern
 7. Install Caliper SDK and build external instruments with `scripts/build_instruments_against_sdk.sh`, which builds `examples/hello_world` and, when LibTorch is enabled in Caliper SDK, `examples/mnist`, then run `caliper new starter-check` and build and test that project against the installed Caliper SDK.
 8. Print `sccache --show-stats`.
 
-The macOS job also builds the full `debug` preset because the default Arrow configuration treats warnings as errors in Debug. Caliper sets `BUILD_WARNING_LEVEL=PRODUCTION` only when CMake configures Arrow. Both presets use the same compiler cache. The tests use the release build.
+The macOS job also builds the full `debug` preset because the default Arrow configuration treats warnings as errors in Debug. Caliper sets `BUILD_WARNING_LEVEL=PRODUCTION` only when CMake configures Arrow. The tests use the release build and can run if the debug build fails.
 
 The macOS merge lane adds Python, builder, and interpretability checks:
 
@@ -205,6 +205,8 @@ The second step runs the `canvas2d` project with WebGPU off on two workers acros
 **Compiled objects.** [sccache](https://github.com/mozilla/sccache) stores objects on the runner. The compiler, flags and preprocessed source determine which objects it can reuse. The action `.github/actions/compiler-cache` restores one archive for the `sccache` version, operating system, architecture, build configuration and commit. If the exact key is absent, the action looks for the latest archive that matches all fields except the commit.
 
 Build, Linux, Sanitizers and the wheel job save the archive after the last compile step succeeds. A later test failure does not invalidate compiler outputs. An exact hit needs no save because GitHub Actions cannot replace an archive. Release reads the archive from `macos-package`.
+
+The `macos-build` job saves the cache only if both presets succeed because they share one compiler archive.
 
 The last compile step in the merge lane builds the Python modules on macOS and the starter project on Windows. The Windows step also runs the fixture test. The nightly lane skips these steps. Thus the save checks the parity build on macOS and the release build on Windows.
 

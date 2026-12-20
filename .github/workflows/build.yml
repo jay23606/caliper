@@ -184,13 +184,13 @@ jobs:
           -DCALIPER_BUILDER_TEST_PYTHON="$RUNNER_TEMP/acceptance-py/bin/python"
           -D_CALIPER_CI_AGENT_TEST_PYTHON:INTERNAL="$AGENT_TEST_PYTHON"
           -DCALIPER_WGSL_FROM_SOURCE=ON
-      # Every check below runs after this step when the build worked, also when an earlier check failed,
-      # as it did when the checks were separate jobs. A failed build skips them all.
+      # The checks use the release binaries. Keep them available if Debug or another check fails.
       - id: build
         run: cmake --build cmake-build-release --parallel
       # Arrow adds -Werror by default only in Debug. CMake needs a separate
       # cache launcher for each language, including Objective-C++ for Metal.
       - name: Build Debug Preset
+        id: debug
         run: |
           cmake --preset debug \
             -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache \
@@ -343,13 +343,14 @@ jobs:
             cp "$built" python/caliper/
           done
           PYTHONPATH=python "$RUNNER_TEMP/acceptance-py/bin/python" -c "import caliper._producer, caliper._native, caliper._live; print('Python modules ready')"
+      # Both presets write to this archive, so a failed build of either leaves it incomplete.
       # The Python modules add the last objects. The nightly lane ends compilation with the parity targets.
       # Test failures do not invalidate objects. Check cancellation to avoid the implicit success() check.
       # Only trusted pushes and schedules may write the default branch cache that other branches read.
       # Restore returns no save key on an exact hit because Actions cannot replace an archive.
       - name: Save the compiler cache
         if: >-
-          ${{ !cancelled() && steps.build.outcome == 'success' &&
+          ${{ !cancelled() && steps.build.outcome == 'success' && steps.debug.outcome == 'success' &&
               ((inputs.nightly && steps.agent-parity.outcome == 'success') ||
                (!inputs.nightly && steps.pymods.outcome == 'success')) &&
               github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule') &&
