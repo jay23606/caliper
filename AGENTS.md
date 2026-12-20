@@ -23,6 +23,7 @@ The reference pages hold every rule. This list names the rules that no tool chec
 - **Same pull request.** See [Documentation](docs/development/code-conventions.md#documentation) in Code Conventions.
 - **Real-model acceptance.** See [Test Kinds](docs/development/testing.md#test-kinds) and [Local Real-Model Gate](docs/development/testing.md#local-real-model-gate) in Testing.
 - **No time thresholds.** See [Design Rules](docs/development/testing.md#design-rules) in Testing and [Limits, Behaviors and Permissions](docs/development/code-conventions.md#limits-behaviors-and-permissions) in Code Conventions.
+- **Reason for each limit and rule.** See [Limits, Behaviors and Permissions](docs/development/code-conventions.md#limits-behaviors-and-permissions) in Code Conventions.
 - **Agent identity.** See [Commits and Pull Requests](docs/development/code-conventions.md#commits-and-pull-requests) in Code Conventions.
 - **Plan ownership.** See [Plan Rules](docs/roadmap/plan.md#plan-rules) in the Plan.
 

@@ -93,13 +93,23 @@ All host chrome and instrument layouts follow [UI Principles](ui-principles.md),
 
 ## Limits, Behaviors and Permissions
 
-A limit, a default, a timeout or a visible behavior copies a named production reference, such as a platform guideline or a well-known application. The `source` field of each entry in `registry/limits.toml` names that reference or the measurement behind the value. Code invents no number, folder or timeout. When a reference conflicts with a measurement or with the product, the pull request or an issue states the conflict before code works around it.
+Every limit, threshold, default and rule in the repository has a stated reason. This holds for product code, tests, workflows, tools, the structure and the reference pages alike. These rules decide each case:
+
+- **Reason.** A reason is a measurement, a published reference or a real constraint. A measurement names its run or its data. A published reference is a platform guideline, a standard or a named production application. A real constraint is a fact of a platform, a machine or a cost, such as the job limit of the CI service.
+- **No reason.** Existing code is not a reason, and a second file that does the same is not a reason. The age of a rule, an earlier choice with no record and the words "to be safe" are not reasons.
+- **Purpose.** A limit serves one stated purpose, and the purpose decides its form. A guard against a job that never ends is not a bar for speed, and one value does not serve both.
+- **Place.** The reason stands beside the value. An entry of `registry/limits.toml` names it in its `source` field, a workflow or a build file names it in a comment, and a reference page states it in a sentence.
+- **One rule.** One kind of value follows one rule in every place. When two places need different values, each value has its own reason.
+- **Removal.** A value or a rule with no reason goes. A pull request that changes a file removes each such value in the part that it changes, or it records the reason. The [Plan](../roadmap/plan.md) gives the items that remove the others.
+- **Conflict.** A measurement overrules a reference, and a reference overrules a habit. When a reference conflicts with a measurement or with the product, the pull request states the conflict before code works around it.
+
+A limit, a default, a timeout or a visible behavior in the product copies a named production reference, such as a platform guideline or a well-known application. The `source` field of each entry in `registry/limits.toml` names that reference or the measurement behind the value. Code invents no number, folder or timeout.
 
 Protocol and interface code has no time threshold. A wait ends on the event that it waits for, and a slow computer gives a slow result, not a failure. A new protocol message or interface element adds no deadline, countdown or expiry. Older code still has some of these waits, and a change to such code removes them.
 
 Only a person grants a lasting permission. No command, Caliper API route, agent tool or agent file write sets a permanent permission rule. A person sets one on an approval card, in the settings of the app, or in `agent-permissions.json`.
 
-A change does its task and nothing more. A defect outside the task becomes an issue, not part of the change. Before you build a capability, look for an established tool or library that provides it, and build only what is new.
+A change does its task and nothing more. A defect outside the task is not part of the change. It gets its own pull request with a fix directly after the change, and it does not wait as an issue. Only a defect that needs a decision of the project owner becomes an issue. Before you build a capability, look for an established tool or library that provides it, and build only what is new.
 
 ## Thread Safety Annotations
 
