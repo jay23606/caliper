@@ -124,7 +124,7 @@ Most properties do not hold. The table states the state of each property.
 
 | Property | State Today |
 |---|---|
-| One reference | Partly holds. The reference pages and `AGENTS.md` link to the home of each rule that they name. CI and Testing still describe the same test lanes. Some pages, `registry/` and the command table still state planned work, such as run forks. |
+| One reference | Partly holds. The reference pages and `AGENTS.md` link to the home of each rule that they name, and Testing is the one home of the test lanes. `registry/offerings.toml` and the Offerings section of `README.md` still list planned offerings, and two quoted product messages still say "yet". |
 | Ordered layers | Does not hold. The layer folders do not exist, and [Module Map](module-map.md) lists the current folders. |
 | Enforced boundaries | Does not hold. CMake targets keep the headless builder free of windows and graphics backends, and `caliper_sdk_install` keeps instruments away from `caliper/embed.h`. No tool checks include direction. The headless builder includes generated tables, base utilities and the Luau interface engine from `src/host/`. |
 | One command path | Partly holds. Caliper API, Caliper MCP, Caliper AI and Caliper Web submit commands to `CommandQueue`. Deferred actions in `src/main.cpp`, the Luau run controls and the live run bar still change state outside the queue. Slow commands drain on a job thread while the frame skips the session, and approval cards close after a wait. |

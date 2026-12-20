@@ -99,7 +99,7 @@ The account runs five macOS jobs at once. A commit that changes `src/` uses them
 
 The `asan-all` job has a 150-minute limit. Each TSan job has a 120-minute limit. The CPU, GPU, and stress suite steps use the job limit. Some setup, build, and report steps have 45-minute limits. `tools/sanitize.sh` sets sanitizer flags and options, selects suites by label, and limits the worker count.
 
-`tools/sanitizer-suppressions/` holds only documented tool-artifact suppressions and never suppresses genuine undefined behavior. Its `evidence/` folder holds programs that reproduce the two causes of a false ThreadSanitizer report on macOS without Caliper. `source-cache` saves only after archive restore, submodule setup, and the build succeed, and `submodule-cache` saves only when the job succeeds.
+[Sanitizers and Thread Safety](testing.md#sanitizers-and-thread-safety) gives what `tools/sanitizer-suppressions/` can suppress. The `evidence/` folder of `tools/sanitizer-suppressions/` holds programs that reproduce the two causes of a false ThreadSanitizer report on macOS without Caliper. `source-cache` saves only after archive restore, submodule setup, and the build succeed, and `submodule-cache` saves only when the job succeeds.
 
 ThreadSanitizer on macOS can report a data race between two accesses to different allocations. The runtime can keep the access history of a freed heap block, and of the `errno` of an ended thread. Memory that the system maps at the same address later inherits that history, for example the contents of a new `MTLBuffer`. Such a report shows two unrelated stacks and no `Location is heap block` line. `tools/sanitizer-suppressions/tsan.txt` suppresses these reports with `race_top` entries that name a DuckDB function as the top frame of one access. Each of these entries cites its CI reports and states what it can hide.
 
@@ -111,7 +111,7 @@ The `GPU suites` step passes `--require-gpu` with the job's part (`all`, `bluepr
 
 An absent report directory fails the job. Under ASan, the checker classifies only deliberate zero-page signals in `test_crash_guard.cpp` as expected crash-guard signals. Each unexpected report keeps its full stack trace and first Caliper frame in the job summary. `tools/sanitize-summary.py` also lists each distinct report with its first Caliper frame in the job summary. The artifacts `sanitizer-asan-all`, `sanitizer-tsan-main`, `sanitizer-tsan-blueprint`, and `sanitizer-tsan-stress` of the nightly job keep the reports, logs, and JUnit files.
 
-ThreadSanitizer reports a race only in a run that takes the bad order of the threads. The merge lane runs each test once. The nightly workflow calls Sanitizers with `stress: true` to run `tsan-stress`. This job repeats the `live_session` suites for the network receiver and shared memory, and the `live` suites for the hidden app. The owner of a module with threads adds its label to `STRESS_LABELS` in `tools/sanitize.sh`.
+The nightly workflow calls Sanitizers with `stress: true` to run `tsan-stress`. [Sanitizers and Thread Safety](testing.md#sanitizers-and-thread-safety) gives the suites that it repeats.
 
 `CALIPER_STRESS_SECONDS=2700` controls whether the script starts an extra pass. The script starts an extra pass only if two passes of the longest duration fit in the time left. An active pass can continue until the job limit. A failed pass or a sanitizer report ends the passes and fails the job. After a failed night, the `nightly` issue lists the job. The job is optional for merges.
 
