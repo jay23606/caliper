@@ -239,6 +239,9 @@ set(_bundle_deps
     "${_bundle_install_script}"
     "${_bundle_demos_json}"
     ${_bundle_font_files}
+    # CONFIGURE_DEPENDS detects changes to the file list only. The stamp
+    # also needs each web file because a rebuild can keep the same name.
+    ${_bundle_web_files}
 )
 if(TARGET caliper-mcp)
     list(APPEND _bundle_deps caliper-mcp)

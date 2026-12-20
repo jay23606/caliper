@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import filecmp
 import json
 import os
 import plistlib
@@ -198,6 +199,18 @@ class AppBundleTest(unittest.TestCase):
         for rel_dir in ("PlugIns", "Frameworks"):
             dir_path = contents / rel_dir
             self.assertTrue(dir_path.is_dir(), f"missing bundle directory: {dir_path}")
+
+    def test_web_assets_match_source(self) -> None:
+        source = REPO_ROOT / "python" / "caliper" / "_web"
+        web = self.bundle_path / "Contents" / "Resources" / "web"
+        # The WebAssembly build is optional. Check each available asset by content
+        # because a rebuild can change the bytes without a change to the name.
+        for pattern in ("*.js", "*.html", "*.wasm"):
+            for asset in source.glob(pattern):
+                with self.subTest(asset=asset.name):
+                    copy = web / asset.name
+                    self.assertTrue(copy.is_file(), f"missing bundle file: {copy}")
+                    self.assertTrue(filecmp.cmp(asset, copy, shallow=False), f"stale bundle file: {copy}")
 
     def test_info_plist(self) -> None:
         plist_path = self.bundle_path / "Contents" / "Info.plist"
