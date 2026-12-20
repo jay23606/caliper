@@ -4,7 +4,7 @@
 // whose last handle ends it (JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE), so that no
 // child outlives the app, also in a crash; then it resumes. A forced end
 // ends the whole job, so that a process the child started, such as the real
-// interpreter behind a venv launcher, ends too. The output file takes
+// interpreter behind a venv launcher, ends too. The output file or pipe takes
 // stdout and stderr, NUL takes stdin, and the child has no console window.
 #include "child_process.h"
 
@@ -70,13 +70,30 @@ void append_quoted(std::wstring& cmd, const std::wstring& arg) {
 
 class WinChild final : public ChildProcess {
 public:
-    WinChild(HANDLE process, HANDLE job, DWORD pid) : process_(process), job_(job), pid_(pid) {}
+    WinChild(HANDLE process, HANDLE job, DWORD pid, HANDLE reader)
+        : process_(process), job_(job), pid_(pid), reader_(reader) {}
     ~WinChild() override {
+        if (reader_) CloseHandle(reader_);
         if (process_) CloseHandle(process_);
         if (job_) CloseHandle(job_);   // the job's last handle: ends the child if it still runs
     }
 
     std::int64_t pid() const override { return pid_; }
+
+    std::string read_output() override {
+        // Take one snapshot, without waiting for another write or for EOF.
+        if (!reader_) return {};
+        std::string data;
+        DWORD available = 0;
+        if (PeekNamedPipe(reader_, nullptr, 0, nullptr, &available, nullptr) && available) {
+            data.resize(available);
+            DWORD n = 0;
+            data.resize(ReadFile(reader_, data.data(), available, &n, nullptr) ? n : 0);
+        }
+        // The run table retains ended runs. Release the pipe at the final read.
+        if (ended_) CloseHandle(std::exchange(reader_, nullptr));
+        return data;
+    }
 
     bool poll(std::int64_t* exit_code) override { return wait(0, exit_code); }
 
@@ -110,6 +127,7 @@ private:
     HANDLE process_ = nullptr;
     HANDLE job_ = nullptr;
     DWORD pid_ = 0;
+    HANDLE reader_;
     bool ended_ = false;
     std::int64_t code_ = 0;
 };
@@ -140,9 +158,20 @@ std::unique_ptr<ChildProcess> start_child(const ChildSpec& spec, std::string* er
     if (spec.program.empty()) return failed("no program was named.");
 
     SECURITY_ATTRIBUTES inherit{sizeof(SECURITY_ATTRIBUTES), nullptr, TRUE};
-    HANDLE out = CreateFileW(widen(spec.output.empty() ? std::string("NUL") : spec.output).c_str(), FILE_APPEND_DATA,
-                             FILE_SHARE_READ | FILE_SHARE_WRITE, &inherit, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (out == INVALID_HANDLE_VALUE) return failed("the output file could not be opened.");
+    HANDLE reader = nullptr, out = nullptr;
+    if (spec.pipe_output) {
+        // Let Windows size the pipe. Only its writer belongs to the child.
+        if (!CreatePipe(&reader, &out, nullptr, 0)) return failed("the output pipe could not be opened.");
+        if (!SetHandleInformation(out, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT)) {
+            CloseHandle(out);
+            CloseHandle(reader);
+            return failed("the output pipe could not be inherited.");
+        }
+    } else {
+        out = CreateFileW(widen(spec.output.empty() ? std::string("NUL") : spec.output).c_str(), FILE_APPEND_DATA,
+                          FILE_SHARE_READ | FILE_SHARE_WRITE, &inherit, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (out == INVALID_HANDLE_VALUE) return failed("the output file could not be opened.");
+    }
     HANDLE in = CreateFileW(L"NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, &inherit, OPEN_EXISTING,
                             FILE_ATTRIBUTE_NORMAL, nullptr);
 
@@ -171,6 +200,7 @@ std::unique_ptr<ChildProcess> start_child(const ChildSpec& spec, std::string* er
                                    env.data(), cwd.empty() ? nullptr : cwd.c_str(), &si, &pi);
     const DWORD err = ok || refused ? 0 : GetLastError();
     CloseHandle(out);
+    if (!ok && reader) CloseHandle(reader);
     if (in != INVALID_HANDLE_VALUE) CloseHandle(in);
     if (refused) return failed("the reviewed program changed.");
     if (!ok) return failed("CreateProcessW failed with error " + std::to_string(err) + ".");
@@ -184,7 +214,7 @@ std::unique_ptr<ChildProcess> start_child(const ChildSpec& spec, std::string* er
     }
     ResumeThread(pi.hThread);
     CloseHandle(pi.hThread);
-    return std::make_unique<WinChild>(pi.hProcess, job, pi.dwProcessId);
+    return std::make_unique<WinChild>(pi.hProcess, job, pi.dwProcessId, reader);
 }
 
 }  // namespace caliper_runner

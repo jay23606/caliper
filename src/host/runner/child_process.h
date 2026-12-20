@@ -1,8 +1,8 @@
 #pragma once
 // A child process of the model runner (design/hosted-runs.md, Child
 // Processes): a program with its arguments, its whole environment, a working
-// folder and one output file that takes its standard output and its standard
-// error. The runner reads the exit without a wait and ends the process by its
+// folder and one file or pipe for standard output and standard error.
+// The runner reads the exit without a wait and ends the process by its
 // own id, never by a name.
 //
 // POSIX (child_process_posix.cpp): posix_spawn, the child in a process group
@@ -33,6 +33,9 @@ struct ChildSpec {
     std::vector<std::pair<std::string, std::string>> env;   // the child's whole environment
     std::string cwd;                                        // the working folder; "" keeps the app's
     std::string output;                                     // the file of stdout and stderr, appended
+    // A managed run rotates its file. Inherit a pipe in that case because
+    // an inherited file handle stays with the old file after a rename.
+    bool pipe_output = false;
 #ifndef _WIN32
     bool inherit_stderr = false;  // send native instrument log lines to the app console
     int input_fd = -1;   // optional descriptor to duplicate onto stdin during spawn
@@ -51,6 +54,9 @@ public:
     // negative number. Never waits. After the first true, the process id is
     // no longer used, so no later call can reach another process.
     virtual bool poll(std::int64_t* exit_code) = 0;
+    // Take the bytes already in the pipe, also after the final poll. A
+    // descendant can still hold a writer, so never wait for EOF.
+    virtual std::string read_output() = 0;
     // Asks the process to end: SIGTERM to its process group on POSIX, the
     // same as kill() on Windows. Nothing on POSIX once it ended.
     virtual void terminate() = 0;

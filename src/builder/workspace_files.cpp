@@ -145,24 +145,32 @@ WorkspaceLock::~WorkspaceLock() {
 }
 
 namespace {
-std::error_code open_regular(const fs::path& root, const fs::path& relative, FileHandle& file, std::uintmax_t& size) {
+std::error_code open_regular(const fs::path& root, const fs::path& relative, FileHandle& file, std::uintmax_t& size,
+                             bool append = false) {
     ParentDirectory parent;
     if (auto ec = parent.open(root, relative, false)) return ec;
     const auto name = relative.filename();
 #ifdef _WIN32
-    file.value = CreateFileW((parent.path / name).c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
+    const DWORD access = append ? FILE_APPEND_DATA | FILE_READ_ATTRIBUTES : GENERIC_READ;
+    file.value = CreateFileW((parent.path / name).c_str(), access, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
                              OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
     if (file.value == INVALID_HANDLE_VALUE) return last_error();
     BY_HANDLE_FILE_INFORMATION info{};
     if (!GetFileInformationByHandle(file.value, &info)) return last_error();
     if ((info.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) ||
         GetFileType(file.value) != FILE_TYPE_DISK) return std::make_error_code(std::errc::invalid_argument);
+    // An alias could direct private output into an unrelated file.
+    if (append && info.nNumberOfLinks != 1) return std::make_error_code(std::errc::invalid_argument);
     size = (static_cast<std::uintmax_t>(info.nFileSizeHigh) << 32) | info.nFileSizeLow;
 #else
-    file.value = ::openat(parent.dir.value, name.c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
+    const int access = append ? O_WRONLY | O_APPEND : O_RDONLY;
+    file.value = ::openat(parent.dir.value, name.c_str(), access | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
     if (file.value < 0) return last_error();
     struct stat info{};
     if (::fstat(file.value, &info) || !S_ISREG(info.st_mode)) return std::make_error_code(std::errc::invalid_argument);
+    // Check the descriptor because a child can replace a path or add a hard link.
+    if (append && (info.st_nlink != 1 || info.st_uid != ::geteuid() || (info.st_mode & (S_IRWXG | S_IRWXO))))
+        return std::make_error_code(std::errc::permission_denied);
     size = info.st_size;
 #endif
     return {};
@@ -239,7 +247,7 @@ std::error_code make_writable(const fs::path& path) {
 
 using Writer = std::function<bool(FILE*)>;
 
-std::error_code write_atomic(const fs::path& root, const fs::path& relative, const Writer& write) {
+std::error_code write_atomic(const fs::path& root, const fs::path& relative, const Writer& write, FileAccess access) {
     ParentDirectory parent;
     if (auto ec = parent.open(root, relative, true)) return ec;
     const auto name = relative.filename();
@@ -259,7 +267,9 @@ std::error_code write_atomic(const fs::path& root, const fs::path& relative, con
     if (::fstatat(dir, name.c_str(), &status, AT_SYMLINK_NOFOLLOW) == 0) {
         if (!S_ISREG(status.st_mode)) return std::make_error_code(std::errc::invalid_argument);
     } else if (errno != ENOENT) return last_error();
-    file.value = ::openat(dir, temp.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0666);
+    // POSIX applies the mask at creation. A later chmod would expose private data.
+    const auto mode = access == FileAccess::owner ? S_IRUSR | S_IWUSR : 0666;
+    file.value = ::openat(dir, temp.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, mode);
     if (file.value < 0) return last_error();
 #endif
     std::error_code ec;
@@ -270,7 +280,8 @@ std::error_code write_atomic(const fs::path& root, const fs::path& relative, con
         if (std::fclose(out) || !ok) ec = std::make_error_code(std::errc::io_error);
     }
 #ifdef _WIN32
-    if (!ec && attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_READONLY))
+    // Only workspace updates can clear the read-only flag of an old document.
+    if (!ec && access == FileAccess::workspace && attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_READONLY))
         ec = make_writable(target);
     if (!ec && !MoveFileExW(tmp.c_str(), target.c_str(), MOVEFILE_REPLACE_EXISTING)) ec = last_error();
     if (ec) DeleteFileW(tmp.c_str());
@@ -282,8 +293,21 @@ std::error_code write_atomic(const fs::path& root, const fs::path& relative, con
 }
 } // namespace
 
-std::error_code write_regular(const fs::path& root, const fs::path& relative, const std::string& text) {
-    return write_atomic(root, relative, [&](FILE* out) { return std::fwrite(text.data(), 1, text.size(), out) == text.size(); });
+std::error_code write_regular(const fs::path& root, const fs::path& relative, const std::string& text, FileAccess access) {
+    return write_atomic(root, relative, [&](FILE* out) {
+        return std::fwrite(text.data(), 1, text.size(), out) == text.size();
+    }, access);
+}
+
+std::error_code append_private(const fs::path& root, const fs::path& relative, const std::string& text) {
+    FileHandle file;
+    std::uintmax_t size;
+    if (auto ec = open_regular(root, relative, file, size, true)) return ec;
+    FILE* out = file_stream(file, "ab");
+    if (!out) return last_error();
+    const bool ok = std::fwrite(text.data(), 1, text.size(), out) == text.size();
+    if (std::fclose(out) || !ok) return std::make_error_code(std::errc::io_error);
+    return {};
 }
 
 std::error_code read_regular(const fs::path& root, const fs::path& relative, const StreamRead& read) {
@@ -296,9 +320,9 @@ std::error_code read_regular(const fs::path& root, const fs::path& relative, con
 }
 
 std::error_code copy_regular(const fs::path& source_root, const fs::path& from, const fs::path& dest_root,
-                             const fs::path& to, const StreamCopy& copy) {
+                             const fs::path& to, const StreamCopy& copy, FileAccess access) {
     return read_regular(source_root, from, [&](FILE* in, std::uintmax_t size) {
-        return write_atomic(dest_root, to, [&](FILE* out) { return copy(in, out, size); });
+        return write_atomic(dest_root, to, [&](FILE* out) { return copy(in, out, size); }, access);
     });
 }
 
