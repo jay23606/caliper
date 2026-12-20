@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import importlib.util
-import re
 import subprocess
 import sys
 import tempfile
@@ -18,11 +17,7 @@ if str(HERE) not in sys.path:
 
 import registry_demos
 import registry_examples
-
-ALLOWED_ORG_TOKEN = "former-owner"
-OWNER_PREFIX = ALLOWED_ORG_TOKEN[:5]
-EMAIL_SCHEME_RE = re.compile(r"mail" + r"to:", re.IGNORECASE)
-EMAIL_ADDR_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
+from check_public_output import check_output, has_home_path, site_text_error
 
 COMMIT_A = "1111111111111111111111111111111111111111"
 COMMIT_B = "2222222222222222222222222222222222222222"
@@ -56,23 +51,39 @@ class _LinkAndImageCollector(HTMLParser):
             self.images.append(attr_map)
 
 
+class PublicOutputTest(unittest.TestCase):
+    def test_home_paths_in_public_text(self) -> None:
+        for root in ("/" + "Users/", "/" + "home/", "D:" + "\\Users\\", "c:" + "/users/"):
+            self.assertFalse(has_home_path(root + "you" + root[-1]))
+            for account in ("fixture", "you-extra", "you.name", "you2", "you extra"):
+                value = root + account + root[-1] + "file"
+                self.assertTrue(has_home_path(value))
+                self.assertTrue(has_home_path(value.replace("\\", "\\\\")))
+
+    def test_generated_text_outside_the_index_has_a_redacted_error(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "index.html").write_text("Page", encoding="utf-8")
+            (root / "data.json").write_text('"/' + 'home/fixture/file"', encoding="utf-8")
+            with self.assertRaises(SystemExit) as error:
+                check_output(root, ("",), "the built site")
+            self.assertTrue(str(error.exception) == "::error::A home path occurs in the built site.")
+
+    def test_missing_page_fails_even_if_other_files_exist(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "index.html").write_text("Page", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                check_output(root, ("", "examples"), "the built site")
+
+    def test_relative_paths_and_variables(self) -> None:
+        for text in ("$HOME/file", "sample/home/file", "https://example.org/home/file"):
+            self.assertFalse(has_home_path(text))
+
+
 class SiteExamplesGeneratorTest(unittest.TestCase):
     def _assert_clean_public_text(self, content: str, label: str) -> None:
-        scrubbed = content.replace(ALLOWED_ORG_TOKEN, "")
-        self.assertNotIn(
-            OWNER_PREFIX.lower(),
-            scrubbed.lower(),
-            f"{label} contains disallowed owner name outside exact {ALLOWED_ORG_TOKEN}",
-        )
-        self.assertIsNone(
-            EMAIL_SCHEME_RE.search(content),
-            f"{label} must not contain email links",
-        )
-        self.assertIsNone(
-            EMAIL_ADDR_RE.search(content),
-            f"{label} must not contain email addresses",
-        )
-        self.assertNotIn("\u00a9", content, f"{label} must not contain personal copyright line")
+        self.assertIsNone(site_text_error(content), f"{label} has an unexpected owner or personal details.")
 
     def test_live_repo_build_and_rendered_fields(self) -> None:
         entries = registry_examples.load_examples(REPO_ROOT)
@@ -141,7 +152,7 @@ class SiteExamplesGeneratorTest(unittest.TestCase):
         self.assertIn("../docs/examples/circuit-trace/", collector.links)
         self.assertIn("../docs/examples/mnist/", collector.links)
 
-    def test_no_personal_contact_or_lowercase_org_in_template_and_output(self) -> None:
+    def test_public_links_and_contact_details_in_template_and_output(self) -> None:
         template_path = REPO_ROOT / "site" / "templates" / "examples.html"
         template_text = template_path.read_text(encoding="utf-8")
         self._assert_clean_public_text(template_text, "site/templates/examples.html")
@@ -164,6 +175,13 @@ class SiteExamplesGeneratorTest(unittest.TestCase):
             rendered = out_html.read_text(encoding="utf-8")
 
         self._assert_clean_public_text(rendered, "generated site/examples/index.html")
+
+    def test_only_project_links_pass_the_site_owner_check(self) -> None:
+        for host in ("github.com/{}", "{}.github.io"):
+            link = '<a href="https://' + host + '/caliper/">Link</a>'
+            self.assertIsNone(site_text_error(link.format("sternbild-org")))
+            for other in ("example", "sternbild-org-extra", "other-sternbild-org"):
+                self.assertIsNotNone(site_text_error(link.format(other)))
 
     def test_multi_entry_html_escaping_retired_skip_and_non_site_poster_copy(self) -> None:
         toml_text = f"""\

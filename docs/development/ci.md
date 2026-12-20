@@ -8,7 +8,7 @@ Caliper builds and checks code on GitHub Actions. Thirteen workflows validate na
 |---|---|---|---|
 | Build | `.github/workflows/build.yml` | Every pull request, pushes to `main` outside docs-only paths, and manual runs | Builds and tests Caliper App, Caliper Py, builder, and Caliper SDK targets on macOS and Windows. |
 | Sanitizers | `.github/workflows/sanitizers.yml` | Every pull request, pushes to `main` outside docs-only paths, manual runs, and the nightly workflow | Runs `scope` on every pull request, runs no native job on draft or docs-only changes, and runs `asan` as one job and `tsan` as two shards on `macos-15` ([Sanitizer Workflow](#sanitizer-workflow)). |
-| Identity | `.github/workflows/identity.yml` | Pull requests and merge groups | Checks the original author and committer of each commit in the event range. |
+| Identity | `.github/workflows/identity.yml` | Pull requests, merge groups and pushes to `main` | Checks commit identities and public output for contributor data. |
 | Linux | `.github/workflows/linux.yml` | Every pull request with drafts, merge groups, pushes to `main` outside docs-only paths, and manual runs | Builds the app and the builder without Torch and CUDA on a hosted Linux aarch64 runner and runs the tests that need no GPU ([Linux Workflow](#linux-workflow)). |
 | `Browser views` | `.github/workflows/web.yml` | Pull requests and pushes to `main` that change `web/`, WebAssembly sources, or packaging scripts, plus manual runs | Builds WebAssembly views for Caliper JS at pinned Emscripten, runs Playwright suites in Chromium, uploads `caliper-views`, and builds the wheel on `main` or manual runs. |
 | Nightly Tests | `.github/workflows/nightly.yml` | Daily at 09:23 UTC and manual runs | Runs native tests with the `nightly` label on macOS and Windows, browser bounds, pixel parity, and packaged install on macOS, plus the TSan stress job. |
@@ -30,9 +30,11 @@ Sanitizers runs its scope job on every pull request, and Build on every pull req
 
 Build, Linux, Sanitizers and the web workflow read the scope checker from the event base. They look for `sanitizer_expectations.py` in `tools/` first. They use the copy in `scripts/` only if the first path is absent. A checker failure ends the scope job.
 
-The read-only `identity` job uses the event base and head with full history. It applies the identity rule in [Code Conventions](code-conventions.md#commits-and-pull-requests) without mailmap aliases. It fails if it cannot read the range or if an identity is outside the allowlist. Its errors omit addresses.
+The read-only `identity` job uses full history to check each commit between the event base and head. It applies the [identity rule](code-conventions.md#commits-and-pull-requests) to the original author and committer addresses without mailmap aliases. It rejects addresses outside its allow list.
 
-Branch protection on `main` requires five checks: `macos`, `asan`, `tsan`, `windows`, and `linux`. Each of these jobs reports on every pull request that is not a draft. When a scope job finds no native work, the job still reports a result, thus a docs-only pull request is not blocked. A pull request merges through the merge queue only after every other check that ran on it passes. Branch protection does not apply to administrators. [Commits and Pull Requests](code-conventions.md#commits-and-pull-requests) gives the merge rule.
+The job rejects absolute contributor home paths in commit messages, tracked text, the built site and the built docs. It accepts exact placeholders in examples. It fails if it cannot read the range, build the pages or check the output. Its errors omit addresses, paths and file contents.
+
+Branch protection on `main` requires the six checks `macos`, `asan`, `tsan`, `windows`, `linux` and `identity`. Each of these jobs reports on every pull request that is not a draft. When a scope job finds no native work, the job still reports a result, thus a docs-only pull request is not blocked. A pull request merges through the merge queue only after every other check that ran on it passes. Branch protection does not apply to administrators. [Commits and Pull Requests](code-conventions.md#commits-and-pull-requests) gives the merge rule.
 
 ## Lane Workflows
 

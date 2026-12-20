@@ -20,11 +20,7 @@ if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
 import registry_offerings
-
-ALLOWED_ORG_TOKEN = "former-owner"
-OWNER_PREFIX = ALLOWED_ORG_TOKEN[:5]
-EMAIL_SCHEME_RE = re.compile(r"mail" + r"to:", re.IGNORECASE)
-EMAIL_ADDR_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
+from check_public_output import site_text_error
 
 
 def _load_site_module(name: str, filename: str):
@@ -250,21 +246,7 @@ replaced_by = "compute"
 
 class SiteListsGeneratorTest(unittest.TestCase):
     def _assert_clean_public_text(self, content: str, label: str) -> None:
-        scrubbed = content.replace(ALLOWED_ORG_TOKEN, "")
-        self.assertNotIn(
-            OWNER_PREFIX.lower(),
-            scrubbed.lower(),
-            f"{label} contains disallowed owner name outside exact {ALLOWED_ORG_TOKEN}",
-        )
-        self.assertIsNone(
-            EMAIL_SCHEME_RE.search(content),
-            f"{label} must not contain email links",
-        )
-        self.assertIsNone(
-            EMAIL_ADDR_RE.search(content),
-            f"{label} must not contain email addresses",
-        )
-        self.assertNotIn("\u00a9", content, f"{label} must not contain personal copyright line")
+        self.assertIsNone(site_text_error(content), f"{label} has an unexpected owner or personal details.")
 
     def _stage_synthetic_repo(self, root: Path) -> None:
         (root / "registry").mkdir(parents=True, exist_ok=True)
@@ -662,6 +644,9 @@ class SiteListsGeneratorTest(unittest.TestCase):
     def test_live_repo_build_url_casing_privacy_and_content(self) -> None:
         interfaces = registry_offerings.load_interfaces(REPO_ROOT)["entries"]
         offerings = registry_offerings.load_offerings(REPO_ROOT)["entries"]
+
+        index = (REPO_ROOT / "site/index.html").read_text(encoding="utf-8")
+        self._assert_clean_public_text(index, "site/index.html")
 
         for tpl_rel in (
             "site/templates/interfaces.html",
