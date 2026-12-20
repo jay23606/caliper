@@ -346,10 +346,27 @@ class _Controls:
         return True
 
 
-def test_an_instance_reaches_install_piece_with_its_fields(monkeypatch):
+@pytest.fixture
+def port(monkeypatch):
+    # A refusal traceback can keep this port alive after the test. Only servers
+    # belong in the registry, so exclude just this fixture's controls at creation.
+    controls = _Controls()
+    register = NP._ports.add
+
+    def register_server(port):
+        if port.controls is not controls:
+            register(port)
+
+    with monkeypatch.context() as setup:
+        setup.setattr(NP._ports, "add", register_server)
+        port = NP.ProgramsPort(controls)
+    yield port
+    port.close()
+
+
+def test_an_instance_reaches_install_piece_with_its_fields(monkeypatch, port):
     f = _PieceFacade()
     monkeypatch.setattr(NP, "_facade", lambda: f)
-    port = NP.ProgramsPort(_Controls())
     port._apply(_instance())
     assert f.calls == [("arcs", {"piece": PIN, "manifest": {"name": "arcs"}, "bind": {"a": "live:x"},
                                  "params": {"k": 1.0}, "panel": "p1", "segments": None,
@@ -358,9 +375,8 @@ def test_an_instance_reaches_install_piece_with_its_fields(monkeypatch):
 
 
 @pytest.mark.parametrize("pin_hash,shown", [("sha256:" + "b" * 64, "b" * 64), ("sha256:nothex", "")])
-def test_an_instance_that_the_script_cannot_run_gives_a_refused_piece_item(monkeypatch, pin_hash, shown):
+def test_an_instance_that_the_script_cannot_run_gives_a_refused_piece_item(monkeypatch, port, pin_hash, shown):
     monkeypatch.setattr(NP, "_facade", lambda: _PieceFacade(NotImplementedError("no runtime")))
-    port = NP.ProgramsPort(_Controls())
     port._apply(_instance(pin=dict(PIN, hash=pin_hash)))
     item = port._local["arcs"]
     assert item["kind"] == w.STATUS_PIECE and item["state"] == "refused"
@@ -368,8 +384,7 @@ def test_an_instance_that_the_script_cannot_run_gives_a_refused_piece_item(monke
     assert w._status_item(item) and "arcs" not in port._installed
 
 
-def test_on_program_queues_an_instance_without_a_hash_check(monkeypatch, watching):
-    port = NP.ProgramsPort(_Controls())
+def test_on_program_queues_an_instance_without_a_hash_check(monkeypatch, watching, port):
     monkeypatch.setattr(port, "_start", lambda: None)
     link = _Link()
     port.on_program(link, _instance())
