@@ -39,6 +39,8 @@ jobs:
                       (b"maintainers", b"sternbild.org"),
                       (b"noreply", b"github.com"),
                       (b"371399523+sternbild-agents[bot]", b"users.noreply.github.com"),
+                      # GitHub uses this pair for dependency updates from Dependabot.
+                      (b"49699333+dependabot[bot]", b"users.noreply.github.com"),
                   }
               )
 
