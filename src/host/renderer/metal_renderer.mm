@@ -43,6 +43,7 @@
 #include <mutex>
 #include <string>
 #include <unordered_map>
+#include <vector>
 
 namespace caliper_host {
 
@@ -156,6 +157,7 @@ public:
         queue_ = [device_ newCommandQueue];
         if (queue_ == nil) { device_ = nil; return start_failed("no Metal command queue"); }
 
+        if (!create_font_sampler()) return start_failed("no Metal font sampler");
         canvas_mode_ = mode;
         canvas_w_ = w;
         canvas_h_ = h;
@@ -261,10 +263,7 @@ public:
             ImGui::Render();   // consume the frame regardless (matches render())
             if (!canvas_ready_) return;
             if (canvas_enc_ != nil && canvas_cmd_ != nil) {
-                auto* draw_data = ImGui::GetDrawData();
-                caliper_host::draw_with_texture_timings(draw_data, ImGui_ImplMetal_UpdateTexture, [&] {
-                    ImGui_ImplMetal_RenderDrawData(draw_data, canvas_cmd_, canvas_enc_);
-                });
+                draw_ui(canvas_cmd_, canvas_enc_);
                 [canvas_enc_ endEncoding];
                 if (canvas_mode_ == CANVAS_WINDOW && canvas_drawable_ != nil)
                     [canvas_cmd_ presentDrawable:canvas_drawable_];
@@ -324,6 +323,7 @@ public:
         stats_print();
         gfx_.reset();   // waits for its last submit; nothing of it may outlive the queue
         ImGui_ImplMetal_Shutdown();
+        font_sampler_ = nil;
         [events_ removeAllObjects]; events_ = nil; event_values_.clear();
         [textures_ removeAllObjects]; textures_ = nil;
         imported_.clear();
@@ -350,6 +350,7 @@ public:
         queue_ = [device_ newCommandQueue];
         if (queue_ == nil) return start_failed("no Metal command queue");
 
+        if (!create_font_sampler()) return start_failed("no Metal font sampler");
         NSWindow* nswin = glfwGetCocoaWindow(window);
         if (nswin == nil) return start_failed("the window has no Cocoa window");
         layer_ = [CAMetalLayer layer];
@@ -440,10 +441,7 @@ public:
         @autoreleasepool {
             ImGui::Render();                       // consume the frame regardless
             if (frame_enc_ != nil && drawable_ != nil && frame_cmd_ != nil) {
-                auto* draw_data = ImGui::GetDrawData();
-                caliper_host::draw_with_texture_timings(draw_data, ImGui_ImplMetal_UpdateTexture, [&] {
-                    ImGui_ImplMetal_RenderDrawData(draw_data, frame_cmd_, frame_enc_);
-                });
+                draw_ui(frame_cmd_, frame_enc_);
                 [frame_enc_ endEncoding];
                 const bool captured = copy_for_capture();   // before present, in the same command buffer
                 if (!captured) {
@@ -631,6 +629,7 @@ public:
         cap_buf_ = nil;
         cap_->state.store(kCapNone);
         ImGui_ImplMetal_Shutdown();
+        font_sampler_ = nil;
         ImGui_ImplGlfw_Shutdown();
         [events_ removeAllObjects]; events_ = nil; event_values_.clear();
         [textures_ removeAllObjects];
@@ -855,6 +854,68 @@ public:
     }
 
 private:
+    bool create_font_sampler() {
+        // ImGui packs a transparent gap to the right and below each glyph.
+        // At the top and left edges, clamp-to-zero supplies the same RGBA
+        // neighbor for the Metal backend's linear filter.
+        MTLSamplerDescriptor* desc = [MTLSamplerDescriptor new];
+        desc.minFilter = desc.magFilter = MTLSamplerMinMagFilterLinear;
+        desc.mipFilter = MTLSamplerMipFilterLinear;
+        desc.sAddressMode = desc.tAddressMode = MTLSamplerAddressModeClampToZero;
+        font_sampler_ = [device_ newSamplerStateWithDescriptor:desc];
+        return font_sampler_ != nil;
+    }
+
+    void draw_ui(id<MTLCommandBuffer> buffer, id<MTLRenderCommandEncoder> encoder) {
+        ImDrawData* data = ImGui::GetDrawData();
+        const auto& platform = ImGui::GetPlatformIO();
+        const auto& atlas_textures = ImGui::GetIO().Fonts->TexList;
+        struct Binding {
+            id<MTLRenderCommandEncoder> encoder;
+            id<MTLSamplerState> sampler;
+        } binding{encoder, font_sampler_};
+        ImDrawCmd bind, restore;
+        bind.UserCallbackData = &binding;
+        bind.UserCallback = [](const ImDrawList*, const ImDrawCmd* cmd) {
+            auto* b = static_cast<Binding*>(cmd->UserCallbackData);
+            [b->encoder setFragmentSamplerState:b->sampler atIndex:0];  // ImGui Metal fragment sampler.
+        };
+        restore.UserCallback = platform.DrawCallback_SetSamplerLinear;
+
+        // ImGui starts with linear sampling. Keep explicit sampler calls and
+        // use the atlas sampler only until the next texture or callback.
+        // Earlier commands can still use the old atlas after a resize.
+        bool linear = true;
+        if (int(ui_commands_.size()) < data->CmdLists.Size) ui_commands_.resize(data->CmdLists.Size);
+        for (int i = 0; i < data->CmdLists.Size; ++i) {
+            auto& original = data->CmdLists[i]->CmdBuffer;
+            auto& commands = ui_commands_[i];
+            bool bound = false;
+            for (const auto& cmd : original) {
+                const bool font = linear && !cmd.UserCallback && cmd.TexRef._TexData &&
+                                  atlas_textures.contains(cmd.TexRef._TexData);
+                if (font != bound) commands.push_back(font ? bind : restore);
+                bound = font;
+                // A custom callback may bind its own sampler. Leave it in
+                // control until ImGui explicitly restores linear sampling.
+                if (cmd.UserCallback)
+                    linear = cmd.UserCallback == platform.DrawCallback_SetSamplerLinear ||
+                             cmd.UserCallback == platform.DrawCallback_ResetRenderState;
+                commands.push_back(cmd);
+            }
+            if (bound) commands.push_back(restore);
+            commands.swap(original);
+        }
+        draw_with_texture_timings(data, ImGui_ImplMetal_UpdateTexture, [&] {
+            ImGui_ImplMetal_RenderDrawData(data, buffer, encoder);
+        });
+        // Only this synchronous call can use the encoder and the binding.
+        for (int i = 0; i < data->CmdLists.Size; ++i) {
+            ui_commands_[i].swap(data->CmdLists[i]->CmdBuffer);
+            ui_commands_[i].resize(0);
+        }
+    }
+
     static constexpr size_t kMaxFramesInFlight = 3;
     static constexpr uint32_t kMaxLoggedFrameErrors = 8;
 
@@ -1125,6 +1186,8 @@ private:
     double                      drawable_wait_ms_ = -1.0;   // the last new_frame()'s wait for its drawable
     bool                        had_drawable_ = true;
     std::unique_ptr<caliper_gfx::Backend> gfx_;   // the graphics layer on device_ and queue_
+    id<MTLSamplerState>         font_sampler_ = nil;
+    std::vector<ImVector<ImDrawCmd>> ui_commands_;
     id<MTLDevice>               device_ = nil;
     id<MTLCommandQueue>         queue_  = nil;
     CAMetalLayer*               layer_  = nil;
