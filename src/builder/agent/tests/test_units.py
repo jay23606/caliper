@@ -262,10 +262,10 @@ def test_validation_bounds_hostile_values():
 
 def test_the_key_is_taken_and_every_override_removed():
     env = {"ANTHROPIC_API_KEY": FAKE_KEY, "ANTHROPIC_BASE_URL": "http://elsewhere", "ANTHROPIC_AUTH_TOKEN": "t",
-           "ANTHROPIC_CUSTOM_HEADERS": "X: y", "ANTHROPIC_PROFILE": "p", "HOME": "/home/x"}
+           "ANTHROPIC_CUSTOM_HEADERS": "X: y", "ANTHROPIC_PROFILE": "p", "HOME": "/home/you"}
     key, status = keyguard.take_key_from_environment(env)
     assert status == keyguard.KeyStatus.PRESENT and key.reveal() == FAKE_KEY
-    assert env == {"HOME": "/home/x"}
+    assert env == {"HOME": "/home/you"}
     assert FAKE_KEY not in repr(key) and FAKE_KEY not in str(key) and FAKE_KEY not in f"{key}"
     with pytest.raises(TypeError):
         import pickle

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import chdir
 import importlib.util
 import subprocess
 import sys
@@ -9,6 +10,7 @@ import tempfile
 import unittest
 from html.parser import HTMLParser
 from pathlib import Path
+from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parent
 REPO_ROOT = HERE.parent
@@ -17,7 +19,7 @@ if str(HERE) not in sys.path:
 
 import registry_demos
 import registry_examples
-from check_public_output import check_output, has_home_path, site_text_error
+from check_public_output import check_inputs, check_output, file_name, has_home_path, site_text_error
 
 COMMIT_A = "1111111111111111111111111111111111111111"
 COMMIT_B = "2222222222222222222222222222222222222222"
@@ -55,7 +57,7 @@ class PublicOutputTest(unittest.TestCase):
     def test_home_paths_in_public_text(self) -> None:
         for root in ("/" + "Users/", "/" + "home/", "D:" + "\\Users\\", "c:" + "/users/"):
             self.assertFalse(has_home_path(root + "you" + root[-1]))
-            for account in ("fixture", "you-extra", "you.name", "you2", "you extra"):
+            for account in ("fixture", "you-extra", "you.name", "you2", "you extra", "you two words", "you."):
                 value = root + account + root[-1] + "file"
                 self.assertTrue(has_home_path(value))
                 self.assertTrue(has_home_path(value.replace("\\", "\\\\")))
@@ -65,6 +67,11 @@ class PublicOutputTest(unittest.TestCase):
             "macOS": "Replace /" + "Users/you with your folder.",
             "Linux": "see /" + "home/me now",
             "Windows": "C:" + "\\Users\\you then",
+            "punctuation": "Use (/" + "Users/you), then /" + "home/me.",
+            "adjacent": "See /" + "home/me,/" + "Users/you!",
+            "drive": "See /" + "home/me;C:" + "\\Users\\you.",
+            "relative": "After /" + "home/me, see docs/guide.",
+            "link": "See /" + "home/me and [the guide](https://example.org/).",
         }
         for platform, text in examples.items():
             with self.subTest(platform=platform):
@@ -75,15 +82,58 @@ class PublicOutputTest(unittest.TestCase):
         for root in ("/" + "Users/", "/" + "home/", "C:" + "\\Users\\"):
             self.assertFalse(has_home_path(prose + root + "you"))
             self.assertTrue(has_home_path(prose + root + "fixture" + root[-1] + "file"))
+            self.assertTrue(has_home_path(root + "you, " + root + "you extra" + root[-1] + "file"))
 
-    def test_generated_text_outside_the_index_has_a_redacted_error(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            (root / "index.html").write_text("Page", encoding="utf-8")
-            (root / "private.json").write_text('[\n  "/' + 'home/fixture/file"\n]', encoding="utf-8")
-            with self.assertRaises(SystemExit) as error:
-                check_output(root, ("",), "the built site")
-            self.assertEqual(str(error.exception), "::error::A home path occurs in the built site, file 2, line 2.")
+    def test_virtual_home_only_in_the_published_wasm_loader(self) -> None:
+        loader = Path("build/wiki-site/assets/caliper-replay/wasm/caliper-views.js")
+        value = "/" + "home/web_user"
+        self.assertFalse(has_home_path(value, loader))
+        self.assertTrue(has_home_path(value))
+        self.assertTrue(has_home_path(value, loader.with_name("other.js")))
+        self.assertTrue(has_home_path(value, Path("site") / loader.name))
+        self.assertTrue(has_home_path(value + "2", loader))
+        self.assertTrue(has_home_path("/" + "Users/web_user", loader))
+
+    def test_tracked_file_error_names_the_relative_path_and_line(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp, chdir(tmp):
+            Path("notes").mkdir()
+            Path("notes/example file").write_bytes(b"first\r\n\r\n/" + b"home/fixture/file")
+            record = b"100644 " + COMMIT_A.encode() + b" 0\tnotes/example file\0"
+            with patch.object(subprocess, "check_output", return_value=record), self.assertRaises(SystemExit) as error:
+                check_inputs(COMMIT_B.encode() + b"\0subject\n\0")
+            self.assertEqual(str(error.exception),
+                             '::error::A home path occurs in tracked file "notes/example file", line 3.')
+
+    def test_generated_file_errors_use_the_output_folder_as_the_root(self) -> None:
+        for source in ("the built site", "the built docs"):
+            with self.subTest(source=source), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                (root / "index.html").write_text("Page", encoding="utf-8")
+                (root / "assets").mkdir()
+                (root / "assets/data.json").write_bytes(b'[\n  "/' + b'home/fixture/file"\n]')
+                with self.assertRaises(SystemExit) as error:
+                    check_output(root, ("",), source)
+                self.assertEqual(str(error.exception),
+                                 f'::error::A home path occurs in {source}, file "assets/data.json", line 2.')
+
+    def test_message_error_names_the_earlier_commit_and_body_line(self) -> None:
+        messages = (COMMIT_B.encode() + b"\0clean tip\n\0" +
+                    COMMIT_A.encode() + b"\0subject\n\nbody\n/" + b"home/fixture/file\n\0")
+        with self.assertRaises(SystemExit) as error:
+            check_inputs(messages)
+        self.assertEqual(str(error.exception), f"::error::A home path occurs in commit {COMMIT_A}, line 4.")
+
+    def test_untrusted_names_cannot_issue_runner_commands(self) -> None:
+        name = Path("notes/line\r\n::notice::%0A##[warning]file")
+        self.assertEqual(file_name(name),
+                         r'"notes/line\r\n\u003a\u003anotice\u003a\u003a\u00250A\u0023\u0023[warning]file"')
+        self.assertEqual(file_name(Path("notes/Users") / "fixture/folder/file"), '"notes/<redacted>/file"')
+        self.assertEqual(file_name(Path("notes/id" + "@host/key=value")), '"notes/<redacted>/<redacted>"')
+
+    def test_incomplete_or_invalid_commit_records_fail(self) -> None:
+        for data in (b"", b"bad\0body\0", COMMIT_A.encode() + b"\0", COMMIT_A.encode() + b"\0body"):
+            with self.assertRaises(ValueError):
+                check_inputs(data)
 
     def test_missing_page_fails_even_if_other_files_exist(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

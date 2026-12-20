@@ -32,9 +32,9 @@ Build, Linux, Sanitizers and the web workflow read the scope checker from the ev
 
 The read-only `identity` job uses full history to check each commit between the event base and head. It applies the [identity rule](code-conventions.md#commits-and-pull-requests) to the original author and committer addresses without mailmap aliases. It rejects addresses outside its allow list.
 
-The job rejects absolute contributor home paths in commit messages, tracked text, the built site and the built docs. It accepts exact placeholders in examples. A space ends a placeholder unless more words form part of the account before a path separator. The job fails if it cannot read the range, build the pages or check the output.
+The job rejects absolute contributor home paths in commit messages, tracked text, the built site and the built docs. It accepts exact placeholders anywhere in a sentence and checks each path on the line. A name that starts with a placeholder can identify a different account. A path separator after more words can identify an account name with spaces. The job fails if it cannot read the range, build the pages or check the output.
 
-A home path error gives the input, the file or message number and the line number. All counts start at one. For tracked files, use the order of `git ls-files --stage`. For commit messages, use the order of `git log` for the event range. For each build, the check counts regular output files in name order before it visits subfolders in name order. Errors omit addresses, paths and file contents.
+A home path error gives the file name and path relative to the checkout or the specified output folder. For a commit message, the error gives the full commit ID. Line numbers start at one and include blank lines. The job omits the matched text and masks private path components. It escapes special characters in file names because the runner can read them as commands.
 
 Branch protection on `main` requires the six checks `macos`, `asan`, `tsan`, `windows`, `linux` and `identity`. Each of these jobs reports on every pull request that is not a draft. When a scope job finds no native work, the job still reports a result, thus a docs-only pull request is not blocked. A pull request merges through the merge queue only after every other check that ran on it passes. Branch protection does not apply to administrators. [Commits and Pull Requests](code-conventions.md#commits-and-pull-requests) gives the merge rule.
 
@@ -104,7 +104,7 @@ To reproduce a lane locally, run the same configure, build, and test commands. [
 
 `.github/workflows/linux.yml` builds Caliper on GitHub's hosted Linux aarch64 runner (`ubuntu-24.04-arm`). The job `linux-build` configures the `release-notorch` preset, builds the app `caliper` and four test binaries, and runs the Linux CPU gate tests. These tests cover the command-line parser and metrics cases, the builder subprocess cases, the Caliper C++ wire fixtures, the controls test, and 18 CLI checks. The hosted runner has no GPU, and thus the CUDA and Vulkan tests stay in the Spark gate on the GB10.
 
-The workflow runs on every pull request, drafts included, because the hosted Linux runners use a separate pool from the macOS runners. The job `linux` reports the result on every pull request, including documentation-only changes where `linux-scope` finds no native work. The check `linux` is not a required check. The owner of the Linux track proposes each addition to the job, and the owner of the workflow files adds it.
+The workflow runs on every pull request, drafts included, because the hosted Linux runners use a separate pool from the macOS runners. The job `linux` reports the result on every pull request, including documentation-only changes where `linux-scope` finds no native work. Branch protection on `main` requires `linux`. The owner of the Linux track proposes each addition to the job, and the owner of the workflow files adds it.
 
 ## Sanitizer Workflow
 

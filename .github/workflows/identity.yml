@@ -98,9 +98,9 @@ jobs:
               sys.exit("::error::Cannot install the documentation dependencies.")
           PY
       - name: Check public output
-        # Bash pipefail covers a failed history read. Pass messages as data and
+        # Bash pipefail covers a failed history read. Pair each full ID with its raw message and
         # keep the runner environment and workflow commands out of the build.
         shell: bash
         run: |
-          git --no-replace-objects log -z --format=%B "$BASE_SHA..$HEAD_SHA" -- 2>/dev/null |
+          git --no-replace-objects log -z --format=%H%x00%B "$BASE_SHA..$HEAD_SHA" -- 2>/dev/null |
             env -i PATH="$PATH" HOME="$RUNNER_TEMP" TMPDIR="$RUNNER_TEMP" python -I -B scripts/check_public_output.py

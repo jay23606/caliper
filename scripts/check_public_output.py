@@ -1,10 +1,11 @@
 """Check public text before and after the Pages generators run.
 
-Read NUL-terminated commit messages from Git. Report positions only,
-because a path, a file name or a generator error can contain private text.
+Read NUL-separated commit IDs and messages from Git. Report locations
+without the input line or the generator output.
 """
 
 import html
+import json
 import os
 from pathlib import Path
 import re
@@ -15,28 +16,27 @@ import sys
 # A root starts a path, not a component of another path or a variable expansion.
 # Windows also accepts forward slashes. Source and JSON strings double backslashes.
 DRIVE_HOME = r"[a-zA-Z]:[\\/]+(?i:users)[\\/]+"
-ACCOUNT_WORD = r"""[^/\\\s"'<>\x60]+"""
+# A comma or semicolon can separate two paths without a space. Stop before
+# the next drive or URI, whose prefix otherwise looks like account text.
+ACCOUNT_WORD = rf"""(?:(?![,;](?:{DRIVE_HOME}|\w+://))[^/\\\s"'<>\x60])+"""
 HOME_PATH = re.compile(
     r"(?<![\w./\\}$~-])(?:file://)?"
     rf"(?:/?{DRIVE_HOME}|/(?P<root>Users|home)/)"
     rf"(?P<account>{ACCOUNT_WORD})"
 )
-# Spaces can occur in account names. A separator after more words puts them
-# in the same component. A new drive path starts a separate match.
+# A separator after more words puts them in the same account component.
+# A colon before the slash starts a drive path or URL. An opening bracket
+# before the slash introduces a separate path in prose or Markdown.
 ACCOUNT_CONTINUATION = re.compile(
-    rf"(?:[ \t]+(?!{DRIVE_HOME}){ACCOUNT_WORD})+[/\\]"
+    rf"(?:[ \t]+{ACCOUNT_WORD})+(?<![:(\[])[/\\]"
 )
 
 # Match whole account components. A standalone $HOME has no absolute root.
-# Each exception specifies its root and file when the example depends on them.
 PLACEHOLDERS = {
     "you": (None, None),  # Instructions and setup fixtures address the reader on any platform.
     "me": ("home", None),  # Workspace and command transcripts use the first person.
-    # The environment test supplies a dummy HOME to check which variables survive.
-    "x": ("home", Path("src/builder/agent/tests/test_units.py")),
-    # The abbreviation example adds a suffix to show why a prefix match is insufficient.
-    "namex": ("Users", Path("src/main.cpp")),
-    # Emscripten's libfs.js creates this directory in the virtual file system.
+    # Emscripten libwasi.js sets HOME to the virtual directory from libfs.js.
+    # The replay_assets hook publishes the generated loader at this fixed path.
     "web_user": ("home", Path("build/wiki-site/assets/caliper-replay/wasm/caliper-views.js")),
 }
 
@@ -64,8 +64,16 @@ def site_text_error(content: str) -> str | None:
 
 def has_home_path(text: str, path: Path | None = None) -> bool:
     for match in HOME_PATH.finditer(text):
-        placeholder = PLACEHOLDERS.get(match["account"])
-        if placeholder is None or ACCOUNT_CONTINUATION.match(text, match.end()):
+        account = match["account"]
+        # Sentence punctuation can close an example. Inside a path it belongs
+        # to the account, including a dot before a suffix or separator.
+        end = match.end()
+        if not text.startswith(("/", "\\"), end) or HOME_PATH.match(text, end):
+            account = account.rstrip(".,;:!?)]}”’")
+        if account == match["account"] and ACCOUNT_CONTINUATION.match(text, end):
+            return True
+        placeholder = PLACEHOLDERS.get(account)
+        if placeholder is None:
             return True
         root, example = placeholder
         if root is not None and root != match["root"]:
@@ -73,6 +81,22 @@ def has_home_path(text: str, path: Path | None = None) -> bool:
         if example is not None and example != path:
             return True
     return False
+
+
+def file_name(path: Path) -> str:
+    # Never include the checkout or temporary root. A name can itself embed
+    # a home path, URL credentials or an address.
+    if path.is_absolute() or ".." in path.parts:
+        raise ValueError
+    # Hide the account and its subfolders. Keep the file name unless it is
+    # the account itself. A Git name can also contain Windows separators.
+    name = re.sub(r"(?i)(^|[/\\])(?:home|users)[/\\]+[^/\\]+(?:[/\\]+[^/\\]+(?=[/\\]))*",
+                  r"\1<redacted>", path.as_posix())
+    parts = ["<redacted>" if "@" in part or "=" in part else part for part in name.split("/")]
+    # JSON quotes controls and newlines. Escape the Actions command markers
+    # and percent escapes too, because the runner interprets them in logs.
+    name = json.dumps("/".join(parts))
+    return name.replace("%", r"\u0025").replace(":", r"\u003a").replace("#", r"\u0023")
 
 
 def check_text(data: bytes, source: str, path: Path | None = None) -> None:
@@ -83,7 +107,7 @@ def check_text(data: bytes, source: str, path: Path | None = None) -> None:
         return
     else:
         text = data.decode("utf-8", errors="replace")
-    # One-based positions let the author find the line without disclosure in CI.
+    # Editors count from one.
     for number, line in enumerate(text.splitlines(), 1):
         if has_home_path(line, path):
             sys.exit(f"::error::A home path occurs in {source}, line {number}.")
@@ -92,14 +116,19 @@ def check_text(data: bytes, source: str, path: Path | None = None) -> None:
 def check_inputs(messages: bytes) -> None:
     if not messages or not messages.endswith(b"\0"):
         raise ValueError
-    for number, message in enumerate(messages.removesuffix(b"\0").split(b"\0"), 1):
-        check_text(message, f"commit message {number}")
+    # Git supplies a full SHA-1 and a raw body per record. Reject incomplete
+    # pairs and require the same ID format as the event endpoints.
+    fields = iter(messages.removesuffix(b"\0").split(b"\0"))
+    for commit, message in zip(fields, fields, strict=True):
+        if not re.fullmatch(rb"[0-9a-f]{40}", commit):
+            raise ValueError
+        check_text(message, f"commit {commit.decode('ascii')}")
 
     # The index excludes local caches. Only regular files have public file contents.
     records = subprocess.check_output(["git", "ls-files", "--stage", "-z"], stderr=subprocess.DEVNULL)
     if not records.endswith(b"\0"):
         raise ValueError
-    for number, record in enumerate(records.removesuffix(b"\0").split(b"\0"), 1):
+    for record in records.removesuffix(b"\0").split(b"\0"):
         metadata, name = record.split(b"\t", 1)
         mode, _, stage = metadata.split()
         if stage != b"0":
@@ -109,7 +138,8 @@ def check_inputs(messages: bytes) -> None:
         path = Path(os.fsdecode(name))
         if not stat.S_ISREG(path.lstat().st_mode):
             raise ValueError
-        check_text(path.read_bytes(), f"tracked file {number}", path)
+        # Only a generated output can use the loader exception.
+        check_text(path.read_bytes(), f"tracked file {file_name(path)}")
 
 
 def check_output(root: Path, pages: tuple[str, ...], source: str) -> None:
@@ -117,13 +147,12 @@ def check_output(root: Path, pages: tuple[str, ...], source: str) -> None:
     if root.parent.is_symlink() or not stat.S_ISDIR(root.lstat().st_mode):
         raise ValueError
     required = {root / page / "index.html" for page in pages}
-    number = 0
     for folder, dirs, files in root.walk(on_error=raise_error):
         if root == Path("site") and folder == root:
             # Deploy Pages excludes generator inputs and Python bytecode from the site.
             dirs[:] = [d for d in dirs if d not in ("templates", "__pycache__")]
             files = [f for f in files if f not in ("build_lists.py", "build_examples.py")]
-        # Directory order varies by file system. Sort both lists for reproducible positions.
+        # Directory order varies by file system. Report the same first error on each build.
         dirs.sort()
         for name in sorted(files):
             path = folder / name
@@ -135,8 +164,7 @@ def check_output(root: Path, pages: tuple[str, ...], source: str) -> None:
             data = path.read_bytes()
             if data and b"\0" not in data:
                 required.discard(path)
-            number += 1
-            check_text(data, f"{source}, file {number}", path)
+            check_text(data, f"{source}, file {file_name(path.relative_to(root))}", path)
     if required:
         raise ValueError
 
