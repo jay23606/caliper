@@ -8,7 +8,7 @@ This page defines the [Caliper Net](wire-protocol.md) version 3.1 messages and r
 
 ## Controls
 
-Controls let a viewer reach back into the running script. A viewer can pause, resume and single-step the training loop, change the parameters the script registered, and run the actions the script registered. They travel on the stream, so they work while a notebook cell runs and the kernel cannot read widget messages. Controls are the capability `controls` of 3.1. Interventions on a model, such as an ablation of a head or steering along a direction, are not part of 3.1. A later version may add them as new ops with typed arguments in the reserved key `args`, behind a capability of their own.
+Controls let a viewer reach back into the running script. A viewer can pause, resume and single-step the training loop, change the parameters the script registered, and run the actions the script registered. They travel on the stream, so they work while a notebook cell runs and the kernel cannot read widget messages. Controls are the capability `controls` of 3.1. Interventions on a model, such as an ablation of a head or steering along a direction, are not part of 3.1.
 
 ### Checkpoint
 
@@ -28,7 +28,7 @@ A waiting checkpoint stays interruptible, so the person who runs the script can 
 | `running` | The loop runs |
 | `pausing` | A pause was requested, and the training thread has not reached a checkpoint yet, or it runs the GPU programs of the held step in that checkpoint before it reports `paused` |
 | `paused` | The training thread waits in a checkpoint |
-| `finished` | The managed run holds the final model for evaluations. The Training Debugger adds run forks, and `run.fork` refuses until then. This state requires the `finished_runs` capability, and other peers receive `paused` |
+| `finished` | The managed run holds the final model for evaluations. This state requires the `finished_runs` capability, and other peers receive `paused` |
 | `stepping` | The loop runs `steps_left` more steps and then pauses |
 
 `pause` makes a running or stepping run `pausing`, and `paused` at its next checkpoint. `resume` makes the run `running` and releases a waiting checkpoint. `step` with `count` n lets the loop run n steps. The loop pauses at the n-th checkpoint after the one it waits in, or, from `running`, after n more checkpoints. A `pause` of a run that is already pausing or paused changes nothing, and neither does a `resume` of a running one. The producer answers all three `ok` at once, and the new state reaches every viewer in CONTROLS.
@@ -149,7 +149,7 @@ CONTROL has no section.
 | `count` | integer (uint32), optional | `step` only: how many steps the loop runs before it pauses, at least 1. Default 1 |
 | `intervene` | object | `intervene` only, under the capability `interventions`: exactly one of `{"set": {point, op, from_step, until_step}}`, `{"clear": point}` and `{"clear_all": true}`, as [Interventions](#interventions) describes |
 
-A receiver ignores the keys that do not belong to the op. The key `args` is reserved for typed action arguments in a later version. A viewer sends it only to a producer that announced a capability for it, and 3.1 defines none. A viewer sends CONTROL only as [Control Permissions](#control-permissions) allows. It sends at most 30 `set` requests per second for one parameter, for example while a person drags a slider, and it ends with the value where the drag stops.
+A receiver ignores the keys that do not belong to the op. The key `args` is reserved for typed action arguments. A viewer sends it only to a producer that announced a capability for it, and 3.1 defines none. A viewer sends CONTROL only as [Control Permissions](#control-permissions) allows. It sends at most 30 `set` requests per second for one parameter, for example while a person drags a slider, and it ends with the value where the drag stops.
 
 A producer or a hub answers a CONTROL from a peer that did not announce `controls` in its HELLO with an ERROR `bad_request`. The ERROR names the request in `in_reply_to` and `request_id`, and the connection stays open.
 

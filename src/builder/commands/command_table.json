@@ -13497,7 +13497,7 @@
         ],
         "type": "object"
       },
-      "brief": "Refuses until the Training Debugger arrives.",
+      "brief": "Refuses with run.fork_unavailable.",
       "destructive": false,
       "effect": "run",
       "examples": [
@@ -13642,7 +13642,7 @@
         ],
         "type": "object"
       },
-      "summary": "Refuses until the Training Debugger arrives."
+      "summary": "Refuses with run.fork_unavailable before any approval card, and starts no run."
     },
     {
       "agents": true,

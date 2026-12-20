@@ -1176,7 +1176,7 @@ TEST_CASE("api commands: a saved Allow all of mcp applies at launch, and no requ
 TEST_CASE("api commands: run.fork refuses over HTTP and caliper-mcp without raising a card or starting a run") {
     constexpr const char* kExpectedCode = "run.fork_unavailable";
     constexpr const char* kExpectedMessage =
-        "Forking a run arrives with the Training Debugger. This version cannot fork a run.";
+        "Caliper cannot fork a run.";
 
     StartRecorder runner;
     SessionApp app;

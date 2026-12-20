@@ -64,7 +64,7 @@ The third script (`scripts/generate_packages_reference.py`) runs through `mkdocs
 
 ## Change Procedure
 
-Update a canonical value in its source file first, and never edit a generated file by hand.
+[Generated Files and Manual Mirrors](../development/code-conventions.md#generated-files-and-manual-mirrors) gives the rule for generated files.
 After a source edit, run the generator script for that source in write mode to update all bound outputs.
 Then run the check mode to confirm that generated files and standalone literal copies match the canonical source.
 

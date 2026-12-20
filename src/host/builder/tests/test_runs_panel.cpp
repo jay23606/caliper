@@ -662,7 +662,7 @@ TEST_CASE("runs panel: typed quotes and escapes run as the card shows them") {
     CHECK(panel.card().empty());
     CHECK(s->registry().pending_approvals().empty());
     CHECK(runner.forks.empty());
-    CHECK(panel.problem() == "Forking a run arrives with the Training Debugger. This version cannot fork a run.");
+    CHECK(panel.problem() == "Caliper cannot fork a run.");
 }
 
 TEST_CASE("runs panel: the suggested id and the workspace's scripts") {
@@ -900,7 +900,7 @@ TEST_CASE("runs panel: start, fork and stop go through run.start, run.fork and r
     CHECK(panel.card().empty());
     CHECK(s->registry().pending_approvals().empty());
     CHECK(runner.forks.empty());
-    CHECK(panel.problem() == "Forking a run arrives with the Training Debugger. This version cannot fork a run.");
+    CHECK(panel.problem() == "Caliper cannot fork a run.");
     panel.cancel_fork();
     CHECK(panel.fork_of().empty());
     CHECK(panel.last_run() == "train-1");
@@ -1024,7 +1024,7 @@ TEST_CASE("runs panel: a run and its fork over the model runner, from the start 
     tick(*s, panel, &runner);
     CHECK(panel.card().empty());
     CHECK(s->registry().pending_approvals().empty());
-    CHECK(panel.problem() == "Forking a run arrives with the Training Debugger. This version cannot fork a run.");
+    CHECK(panel.problem() == "Caliper cannot fork a run.");
     panel.cancel_fork();
     panel.frame(s.get(), &runner);
     REQUIRE(panel.runs().size() == 1);

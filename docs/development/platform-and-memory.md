@@ -134,7 +134,7 @@ ctest --preset release -L gfx --output-on-failure
 | `gfx/Vulkan` | CPU-staged matrix on Vulkan, byte-exact to CPU reference | Any Vulkan driver |
 | `gfx/Vulkan+CUDA` | Direct kernels, buffer compute, mixed paths, bounds refusal, semaphore bursts, `alloc_shared`, imports, and timing | One UUID-paired CUDA GPU |
 
-Iterate on device rows with `caliper_gfx_tests -tc="gfx/Vulkan+CUDA*"`. When a GPU case skips, the test binary prints `[caliper-tests] skipped N of M test cases ...` and exits with code 77. Set `CALIPER_REQUIRE_GPU=1` on NVIDIA hardware so skips such as `no Vulkan ICD` or `no CUDA interop / not single-GPU` fail the run. Never relax a byte-exact comparison against `map_f32_to_rgba8`.
+Iterate on device rows with `caliper_gfx_tests -tc="gfx/Vulkan+CUDA*"`. When a GPU case skips, the test binary prints `[caliper-tests] skipped N of M test cases ...` and exits with code 77. Set `CALIPER_REQUIRE_GPU=1` on NVIDIA hardware so skips such as `no Vulkan ICD` or `no CUDA interop / not single-GPU` fail the run. A byte-exact comparison against `map_f32_to_rgba8` falls under No looser checks in [Test Rules](testing.md#test-rules).
 
 ### Runtime Logs, Stats, and Validation
 

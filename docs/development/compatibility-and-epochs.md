@@ -179,7 +179,7 @@ An author raises the schema when a change to the stored data makes it unreadable
 
 ## Promotion Rule
 
-A feature moves into the core only when a second instrument needs it. Until then it stays in the instrument that built it. A published table cannot be taken back, so a service comes from working code.
+[Instrument ABI Epochs and UI Tokens](code-conventions.md#instrument-abi-epochs-and-ui-tokens) in Code Conventions gives the rule for when a feature moves into the core. A published table cannot be taken back, so a service comes from working code.
 
 A promoted feature arrives as a new service id or as a new revision of an existing service, never as a change to a published table (see [Growth Rules](#growth-rules)). From then on:
 

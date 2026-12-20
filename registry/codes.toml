@@ -1746,7 +1746,7 @@ copies = [
 ]
 
 [entries."command.not_implemented"]
-summary = "The command exists in the command table, but Caliper App does not implement it yet."
+summary = "The command exists in the command table, but Caliper App does not implement it."
 source = "src/builder/session/interactive_commands.cpp"
 status = "active"
 copies = [
@@ -4356,7 +4356,7 @@ copies = [
 ]
 
 [entries."run.fork_unavailable"]
-summary = "The Training Debugger adds run forks. Until then, run.fork refuses."
+summary = "Caliper cannot fork a run, and run.fork refuses every call."
 source = "src/builder/include/caliper_builder/session/runner_commands.h"
 status = "active"
 copies = [

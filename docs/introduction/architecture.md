@@ -46,7 +46,7 @@ Caliper App owns the GLFW window, rendering backend, ImGui, ImPlot, and ImPlot3D
 
 The frame thread performs no I/O, as [Threads and Data Flow](../development/system-architecture.md#threads-and-data-flow) states. The cost of I/O changes with the machine and grows with session age. Thus a call that runs fast on one machine freezes the window on another.
 
-Work that lasts more than 5 ms moves to a background thread. A `caliper.jobs.v1` job runs work that a user watches or cancels, while an instrument thread keeps internal state. A table that an instrument rebuilds several times each second for live display belongs in a DuckDB `TEMP` table. The persistent store holds data that a user saves on purpose and reads back. The frame watchdog in Caliper App flags any instrument that stalls the frame loop ([Trust Model](../instruments/trust-model.md)).
+[State Changes and Threads](../development/code-conventions.md#state-changes-and-threads) gives the rule for work that the frame thread does not do. A `caliper.jobs.v1` job runs work that a user watches or cancels, while an instrument thread keeps internal state. A table that an instrument rebuilds several times each second for live display belongs in a DuckDB `TEMP` table. The persistent store holds data that a user saves on purpose and reads back. The frame watchdog in Caliper App flags any instrument that stalls the frame loop ([Trust Model](../instruments/trust-model.md)).
 
 ## Caliper C++ View Part
 
@@ -70,7 +70,7 @@ The `caliper` executable and `libcaliper` link neither LibTorch nor the CUDA too
 
 ### One-Way Data Flow
 
-Data flows one way, from tensors to pixels. Tensors become textures or piece resources, and the renderer draws them without render-to-tensor readback. Instruments written in C++ cannot supply raw shaders and choose from fixed visual modes ([Rendering](../instruments/rendering.md#one-way-data-flow)). Custom GPU visuals use sandboxed WGSL [Pieces](../agents/pieces.md), whose derive passes read model tensors strictly read-only and never mutate training state. Both forms keep rendered images reproducible against reference outputs.
+[Threads and Data Flow](../development/system-architecture.md#threads-and-data-flow) states the one-way data flow, from tensors to pixels. Tensors become textures or piece resources, and the renderer draws them without render-to-tensor readback. Instruments written in C++ cannot supply raw shaders and choose from fixed visual modes ([Rendering](../instruments/rendering.md#one-way-data-flow)). Custom GPU visuals use sandboxed WGSL [Pieces](../agents/pieces.md), whose derive passes read model tensors strictly read-only and never mutate training state. Both forms keep rendered images reproducible against reference outputs.
 
 ### Fallback Paths
 

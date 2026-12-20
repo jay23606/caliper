@@ -312,7 +312,7 @@ Codes under `command.*` originate from `src/builder/commands/registry.cpp`.
 | `command.not_allowed` | `src/builder/commands/registry.cpp` | The command origin lacks permission to run this command. |
 | `command.not_available` | `src/builder/include/caliper_builder/session/run_control.h` | The command requires a workspace, run control, model runner, or subsystem absent in this session. |
 | `command.not_bound` | `src/builder/commands/registry.cpp` | The command exists in the command table, but this build binds no handler for it. |
-| `command.not_implemented` | `src/builder/session/interactive_commands.cpp` | The command exists in the command table, but Caliper App does not implement it yet. |
+| `command.not_implemented` | `src/builder/session/interactive_commands.cpp` | The command exists in the command table, but Caliper App does not implement it. |
 | `command.queue_full` | `src/builder/commands/queue.cpp` | The frame-thread command queue reaches capacity and refuses the new invocation. |
 | `command.reentrant` | `src/builder/commands/registry.cpp` | A command handler tries to invoke another command reentrantly through the registry. |
 | `command.shutdown` | `src/builder/commands/queue.cpp` | The command queue or session shuts down before the command completes. |
@@ -813,7 +813,7 @@ Codes under `run.*` originate from `src/builder/include/caliper_builder/session/
 | `run.bad_value` | `src/builder/include/caliper_builder/session/run_control.h` | The value for `run.set_param` has the wrong type, is non-finite, or is not an allowed choice. |
 | `run.control_not_allowed` | `src/builder/include/caliper_builder/session/run_control.h` | The live viewer connection does not permit run control commands. |
 | `run.exists` | `src/builder/include/caliper_builder/session/runner_commands.h` | A managed run with the requested ID already exists under `runs/` in the workspace. |
-| `run.fork_unavailable` | `src/builder/include/caliper_builder/session/runner_commands.h` | The Training Debugger adds run forks. Until then, run.fork refuses. |
+| `run.fork_unavailable` | `src/builder/include/caliper_builder/session/runner_commands.h` | Caliper cannot fork a run, and run.fork refuses every call. |
 | `run.no_step` | `src/builder/include/caliper_builder/session/run_control.h` | The attached script does not reach step 1 yet and cannot pause or step. |
 | `run.not_attached` | `src/builder/include/caliper_builder/session/run_control.h` | No live training or inference script attaches to Caliper App. |
 | `run.not_found` | `src/builder/include/caliper_builder/session/runner_commands.h` | No managed or user run exists with the requested run ID. |

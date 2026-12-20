@@ -744,7 +744,7 @@ TEST_CASE("every command gated by session permissions names approval or refusal 
         CAPTURE(d.name);
         CAPTURE(d.brief);
         if (d.name == "run.fork") {
-            CHECK(d.brief == "Refuses until the Training Debugger arrives.");
+            CHECK(d.brief == "Refuses with run.fork_unavailable.");
         } else {
             CHECK(d.brief.find("waits for approval unless allowed") != std::string::npos);
         }

@@ -99,9 +99,9 @@ A new command adds one row to the command table and one handler in the `core` mo
 
 ## Migration State
 
-The source tree today predates the layers, and this section states the distance to the target. Code sits in `src/host/` (Caliper App and its runtime), `src/builder/` (the headless builder) and `src/main.cpp`. The interfaces for other code sit in `python/`, `cpp/`, `include/` and `sdk/`. This section shrinks as the work lands, and each pull request that changes the state changes this section.
+The source tree today predates the layers, and this section states the distance to the target. Code sits in `src/host/` (Caliper App and its runtime), `src/builder/` (the headless builder) and `src/main.cpp`. The interfaces for other code sit in `python/`, `cpp/`, `include/` and `sdk/`. Each pull request that changes the state changes this section.
 
-Until a layer folder exists, new code goes into the current folder that maps to its target layer. It follows the dependency direction of the target, and it adds no include against that direction. For example, new code under `src/builder/` adds no include from `src/host/`.
+When the folder of its target layer does not exist, new code goes into the current folder that maps to that layer. It follows the dependency direction of the target, and it adds no include against that direction. For example, new code under `src/builder/` adds no include from `src/host/`.
 
 | Folder Today | Target |
 |---|---|
@@ -120,11 +120,11 @@ Until a layer folder exists, new code goes into the current folder that maps to 
 | Other files in `tests/` | `commands/`, `interface/`, `acceptance/`, `install/` and `support/` under `tests/` |
 | `web/`, `examples/`, `registry/` | No change |
 
-Most properties do not hold yet. The table states the state of each property today.
+Most properties do not hold. The table states the state of each property.
 
 | Property | State Today |
 |---|---|
-| One reference | Partly holds. The reference pages and `AGENTS.md` link to the home of each rule that they name. CI and Testing still describe the same test lanes. Some pages, `registry/` and the command table still state planned work, such as run forks. |
+| One reference | Partly holds. The reference pages and `AGENTS.md` link to the home of each rule that they name, and Testing is the one home of the test lanes. `registry/offerings.toml` and the Offerings section of `README.md` still list planned offerings, and two quoted product messages still say "yet". |
 | Ordered layers | Does not hold. The layer folders do not exist, and [Module Map](module-map.md) lists the current folders. |
 | Enforced boundaries | Does not hold. CMake targets keep the headless builder free of windows and graphics backends, and `caliper_sdk_install` keeps instruments away from `caliper/embed.h`. No tool checks include direction. The headless builder includes generated tables, base utilities and the Luau interface engine from `src/host/`. |
 | One command path | Partly holds. Caliper API, Caliper MCP, Caliper AI and Caliper Web submit commands to `CommandQueue`. Deferred actions in `src/main.cpp`, the Luau run controls and the live run bar still change state outside the queue. Slow commands drain on a job thread while the frame skips the session, and approval cards close after a wait. |

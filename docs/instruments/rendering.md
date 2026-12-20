@@ -28,7 +28,7 @@ Instruments written in C++ render only through ImGui and ImPlot and never issue 
 | Vulkan with CUDA Interop | Default on Windows | CUDA kernel writes the Vulkan image directly ([Windows Update Ladder](#windows-update-ladder)) | Details in [Platform and Memory](../development/platform-and-memory.md) |
 | WebGPU | Caliper JS (`web/wasm`) | WGSL compute pass colormaps the CPU snapshot into the texture | Browser only ([WebGPU Backend](#webgpu-backend)) |
 
-Vulkan supplies the Windows app interface and tensor textures today without a scene draw path. Metal is the sole desktop backend on macOS, and Vulkan is the sole desktop backend on Windows. [No Fallback Renderer](#no-fallback-renderer) defines behavior when a backend cannot start. Every backend produces byte-identical pixels for the same tensor, and the graphics test suite compares backend readbacks against the CPU reference conversion.
+Vulkan supplies the Windows app interface and tensor textures without a scene draw path. Metal is the sole desktop backend on macOS, and Vulkan is the sole desktop backend on Windows. [No Fallback Renderer](#no-fallback-renderer) defines behavior when a backend cannot start. Every backend produces byte-identical pixels for the same tensor, and the graphics test suite compares backend readbacks against the CPU reference conversion.
 
 ## No Fallback Renderer
 
@@ -38,7 +38,7 @@ Caliper renders with Metal on macOS, Vulkan on Windows, and WebGPU inside Calipe
 - **Caliper CLI (`caliper shot`):** Prints the same start refusal after an offscreen prefix and exits with code 1.
 - **Caliper C++:** `caliper_core_attach_canvas` returns `0` and writes the start refusal into `caliper_core_last_error`, while the core stays usable.
 
-`CALIPER_RENDERER=gl` asks for the removed OpenGL renderer and fails before renderer creation. The app and `caliper shot` print the refusal and exit with code 1, while `caliper_core_create` logs the refusal and returns `NULL`. Linux has no native renderer today, so all three entry points report that Caliper draws with Metal on macOS and Vulkan on Windows. [Refusal Messages](../reference/refusal-messages.md#renderer-refusals) lists every refusal message. The test variable `CALIPER_TEST_RENDERER_FAIL=1` forces `HostRenderer::init()` and `canvas_init()` to fail before device access so tests check refusals on active GPUs.
+`CALIPER_RENDERER=gl` asks for the removed OpenGL renderer and fails before renderer creation. The app and `caliper shot` print the refusal and exit with code 1, while `caliper_core_create` logs the refusal and returns `NULL`. Linux has no native renderer, so all three entry points report that Caliper draws with Metal on macOS and Vulkan on Windows. [Refusal Messages](../reference/refusal-messages.md#renderer-refusals) lists every refusal message. The test variable `CALIPER_TEST_RENDERER_FAIL=1` forces `HostRenderer::init()` and `canvas_init()` to fail before device access so tests check refusals on active GPUs.
 
 ## WebGPU Backend
 

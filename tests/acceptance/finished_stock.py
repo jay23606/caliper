@@ -698,7 +698,7 @@ def drive(s: Session, run: dict, run_dir: Path, captures: Path, history_step: in
     fork_err = json.loads(fork_reply["content"][0]["text"]).get("error", {})
     if fork_err.get("code") != "run.fork_unavailable":
         raise Fail(f"run_fork returned {fork_err.get('code')!r}, expected 'run.fork_unavailable'")
-    expected_msg = "Forking a run arrives with the Training Debugger. This version cannot fork a run."
+    expected_msg = "Caliper cannot fork a run."
     if fork_err.get("message") != expected_msg:
         raise Fail(f"run_fork message was {fork_err.get('message')!r}, expected {expected_msg!r}")
     if list(s.runs()) != [rid]:

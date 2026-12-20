@@ -104,7 +104,7 @@ The derive half runs at a pass of the shared cadence, inside the budget of the r
 
 The passes run in their order in one submit, with a barrier between two passes. After a run, the runtime publishes each published resource that a pass names in `writes`. A published resource that no pass names is static, and the runtime publishes it after the first run only. A resource keeps its contents from one run to the next, thus the derive half can keep state such as a running mean. A counter returns to zero before each run.
 
-The derive half reads tensors read-only and without a copy. A pass that writes a tensor input is refused. The budget of the shared cadence and any stated `time_ms` apply to one run of all passes. The producer waits until the GPU ends the pass, thus a long pass holds its training step. A hung device stalls the training's own GPU work in the same way, because PyTorch blocks on that work too. A producer that does not block the training thread is a post-beta follow-up.
+The derive half reads tensors read-only and without a copy. A pass that writes a tensor input is refused. The budget of the shared cadence and any stated `time_ms` apply to one run of all passes. The producer waits until the GPU ends the pass, thus a long pass holds its training step. A hung device stalls the training's own GPU work in the same way, because PyTorch blocks on that work too.
 
 Each derive pass is a program of its entry point alone. It binds only the tensor inputs, resources and counters that its entry point uses, and one pass binds at most 8 storage buffers, the default of WebGPU. A piece can thus hold more storage buffers than one pass, such as a mesh with a texture, when it gives the work to several passes. A pass over 8 gives `program.over_web_limits`, which names the pass.
 
@@ -655,7 +655,7 @@ The MNIST probe instrument verifies the full piece pipeline through `caliper-mcp
 
 The workspace pieces live in `tests/programmable_graphics/pieces/`. The piece `digit_ring` computes per-digit probe accuracy, error counts, and confidence in its derive half. Its draw half renders ten 3-D columns on a ring with picks and digit labels. The piece `confusion_grid` computes the 10x10 row-normalized confusion matrix and draws it with a fragment-only pass and row labels. Its parameters follow the `digit` state and the last pick in `digits`.
 
-The agent writes both pieces with `piece_check` and `piece_update`, and places them with `program_create`. After training improves probe accuracy, `cursor_set` scrubs between the first kept step and the live step. A pick with `selection_set` returns the digit fields, updates the `digit` state, and highlights the selected row in `confusion_grid`. An ablation on `fc1` drops probe accuracy, and a clear restores it. The Training Debugger adds run forks. Until then, `run_fork` refuses.
+The agent writes both pieces with `piece_check` and `piece_update`, and places them with `program_create`. After training improves probe accuracy, `cursor_set` scrubs between the first kept step and the live step. A pick with `selection_set` returns the digit fields, updates the `digit` state, and highlights the selected row in `confusion_grid`. An ablation on `fc1` drops probe accuracy, and a clear restores it. `run_fork` refuses with `run.fork_unavailable`.
 
 ## Limits
 

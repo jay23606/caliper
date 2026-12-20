@@ -4,7 +4,7 @@ The Node Editor shows the open Version 4 blueprint (`caliper_blueprint = 4`) as 
 
 ## Feature Gate
 
-The Beta enables the Node Editor by default. Set `CALIPER_NODE_EDITOR=0` before you start Caliper App to hide the Graph view. With this setting, Build mode shows the Canvas view.
+Caliper App enables the Node Editor by default. Set `CALIPER_NODE_EDITOR=0` before you start Caliper App to hide the Graph view. With this setting, Build mode shows the Canvas view.
 
 ## Graph View Access
 
