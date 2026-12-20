@@ -106,11 +106,11 @@ public:
 
     // ---- picking (design/scenes.md, "Picking, hover and selection") --------------------------------
     // Reads a window from the frame's ID and depth targets. A newer request supersedes the
-    // current request. A result from an older scene generation is dropped.
+    // current request. A result from older pick content is dropped.
     bool request_pick(float x, float y, std::string* why);
     caliper_scene::PickResult poll_pick(caliper_scene::Hit* out);
     bool pick_pending() const { return shape_asked_; }
-    // The frames the view has drawn: the generation a pick belongs to.
+    // The number of submitted color frames. Identical frames share a pick generation.
     uint64_t generation() const { return generation_; }
     // The detail of a pick or hover event for a hit, as protocol 3.2 gives it: entity, primitive,
     // index (the item in the sent batch), row_id (its source index through the batch's payload axes)
@@ -325,6 +325,7 @@ public:
         if (key_masks_ == masks) return;
         key_mask_consumers_.clear();
         key_masks_ = masks;
+        pick_dirty_ = true;
         changed();
     }
     void set_pick_bindings(std::map<std::pair<std::string, int>, PickBinding> bindings,
@@ -363,7 +364,7 @@ private:
     void apply_start(double aspect);          // the camera from the starting camera and the fit
     bool start_without_bounds() const;        // the starting camera needs no fit: target and distance
     void reset_scene();
-    void changed() { dirty_ = true; pick_dirty_ = true; }
+    void changed() { dirty_ = true; }
 
     caliper_gfx::Backend& gfx_;
     caliper_draw::KeyMasks* key_masks_ = nullptr;
@@ -387,7 +388,7 @@ private:
     uint64_t serial_ = 0;
     uint64_t generation_ = 0;          // colour frames submitted
     uint64_t pick_generation_ = 0;     // frames with changed geometry or pick bindings
-    bool pick_dirty_ = true;
+    bool pick_dirty_ = true;          // unpublished changes to the ID or depth inputs
     // Selections and their highlight: the view's own (entity path and primitive to sorted indices),
     // the linked ones (item space to sorted items), and what draws them: a 2-D scene of one quad that
     // dims the picture, and a scene of the selected items alone with the same poses and camera.
