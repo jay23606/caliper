@@ -24,14 +24,10 @@ HOME_PATH = re.compile(
     rf"(?:/?{DRIVE_HOME}|/(?P<root>Users|home)/)"
     rf"(?P<account>{ACCOUNT_WORD})"
 )
-# A separator after more words puts them in the same account component.
-# A colon before the slash starts a drive path or URL. An opening bracket
-# before the slash introduces a separate path in prose or Markdown.
-ACCOUNT_CONTINUATION = re.compile(
-    rf"(?:[ \t]+{ACCOUNT_WORD})+(?<![:(\[])[/\\]"
-)
 
-# Match whole account components. A standalone $HOME has no absolute root.
+# Whitespace ends a placeholder. A later slash or backslash can belong to
+# a relative path, even when the text also fits a Windows profile with spaces.
+# A standalone $HOME has no absolute root.
 PLACEHOLDERS = {
     "you": (None, None),  # Instructions and setup fixtures address the reader on any platform.
     "me": ("home", None),  # Workspace and command transcripts use the first person.
@@ -70,8 +66,6 @@ def has_home_path(text: str, path: Path | None = None) -> bool:
         end = match.end()
         if not text.startswith(("/", "\\"), end) or HOME_PATH.match(text, end):
             account = account.rstrip(".,;:!?)]}”’")
-        if account == match["account"] and ACCOUNT_CONTINUATION.match(text, end):
-            return True
         placeholder = PLACEHOLDERS.get(account)
         if placeholder is None:
             return True

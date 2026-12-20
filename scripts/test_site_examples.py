@@ -57,10 +57,31 @@ class PublicOutputTest(unittest.TestCase):
     def test_home_paths_in_public_text(self) -> None:
         for root in ("/" + "Users/", "/" + "home/", "D:" + "\\Users\\", "c:" + "/users/"):
             self.assertFalse(has_home_path(root + "you" + root[-1]))
-            for account in ("fixture", "you-extra", "you.name", "you2", "you extra", "you two words", "you."):
+            for account in ("fixture", "you-extra", "you.name", "you2", "you.",
+                            "fixture extra", "you-extra two words"):
                 value = root + account + root[-1] + "file"
                 self.assertTrue(has_home_path(value))
                 self.assertTrue(has_home_path(value.replace("\\", "\\\\")))
+            # An exact placeholder can precede a relative path. On Windows
+            # the same text can also name a profile with spaces.
+            for words in ("you extra", "you two words"):
+                value = root + words + root[-1] + "file"
+                self.assertFalse(has_home_path(value))
+                self.assertFalse(has_home_path(value.replace("\\", "\\\\")))
+
+    def test_relative_paths_after_a_placeholder(self) -> None:
+        examples = (
+            "Clone into /" + "Users/you and open docs/index.md.",
+            "Put the file in /" + "home/me and run tools/setup.sh",
+            "Copy /" + "Users/you then edit src/app.cpp",
+            "C:" + r"\Users\you then edit src\app.cpp",
+            "C:/" + "Users/you and open docs/index.md.",
+            "See /" + "home/me docs/index.md",
+        )
+        for text in examples:
+            with self.subTest(text=text):
+                self.assertFalse(has_home_path(text))
+                self.assertTrue(has_home_path(text + " See /" + "home/fixture/file"))
 
     def test_prose_after_a_placeholder(self) -> None:
         examples = {
@@ -82,7 +103,8 @@ class PublicOutputTest(unittest.TestCase):
         for root in ("/" + "Users/", "/" + "home/", "C:" + "\\Users\\"):
             self.assertFalse(has_home_path(prose + root + "you"))
             self.assertTrue(has_home_path(prose + root + "fixture" + root[-1] + "file"))
-            self.assertTrue(has_home_path(root + "you, " + root + "you extra" + root[-1] + "file"))
+            self.assertFalse(has_home_path(root + "you, " + root + "you extra" + root[-1] + "file"))
+            self.assertTrue(has_home_path(root + "you, " + root + "fixture extra" + root[-1] + "file"))
 
     def test_virtual_home_only_in_the_published_wasm_loader(self) -> None:
         loader = Path("build/wiki-site/assets/caliper-replay/wasm/caliper-views.js")

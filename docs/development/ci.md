@@ -32,7 +32,11 @@ Build, Linux, Sanitizers and the web workflow read the scope checker from the ev
 
 The read-only `identity` job uses full history to check each commit between the event base and head. It applies the [identity rule](code-conventions.md#commits-and-pull-requests) to the original author and committer addresses without mailmap aliases. It rejects addresses outside its allow list.
 
-The job rejects absolute contributor home paths in commit messages, tracked text, the built site and the built docs. It accepts exact placeholders anywhere in a sentence and checks each path on the line. A name that starts with a placeholder can identify a different account. A path separator after more words can identify an account name with spaces. The job fails if it cannot read the range, build the pages or check the output.
+The job rejects absolute contributor home paths in commit messages, tracked text, the built site and the built docs. It checks each path on the line. The job fails if it cannot read the range, build the pages or check the output.
+
+The check accepts an exact placeholder anywhere in a sentence. A longer word can identify a different account. In macOS and Linux examples, whitespace ends the account word. A slash in a later word can belong to a relative path.
+
+Windows profile names can contain spaces, and Windows accepts both slashes and backslashes. A profile path can thus look like a placeholder followed by a relative path. The check accepts this ambiguous case if the first word matches the placeholder exactly. It rejects other profile names even if they contain spaces.
 
 A home path error gives the file name and path relative to the checkout or the specified output folder. For a commit message, the error gives the full commit ID. Line numbers start at one and include blank lines. The job omits the matched text and masks private path components. It escapes special characters in file names because the runner can read them as commands.
 
