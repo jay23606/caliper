@@ -453,6 +453,9 @@ test.describe('WebGPU Instrument Page', () => {
         if (stats?.error) throw new Error(stats.error);
         if (!stats?.page) return false;
         const state = JSON.parse(stats.page) as Json;
+        // A transition cover has the new snapshot versions but keeps the notices from the last panel draw.
+        if (state.terminalCover) throw new Error(`The instrument cannot draw (${state.loadState}).`);
+        if (state.covered) return false;
         if (state.blueprintVersion !== blueprintVersion || state.frameVersion !== frameVersion) return false;
         return [state.panels.draw_pad.notice, state.panels.evidence.notice];
       }, [answer.result.blueprint_version, answer.result.frame_version], { timeout: 0 });
