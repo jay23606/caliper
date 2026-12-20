@@ -45,6 +45,7 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <future>
 #include <mutex>
 #include <optional>
 #include <sstream>
@@ -55,6 +56,7 @@
 #include <signal.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <unistd.h>
 #include "../../../../tests/test_wait.h"
 
@@ -914,58 +916,85 @@ TEST_CASE("runner: a fork starts when its parent exits in the pass of its checkp
 
 TEST_CASE("runner: output.log moves to output.log.1 at its size limit, and run.logs reads both") {
     Workspace w("runner_output_limit");
+    // Match the macOS release failure at 64 KiB. The isolated run measured
+    // 306,005 bytes for 3,000 rows with 90 padding bytes and "done". This
+    // forces run.logs to cut the copy at its 256 KiB tail limit.
     std::ofstream(w.ws + "/scripts/noisy.py")
-        << "import time\nfor i in range(3000):\n    print('line %05d ' % i + 'x' * 90)\nprint('done', flush=True)\n"
-           "time.sleep(120)\n";
+        << "import signal\nfor i in range(3000):\n    print('line %05d ' % i + 'x' * 90)\nprint('done', flush=True)\n"
+           "signal.raise_signal(signal.SIGSTOP)\nsignal.pause()\n";
+    // Hold the first pass until the last write. A write between the copy
+    // and truncation would reach neither file.
+    PassGate gate;
+    gate.close_at = 1;
     cr::ModelRunner::Options o;
     o.workspace = w.ws;
     o.python = w.python.empty() ? "python3" : w.python;
-    o.start_limit_s = 60.0;
-    o.kill_grace_s = 1.0;
     o.output_limit_bytes = 64 * 1024;
+    o.before_pass = [&] { gate.before_pass(); };
+    // This runner owns one child. Its terminal event also wakes us on failure.
+    struct RunEnd final : cb::EventSink {
+        std::promise<cb::Event> end;
+        std::uint64_t seq = 0;
+        std::uint64_t push(cb::Event event) override {
+            const auto& state = event.fields.at("state");
+            if (state == "exited" || state == "failed") end.set_value(std::move(event));
+            return ++seq;
+        }
+    } events;
     cr::ModelRunner runner(o);
-    struct Guard {
-        cr::ModelRunner& r;
-        ~Guard() { r.shutdown(); }
-    } guard{runner};
+    runner.set_event_sink(&events);
+    struct Opener {
+        PassGate& g;
+        ~Opener() { g.open(); }   // shutdown must join the runner even if a check fails
+    } opener{gate};
     cb::RunStartRequest r;
     r.script_path = w.ws + "/scripts/noisy.py";
     r.script = "scripts/noisy.py";
     cb::RunEntry e;
     REQUIRE(!runner.start(r, &e));
     const std::string out = w.ws + "/runs/" + e.id + "/output.log";
-    // The script printed about 290 KiB; the runner keeps the file near the
-    // limit at each pass.
-    bool done = false;
-    // Hang guard: polls up to 20 s for output rotation to settle.
-    for (int i = 0; i < 1000 && !done; ++i) {
-        std::vector<std::string> lines;
-        std::error_code ec;
-        done = !runner.logs(e.id, 3, &lines) && std::find(lines.begin(), lines.end(), "done") != lines.end() &&
-               fs::file_size(out, ec) <= o.output_limit_bytes && !ec;
-        if (!done) std::this_thread::sleep_for(std::chrono::milliseconds(20));
-    }
-    REQUIRE(done);
+    // SIGSTOP follows the flush. WEXITED also wakes on script failure,
+    // and WNOWAIT leaves the exit status for the runner.
+    const auto pids = runner.running_pids();
+    REQUIRE(pids.size() == 1);
+    siginfo_t info{};
+    REQUIRE(::waitid(P_PID, pids.front(), &info, WSTOPPED | WEXITED | WNOWAIT) == 0);
+    REQUIRE(info.si_code == CLD_STOPPED);
+    REQUIRE(info.si_status == SIGSTOP);
+    const auto original = read_file(out);
+    REQUIRE(original.size() > o.output_limit_bytes);
+    const auto last = "line 02999 " + std::string(90, 'x');
+    REQUIRE(original.find(last + "\ndone\n") != std::string::npos);
+
+    // This script has no control connection. The runner rotates before
+    // it sends the immediate stop and reports the exit on a later pass.
+    // The file can already be empty before the marker reaches it.
+    cb::RunEntry stopped;
+    REQUIRE(!runner.stop(e.id, 0, &stopped));
+    REQUIRE(::kill(pids.front(), SIGCONT) == 0);
+    gate.open();
+    const auto end = events.end.get_future().get();
+    REQUIRE(end.fields.at("state") == "exited");
+    CHECK(runner.running_pids().empty());
+
     REQUIRE(fs::exists(out + ".1"));
-    CHECK(read_file(out + ".1").find("line ") != std::string::npos);
+    CHECK((read_file(out + ".1") == original));
+    // Child output and its copy are private to the owner on POSIX.
     const auto owner_only = fs::perms::owner_read | fs::perms::owner_write;
     CHECK((fs::status(out).permissions() & fs::perms::all) == owner_only);
     CHECK((fs::status(out + ".1").permissions() & fs::perms::all) == owner_only);
-    CHECK(read_file(out).find("caliper: output.log reached 65536 bytes") != std::string::npos);
-    // run.logs reads the older lines from output.log.1 when output.log has
-    // fewer.
+    const auto current = read_file(out);
+    CHECK(current.size() <= o.output_limit_bytes);
+    CHECK(current.find("caliper: output.log reached 65536 bytes") == 0);
+    // At the run.logs maximum (Managed Runs, Logs and Files), the marker
+    // must follow the last numbered line and the final line from the copy.
+    constexpr int count = 200;
     std::vector<std::string> lines;
-    REQUIRE(!runner.logs(e.id, 200, &lines));
-    CHECK(lines.size() == 200);
-    CHECK(std::find(lines.begin(), lines.end(), "done") != lines.end());
-    CHECK(std::find(lines.begin(), lines.end(), "line 02999 " + std::string(90, 'x')) != lines.end());
-    cb::RunEntry stopped;
-    REQUIRE(!runner.stop(e.id, 0, &stopped));
-    REQUIRE(runner.wait_for([&](const std::vector<cb::RunEntry>& runs) {
-        const cb::RunEntry* x = find(runs, e.id);
-        return x && (x->state == "exited" || x->state == "failed");
-    }, 20000));
-    CHECK(runner.running_pids().empty());
+    REQUIRE(!runner.logs(e.id, count, &lines));
+    REQUIRE(lines.size() == count);
+    CHECK(lines[count - 3] == last);
+    CHECK(lines[count - 2] == "done");
+    CHECK(lines.back() + "\n" == current);
 }
 
 namespace {
