@@ -24,8 +24,9 @@ concurrency:
 # tests stay in the Spark gate (the GB10). The packages, targets and test selections are those of the Linux
 # track's CPU gate. The owner of the Linux track proposes each addition, and this file takes it.
 #
-# The check named linux is not a required check at this time. The job linux reports on every pull request,
-# also on one that changes only docs or the site, because a required check with no result blocks a merge.
+# A missing result for the required linux check blocks a merge. Each completed run reports a result,
+# even for changes outside native scope. A cancelled run has no final result to report because
+# cancellation can interrupt the scope check or the build.
 jobs:
   scope:
     name: linux-scope
