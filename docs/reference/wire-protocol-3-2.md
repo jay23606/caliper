@@ -1,6 +1,6 @@
 # Caliper Net 3.2
 
-This page specifies the built parts of Caliper Net wire protocol version 3.2. Producers, the hub and viewers build scenes: the capability `scenes`, the live view kind `scene`, the messages SCENE_UPDATE with every part, SCENE_TRANSFORMS, SCENE_CLEAR and SCENE_CLASSES, the VIEWS key `scene` with its starting camera, and the default data view of a scene. The codecs build the whole draft besides: timelines and stamps, the dtype `u16`, text logs, bar charts, split updates and the messages of recordings, which no producer or server sends yet, except the stamps of snapshots and series from `caliper.serve()`, C++ `Session`, and the hub ([Timelines, text logs, bar charts and recordings](#timelines-text-logs-bar-charts-and-recordings)). Everything else follows [Caliper Net](wire-protocol.md), whose frame layout, decode order, terms, and rules apply unchanged.
+This page specifies the built parts of Caliper Net wire protocol version 3.2. Producers, the hub and viewers build scenes: the capability `scenes`, the live view kind `scene`, the messages SCENE_UPDATE with every part, SCENE_TRANSFORMS, SCENE_CLEAR and SCENE_CLASSES, the VIEWS key `scene` with its starting camera, and the default data view of a scene. The codecs build the whole draft besides: timelines and stamps, the dtype `u16`, text logs, bar charts, split updates and the messages of recordings, which no producer or server sends, except the stamps of snapshots and series from `caliper.serve()`, C++ `Session`, and the hub ([Timelines, text logs, bar charts and recordings](#timelines-text-logs-bar-charts-and-recordings)). Everything else follows [Caliper Net](wire-protocol.md), whose frame layout, decode order, terms, and rules apply unchanged.
 
 !!! note "Status"
     A draft. The minor version 2, the capabilities, the kinds 6 to 9, the message types `0x0070` to `0x0074`, `0x0078` to `0x007B` and `0x0080` to `0x0082`, the dtype 6 and the error codes are proposals that the owners of the protocol have not confirmed, so they may still be renumbered. They are one line each in a separate block at the end of `include/caliper/live_net.h` and of each codec. Senders keep writing minor 1 in their frames until 3.2 is confirmed; a peer decides by a capability, never by the minor version. Every 3.1 message keeps its meaning and its encoding.
@@ -49,7 +49,7 @@ An **entity path** is 0 to 16 segments of `[A-Za-z0-9_.-]{1,63}` joined by `/`, 
 |---|---|---|---|---|
 | 6 | `u16` | 2 | `<u2` | `Uint16Array` |
 
-`u16` carries depth images in stored units, such as millimeters, and segmentation images with class ids up to 65,535. From 3.2 a decoder checks the length of a `u16` section against its shape as it does for the other dtypes. `CaliperDType` in Caliper SDK (`sdk/include/caliper/tensor.h`) has no `u16` yet.
+`u16` carries depth images in stored units, such as millimeters, and segmentation images with class ids up to 65,535. From 3.2 a decoder checks the length of a `u16` section against its shape as it does for the other dtypes. `CaliperDType` in Caliper SDK (`sdk/include/caliper/tensor.h`) has no `u16`.
 
 ## Scene Data View
 
@@ -288,8 +288,8 @@ A receiver of this version handles the rest of the 3.2 draft by the rules of [Ve
 
 | What arrives | What the receiver does |
 |---|---|
-| A piece of a split update (the key `split`) at a viewer that does not assemble them yet | Ignores the message and answers ERROR `unsupported` |
-| A part or form that the viewer does not draw yet (the native and Caliper Web scene views draw all except encoded images) | Ignores the message, answers ERROR `unsupported`, and notes it in the scene view |
+| A piece of a split update (the key `split`) at a viewer that does not assemble them | Ignores the message and answers ERROR `unsupported` |
+| A part or form that the viewer does not draw (the native and Caliper Web scene views draw all except encoded images) | Ignores the message, answers ERROR `unsupported`, and notes it in the scene view |
 | An update in the piece form whose RESOURCE versions did not come just before it, or whose piece, version or resource layout the viewer does not have | Drops the update and says so in the scene view |
 | A section the viewer does not use, such as `stamp` | Ignores the section, says so in the scene view, and draws the rest of the message |
 | An unknown part, a bad entity path, a section of the wrong dtype or shape, strip lengths that do not add up, or a batch over a limit | Answers ERROR `bad_request` |
@@ -322,7 +322,7 @@ Where the draft of 3.2 is silent or ambiguous, this version reads it as follows:
 
 ## Timelines, Text Logs, Bar Charts and Recordings
 
-The codecs build all of these parts of the draft. Senders and the hub send timelines and stamps on SNAPSHOT and SERIES frames, while no producer or server sends text logs, bar charts, or recordings yet. Each belongs to a capability, which a peer announces as it does `scenes`:
+The codecs build all of these parts of the draft. Senders and the hub send timelines and stamps on SNAPSHOT and SERIES frames, while no producer or server sends text logs, bar charts, or recordings. Each belongs to a capability, which a peer announces as it does `scenes`:
 
 | Capability | Adds |
 |---|---|

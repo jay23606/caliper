@@ -46,7 +46,7 @@ When `section_count` is not 0, the metadata key `sections` is an array with one 
 | `name` | string | The name of the section, unique in the frame. Each message names its sections |
 | `dtype` | integer | A dtype id from the table below |
 | `shape` | array of integers | The shape of the array, row-major |
-| `encoding` | integer, optional | 0, a raw array (the default). 1, Arrow IPC, is reserved for a future table kind and not used in 3.0 |
+| `encoding` | integer, optional | 0, a raw array (the default). 1, Arrow IPC, is reserved and not used in 3.0 |
 
 A raw section holds the product of `shape` times the item size bytes, little-endian, row-major.
 

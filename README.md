@@ -14,7 +14,7 @@
   <a href="https://sternbild-org.github.io/caliper/"><b>Website</b></a> ·
   <a href="https://sternbild-org.github.io/caliper/docs/">Documentation</a> ·
   <a href="https://sternbild-org.github.io/caliper/examples/">Examples</a> ·
-  <a href="docs/roadmap/plan.md">Roadmap</a>
+  <a href="docs/roadmap/plan.md">Plan</a>
 </p>
 
 <p align="center">
@@ -61,13 +61,13 @@ The hub relays the snapshot over WebSocket with the Caliper Net protocol. Calipe
 
 ## Platforms
 
-Caliper App runs on Apple Silicon Macs, and Caliper Web runs in a browser. Linux `aarch64` supports headless CUDA streaming through `caliper._netio` and `libcaliper_cpp.so`, verified on NVIDIA GB10. On integrated Linux GPUs, context-free `libcuda.so.1` probes enforce shared-pool memory budgets after cgroup limits, while desktop views on Linux stay in preparation. The [platform registry](registry/offerings.toml) tracks Windows with NVIDIA CUDA and native desktop parity.
+Caliper App runs on Apple Silicon Macs, and Caliper Web runs in a browser. Linux `aarch64` supports headless CUDA streaming through `caliper._netio` and `libcaliper_cpp.so`, verified on NVIDIA GB10. On integrated Linux GPUs, context-free `libcuda.so.1` probes enforce shared-pool memory budgets after cgroup limits. Linux has no desktop views.
 
 | Platform | Graphics and Compute | Status |
 |---|---|---|
 | Apple Silicon Mac, macOS 14 Sonoma or later | Metal | Supported |
 | Web browser (Caliper Web) | WebGPU and Canvas 2D | Supported |
-| Windows with an NVIDIA GPU | Vulkan and CUDA | In preparation |
+| Windows with an NVIDIA GPU | Vulkan and CUDA | Source build only |
 | Linux on arm64 | CUDA (headless Python and C++ streams) | Supported (headless) |
 
 ## Installation

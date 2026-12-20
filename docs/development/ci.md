@@ -27,25 +27,19 @@ GitHub selects most workflows of a pull request from the changed files. Those wo
 
 Sanitizers runs its scope job on every pull request, and Build on every pull request that is not a draft. Neither runs a native job on draft, docs-only, or site-only pull requests.
 
-Branch protection on `main` requires four checks: `macos`, `asan`, `tsan`, and `windows`. Each of these jobs reports on every pull request that is not a draft. When a scope job finds no native work, the job still reports a result, thus a docs-only pull request is not blocked. A pull request merges through the merge queue only after every other check that ran on it passes. Branch protection does not apply to administrators, but nobody merges past a required check.
+Branch protection on `main` requires four checks: `macos`, `asan`, `tsan`, and `windows`. Each of these jobs reports on every pull request that is not a draft. When a scope job finds no native work, the job still reports a result, thus a docs-only pull request is not blocked. A pull request merges through the merge queue only after every other check that ran on it passes. Branch protection does not apply to administrators. [Commits and Pull Requests](code-conventions.md#commits-and-pull-requests) gives the merge rule.
 
-## Test Lanes
+## Lane Workflows
 
-Pull requests and pushes use the merge lane. The nightly workflow, which runs daily at 09:23 UTC and by hand (`workflow_dispatch`), calls the same native and browser workflows with `nightly: true`, and Sanitizers with `stress: true`. Thus both lanes use the same platforms, build options, and dependencies. Native tests use the CTest `nightly` label, and browser tests use the Playwright `@nightly` tag. The nightly workflow selects that class and the packaged install job.
+[Test Lanes](testing.md#test-lanes) in Testing gives what the merge lane and the nightly lane run. Pull requests and pushes use the merge lane. The nightly workflow, which runs daily at 09:23 UTC and by hand (`workflow_dispatch`), calls the same native and browser workflows with `nightly: true`, and Sanitizers with `stress: true`. Thus both lanes use the same platforms, build options, and dependencies. The nightly workflow selects the nightly tests and the packaged install job.
 
-The merge lane keeps wire golden suites, acceptance suites, crash and data-loss tests, and SDK checks. The packaged install check runs nightly. Registry checks, documentation links, Windows builds, and the macOS minimum version check also remain in the merge lane. The three local checker scripts and their CTest `manual` entries do not run in CI.
+Steps that run CTest use the job limit, because the CTest entries set `TIMEOUT 0`. The `macos-build` job has a 120-minute limit. The `windows` job has a 150-minute limit.
 
-In the Build and Sanitizers workflows, CTest entries use `TIMEOUT 0`. Steps that run CTest use the job limit. The `macos-build` job has a 120-minute limit. The `windows` job has a 150-minute limit. [Test Lanes](testing.md#test-lanes)
-
-The app uses Metal for the instrument page comparisons. An exit code of 77 fails these comparisons. Hosted macOS runners expose no GPU for PyTorch MPS, thus GPU and MPS acceptance suites can skip for lack of a device. At the end of each native job, `CTest summary` reads the JUnit files of every `ctest` step with `scripts/ctest_summary.py`. The script writes the passed, failed, and `NOT RUN ON THIS RUNNER` table to the CI log and the job summary. It lists each skipped test with its reason and emits one `notice` annotation with those names and reasons. A skipped test never counts as passed there, because the `ctest` line counts skipped tests as passed.
+Hosted macOS runners expose no GPU for PyTorch MPS, thus GPU and MPS acceptance suites can skip for lack of a device. At the end of each native job, `CTest summary` reads the JUnit files of every `ctest` step with `scripts/ctest_summary.py`. The script writes the passed, failed, and `NOT RUN ON THIS RUNNER` table to the CI log and the job summary. It lists each skipped test with its reason and emits one `notice` annotation with those names and reasons. A skipped test never counts as passed there, because the `ctest` line counts skipped tests as passed.
 
 The [local real-model gate](testing.md#local-real-model-gate) of Testing runs outside hosted CI, and Testing gives its rules.
 
-The macOS build job supplies native interpretation fixtures and WebAssembly views in both lanes. The merge lane checks interpretation layout, hover, and selection. The web workflow checks the start of the instrument page on SwiftShader in the merge lane.
-
-The nightly macOS job compares native captures with browser output on SwiftShader. Two CTest entries draw the dashboard and UI fixtures on Metal and write the `page.snapshot` answers beside the captures. The browser draws those answers with the app's runtime in the module. The job sets `CALIPER_REQUIRE_PARITY_APP=1`, and missing fixtures or Metal fail the comparison. The job uploads parity metrics and failure captures.
-
-The nightly lane also runs the browser memory soak on the machine’s GPU. The other nightly browser job uses SwiftShader and Canvas 2D. An owner must inspect each nightly failure before the next merge.
+The nightly job uploads parity metrics and failure captures. An owner must inspect each nightly failure before the next merge.
 
 ## Platforms
 
@@ -121,7 +115,7 @@ ThreadSanitizer reports a race only in a run that takes the bad order of the thr
 
 `CALIPER_STRESS_SECONDS=2700` controls whether the script starts an extra pass. The script starts an extra pass only if two passes of the longest duration fit in the time left. An active pass can continue until the job limit. A failed pass or a sanitizer report ends the passes and fails the job. After a failed night, the `nightly` issue lists the job. The job is optional for merges.
 
-Before a merge, a contributor reads each red sanitizer job. No person or agent runs a job again past a sanitizer report. A report is a fault in the code or a false report with a proof. Each report needs a classification before the next run. A red `asan` or `tsan` check blocks the merge. A failure of a kind that also occurs on `main` gets an issue and a fix pull request on the same day. Other pull requests wait for that fix. No job retries a test, extends a timeout, or sets `continue-on-error`.
+Before a merge, a contributor reads each red sanitizer job in its job summary and its artifacts. [Test Rules](testing.md#test-rules) gives the rules for a sanitizer report.
 
 To run a suite locally, pass the worktree, sanitizer, step, and machine configure arguments to `tools/sanitize.sh`. The configure arguments apply only to the first configure of the build folder:
 

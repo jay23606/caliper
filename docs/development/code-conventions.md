@@ -33,10 +33,10 @@ Keep `caliper_host::FeedStore` and `caliper_draw::DrawFeed` distinct despite the
 
 ## File Placement and Includes
 
-The layers of [System Architecture](system-architecture.md#layers) decide where a file goes and what it can include. Until the layer folders exist, the table in [Migration State](system-architecture.md#migration-state) maps each current folder to its layer. [Extension Rules](system-architecture.md#extension-rules) give the place of a new file, a generated table and an OS file. [Test Structure](testing.md#test-structure) gives the folders of tests. These rules apply to new and changed code:
+The layers of [System Architecture](system-architecture.md#layers) decide where a file goes and what it can include. The layer folders do not exist, and the table in [Migration State](system-architecture.md#migration-state) maps each current folder to its layer. [Extension Rules](system-architecture.md#extension-rules) give the place of a new file, a generated table and an OS file. [Test Structure](testing.md#test-structure) gives the folders of tests. These rules apply to new and changed code:
 
 - **OS conditions.** New shared code adds no OS conditions, and every change builds on macOS and on Windows.
-- **Include roots.** In the layer tree, every include of a file under `src/` starts at the `src/` root, as in `#include "core/commands/queue.h"`. Public headers keep the `<caliper/...>` spelling. Until the move, new code follows the include style of its folder, and it adds no include that climbs out of its folder with `../`.
+- **Include roots.** In the layer tree, every include of a file under `src/` starts at the `src/` root, as in `#include "core/commands/queue.h"`. Public headers keep the `<caliper/...>` spelling. In the current tree, new code follows the include style of its folder, and it adds no include that climbs out of its folder with `../`.
 - **Python imports.** In Caliper Py, no module outside `caliper.agent` imports `caliper.agent`.
 
 ### Current Build Boundaries
@@ -67,7 +67,7 @@ Product code and tests stay small, as property 9 of [System Architecture](system
 - **Unused code.** Vulture checks Python and knip checks TypeScript for the unused code of property 9. A check confirms that every source file under `src/` belongs to a CMake target.
 - **Repeated code.** jscpd scans product code and tests. Its failure threshold stays at the measured level, thus repeated code cannot grow.
 
-No check for these rules runs in CI today. The [Plan](../roadmap/plan.md) adds them: the unused-code checks in [Ordered Layers](../roadmap/plan.md#ordered-layers), the line count in [Enforced Boundaries](../roadmap/plan.md#enforced-boundaries) and jscpd in [One Name per Concept](../roadmap/plan.md#one-name-per-concept). Until then, a change makes no file pass the size limit, adds no unused file and copies no existing code.
+No check for these rules runs in CI. The Plan entries for these checks are [Ordered Layers](../roadmap/plan.md#ordered-layers) for unused code, [Enforced Boundaries](../roadmap/plan.md#enforced-boundaries) for the line count and [One Name per Concept](../roadmap/plan.md#one-name-per-concept) for jscpd. A change makes no file pass the size limit, adds no unused file and copies no existing code.
 
 ## State Changes and Threads
 

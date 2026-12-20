@@ -105,7 +105,7 @@ Caliper App or Caliper Viewer is the primary local mode. Because the viewer runs
 
 ## Limits
 
-Local shared-memory sessions operate on macOS with Metal on Apple silicon. On Linux, Caliper Py can produce a local session, and a CUDA device that reports both pageable-memory attributes writes its slots without a host copy. A local viewer for Linux is not available yet. Windows has no shared-memory path.
+Local shared-memory sessions operate on macOS with Metal on Apple silicon. On Linux, Caliper Py can produce a local session, and a CUDA device that reports both pageable-memory attributes writes its slots without a host copy. Linux has no local viewer. Windows has no shared-memory path.
 
 | Limit | Value |
 |---|---|

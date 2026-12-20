@@ -187,7 +187,7 @@ Controls, scenes and programs use these validator codes:
 | Code | Stage | Cause |
 |---|---|---|
 | `blueprint.unknown_control_kind` | Parse | A `kind` that is not `slider`, `button`, or `transport` |
-| `blueprint.unsupported_control` | Validate | A kind of the format that this app version does not draw yet |
+| `blueprint.unsupported_control` | Validate | A kind of the format that this app version does not draw |
 | `blueprint.control_mismatch` | Validate | A target that the kind cannot take, or an option of another kind |
 | `blueprint.bad_binding` | Validate | A `bind` that does not match the target forms, or a scene slot that is not `live:<name>` |
 | `blueprint.duplicate_id` | Validate | A control id that is also a panel id |
