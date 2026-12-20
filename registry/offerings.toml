@@ -4,7 +4,7 @@
 
 schema_version = 1
 
-intro = "Caliper Local is free and open source, and runs on your own machine. The other offerings build on it for hosted sessions and storage, specific fields of research and engineering, and for authors and compute providers. They are planned and not yet available."
+intro = "Caliper Local runs on your own machine and GPU at no cost."
 
 [entries.local]
 id = "caliper-local"
@@ -17,71 +17,5 @@ doc = "docs/introduction/installation.md"
 install_command = "curl -fsSL https://github.com/sternbild-org/caliper/releases/latest/download/install.sh | sh"
 facts = [
   "Apple Silicon with macOS 14 Sonoma or later",
-  "Windows with NVIDIA CUDA in preparation",
-  "Linux on arm64 planned",
   "Apache 2.0 license",
 ]
-
-[entries.cloud]
-id = "caliper-cloud"
-order = 2
-title = "Caliper Cloud"
-summary = "Caliper sessions on Sternbild's GPUs, opened from the app or a browser, with your instruments, workflows, run history and recordings stored and synced across your machines."
-menu_summary = "Sessions on Sternbild's GPUs, with storage and sync"
-status = "planned"
-
-[entries.bench]
-id = "caliper-bench"
-order = 3
-title = "Caliper Bench"
-summary = "Live robot and instrument telemetry beside the predictions of the model trained on it."
-menu_summary = "Robot and instrument telemetry"
-status = "planned"
-
-[entries.lab]
-id = "caliper-lab"
-order = 4
-title = "Caliper Lab"
-summary = "Biological models beside laboratory instrument data, installed on site."
-menu_summary = "Biological models and lab data"
-status = "planned"
-
-[entries.fab]
-id = "caliper-fab"
-order = 5
-title = "Caliper Fab"
-summary = "The machine learning models in a chip-design and hardware research pipeline, beside the design, simulation and test data."
-menu_summary = "Chip design and hardware pipelines"
-status = "planned"
-
-[entries.quant]
-id = "caliper-quant"
-order = 6
-title = "Caliper Quant"
-summary = "The models in a quantitative finance research pipeline, beside the market data, backtests and risk measures they are trained and judged on."
-menu_summary = "Quantitative finance models"
-status = "planned"
-
-[entries.cyber]
-id = "caliper-cyber"
-order = 7
-title = "Caliper Cyber"
-summary = "Models for cryptography, network security and network performance, beside the traffic, timing and protocol data they work on."
-menu_summary = "Cryptography and network models"
-status = "planned"
-
-[entries.hub]
-id = "caliper-hub"
-order = 8
-title = "Caliper Hub"
-summary = "An exchange where authors publish instruments and widgets."
-menu_summary = "Exchange for instruments and widgets"
-status = "planned"
-
-[entries.node]
-id = "caliper-node"
-order = 9
-title = "Caliper Node"
-summary = "Both sides of the Caliper compute network. Enroll your own GPU machine or cluster over Caliper Net for your own sessions, or offer it to others for a share of the charge, and run your sessions on nodes that other people operate."
-menu_summary = "Run or use compute nodes"
-status = "planned"
