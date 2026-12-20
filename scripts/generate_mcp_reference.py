@@ -149,7 +149,7 @@ def render_markdown(commands: list[dict]) -> str:
         "The `caliper-mcp` server exposes every agent-enabled command in `src/builder/commands/command_table.json` as one Model Context Protocol tool.",
         "The script `scripts/generate_mcp_reference.py` generates this page directly from `src/builder/commands/command_table.json`.",
         "Continuous integration runs `python scripts/generate_mcp_reference.py --check` and fails when this page drifts from the command table.",
-        "After any edit to `src/builder/commands/command_table.cpp`, run `caliper-builder-command-table --write` and then run `python3 scripts/generate_mcp_reference.py --write`.",
+        "[Generated Files and Manual Mirrors](../development/code-conventions.md#generated-files-and-manual-mirrors) gives the commands that regenerate this page.",
         "",
         "## Tool Mapping and Execution",
         "",

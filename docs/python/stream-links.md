@@ -204,13 +204,9 @@ Linked selections need no extra flag because selecting does not mutate training 
 
 Slow viewers do not disconnect with close code 1008 when producer data or state exceeds socket throughput. Snapshots, scene batches, resources, controls, selections, view lists, program states, and session lists coalesce or wait until the socket drains. Series subscriptions advance from retained rings. When a producer send queue fills, the hub returns a limit error to the viewer instead of a producer disconnect. Close code 1008 applies only when a peer floods inbound requests or pings and does not read replies.
 
-### Wire Protocol 3.3 Backpressure
+### Wire-Level Flow Control
 
-Caliper Net wire protocol 3.2 handles backpressure locally through socket drain waits, latest-wins state updates, and retained rings. Wire-level flow control requires a new protocol minor version and stays deferred to Caliper Net wire protocol 3.3:
-
-- Receiver-granted flow-control credits per subscription that let a viewer pace multi-frame bundles before transmission.
-- Loss-free producer pause handshakes when a slow subscriber falls behind the retained series or text ring capacity.
-- Explicit wire status notifications that report subscription rate limits and coalesced frame counts to the viewer interface.
+Caliper Net wire protocol 3.2 handles backpressure locally through socket drain waits, latest-wins state updates, and retained rings. The protocol has no wire-level flow control. A viewer grants no credits to a subscription, and a producer does not pause for a slow subscriber. No message reports rate limits or coalesced frame counts to the viewer.
 
 ## Troubleshooting and Security
 

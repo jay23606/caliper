@@ -20,7 +20,7 @@ do nothing there. Caliper App, Caliper Viewer (`caliper-viewer`),
 notebook widgets, and Caliper JS draw a scene on the GPU
 ([Caliper Viewer](viewer.md#scene-windows)). In a browser it needs WebGPU and Caliper's WebAssembly views, and
 without them the scene's plate shows a notice in its place. The scene view
-draws points, lines (segments and strips), and meshes so far. For the other
+draws points, lines (segments and strips), and meshes. For the other
 parts and arguments it says what it does not draw
 ([Versioning](../reference/wire-protocol-3-2.md#versioning)).
 

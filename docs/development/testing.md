@@ -230,7 +230,7 @@ The current renderer cannot write replacement references through these tests.
 
 The suite also has a timing row on Vulkan with CUDA for the update cost by size and the cost of a create and release cycle against an update, which prints numbers and proves nothing by itself.
 
-Run them with `-s` to see their messages. The layer timing rows run only when requested, with `CALIPER_GFX_LAYER_BENCH=1` ([Graphics and Pieces](graphics-and-pieces.md#backends)). The migration of the renderer core compares them before and after each step, with the benchmarks in `python/bench/`.
+Run them with `-s` to see their messages. The layer timing rows run only when requested, with `CALIPER_GFX_LAYER_BENCH=1` ([Graphics and Pieces](graphics-and-pieces.md#backends)).
 
 ### Shader Tests
 

@@ -335,7 +335,7 @@ def render_markdown(parsed: dict) -> str:
         "Library pieces, workspace pieces, and inline `[[piece]]` entries in a blueprint share one schema, one manifest validator, and one SHA-256 content hash.",
         "The script `scripts/generate_piece_reference.py` generates this page from `piece.h`, `pieces.h`, `piece_checks.cpp`, and `caliper-blueprint-v4.schema.json`.",
         "Continuous integration runs `python scripts/generate_piece_reference.py --check` and fails when this page drifts from those sources.",
-        "Run `python3 scripts/generate_piece_reference.py --write` after any change to piece limits, manifest schema keys, or check codes.",
+        "[Generated Files and Manual Mirrors](../development/code-conventions.md#generated-files-and-manual-mirrors) gives the commands that regenerate this page.",
         "",
         "## Schema Definitions",
         "",

@@ -69,7 +69,7 @@ Common prefixes, bundle identifiers, custom elements, program names, and file ex
 
 ## Retired Names
 
-New documentation and user text must not use a retired name. Use the replacement term instead. A file can keep the old term only if the allowed list includes its path.
+`scripts/registry.py --check` rejects a retired name in each file that is not on its allowed list. [Naming](../development/code-conventions.md#naming) in Code Conventions gives the rule.
 
 | Retired Name | Replacement | Retired Date | Allowed Paths | Reason |
 |---|---|---|---|---|
