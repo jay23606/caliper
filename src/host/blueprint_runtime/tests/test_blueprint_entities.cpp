@@ -19,10 +19,6 @@
 
 #include "export_service.h"
 #include <caliper/embed.h>
-#if defined(__APPLE__)
-#include "gfx/metal_backend.h"
-#include "gfx/shaders/generated/programs_metal.h"
-#endif
 #include "live/live_scene.h"
 #include "live/live_views_scene.h"
 #include "net/wire.h"
@@ -172,28 +168,11 @@ struct Events : caliper_builder::EventSink {
     }
 };
 
-// The runtime's scene layer on the canvas's own device and queue.
+// Direct draws need a callable layer, and a runtime with no layer can fall back to the live core.
 BlueprintRuntime::SceneLayer canvas_layer(BlueprintOffscreen* c) {
-    return [c](std::unique_ptr<caliper_gfx::Backend>* owned, caliper_gfx::Backend** gfx,
-               const caliper_gfx::ProgramDesc** programs, std::string* why) {
-#if defined(__APPLE__)
-        *owned = caliper_gfx::make_metal_backend(c->native_device(), c->native_queue());
-        if (!*owned) {
-            *why = "no Metal backend";
-            return false;
-        }
-        *gfx = owned->get();
-        *programs = caliper_gfx::shaders::kMetalPrograms;
-        return true;
-#else
-        (void)c;
-        (void)owned;
-        (void)gfx;
-        (void)programs;
-        *why = "the scene layer of these tests is Metal's";
-        return false;
-#endif
-    };
+    auto layer = c->scene_layer();
+    REQUIRE_MESSAGE(layer, "No scene layer for " << c->renderer_name());
+    return layer;
 }
 
 void dump(const Image& img, const char* name) {
@@ -1070,14 +1049,25 @@ TEST_CASE("programs: a pick after a detach, a new attachment or a patch that dro
     // The panel's own scene makes one texture first on its backend, so that its handles are not
     // those of the live scene's backend: a handle of one backend that reached another would read
     // another texture there.
-    BlueprintRuntime::SceneLayer layer = [c](std::unique_ptr<caliper_gfx::Backend>* owned, caliper_gfx::Backend** gfx,
-                                        const caliper_gfx::ProgramDesc** programs, std::string* why) {
-        if (!canvas_layer(c)(owned, gfx, programs, why)) return false;
+    // Only a borrowed backend survives the panel. Return its texture when the test ends.
+    struct BorrowedTexture {
+        caliper_gfx::Backend* backend = nullptr;
+        caliper_gfx::Texture texture;
+        ~BorrowedTexture() {
+            if (backend) backend->release(texture);
+        }
+    } extra;
+    BlueprintRuntime::SceneLayer layer = [open = canvas_layer(c), &extra](
+        std::unique_ptr<caliper_gfx::Backend>* owned, caliper_gfx::Backend** gfx,
+        const caliper_gfx::ProgramDesc** programs, std::string* why) {
+        if (!open(owned, gfx, programs, why)) return false;
         caliper_gfx::TextureDesc d;
         d.width = d.height = 4;
         d.format = caliper_gfx::Format::RGBA8Unorm;
         d.usage = caliper_gfx::kSampled;
-        (void)(*gfx)->create_texture(d);
+        extra.texture = (*gfx)->create_texture(d);
+        REQUIRE(extra.texture);
+        if (!*owned) extra.backend = *gfx;
         return true;
     };
     ArcsPanel p(c, arcs_blueprint(true), layer);
