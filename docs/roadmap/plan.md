@@ -18,6 +18,11 @@ These rules give the plan one fixed form:
 
 The current trajectory is MNIST Bench on Mac and Linux. It takes the user walk to a feature set that works on the MNIST demo, in Caliper App and Caliper Web, on Mac and Linux. Its end is the Beta. The first five entries come from the architecture properties, and the last six complete the user walk on that structure.
 
+Two rules set the reach of the walk entries:
+
+- **Machines.** The Done When of each walk entry holds on a Mac with Apple Silicon and on a DGX Spark, a Linux machine on arm64 with CUDA. Caliper App runs on both machines.
+- **Browser.** Caliper Web does steps 2 to 5 of the user walk on a session that runs, with the same commands and the same state as Caliper App. Three parts stay in Caliper App only: the start of a session (install, open of a model or a workspace from disk, attach), the [Builder Pane](../builder/builder-pane.md) with the [Node Editor](../builder/node-editor.md), and the settings. In the browser, a person changes an instrument through the agent.
+
 The table gives the entries in the order of the work, with the state of each entry. Most entries run one after the other, and the Runs Beside column names the entries that run side by side.
 
 | # | Entry | Status | Needs First | Runs Beside | Estimate |
@@ -27,14 +32,14 @@ The table gives the entries in the order of the work, with the state of each ent
 | 3 | [Enforced Boundaries](#enforced-boundaries) | Not started | Ordered Layers | One Command Path | 4 weeks |
 | 4 | [One Command Path](#one-command-path) | Not started | Enforced Boundaries. The work starts after the split of the main application file. | The rest of Enforced Boundaries, Remote Run | 5 weeks |
 | 5 | [One Name per Concept](#one-name-per-concept) | Not started | One Command Path | Remote Run | 3 weeks |
-| 6 | [Watch](#watch) | Not started | One Name per Concept | Control from Any Window | Half a week |
+| 6 | [Watch](#watch) | Not started | One Name per Concept | Control from Any Window | 2 weeks |
 | 7 | [Control from Any Window](#control-from-any-window) | Not started | One Command Path | Watch | 2 weeks |
 | 8 | [Ask and Approve](#ask-and-approve) | Not started | Control from Any Window | | 1 week |
-| 9 | [Keep and Reuse](#keep-and-reuse) | Not started | Ask and Approve | | Half a week |
+| 9 | [Keep and Reuse](#keep-and-reuse) | Not started | Ask and Approve | | 1 week |
 | 10 | [Remote Run](#remote-run) | Not started | Enforced Boundaries. The final check also needs Control from Any Window. | One Command Path, One Name per Concept | 2 weeks |
 | 11 | [Open a Running Model](#open-a-running-model) | Not started | All other entries | | 1 week |
 
-Each value in the Estimate column is an estimate, not a date. Ordered Layers, Enforced Boundaries, One Command Path and One Name per Concept take 14 weeks in sequence, and about 13 weeks with the overlap (estimate). Thus the trajectory takes about 17 to 18 weeks from the start (estimate).
+Each value in the Estimate column is an estimate, not a date. Ordered Layers, Enforced Boundaries, One Command Path and One Name per Concept take 14 weeks in sequence, and about 13 weeks with the overlap (estimate). Thus the trajectory takes about 19 to 20 weeks from the start (estimate).
 
 ### One Reference
 
@@ -128,17 +133,19 @@ Each MNIST piece keeps one version in the tree, and the demo blueprints pin that
 
 The MNIST demo has five instruments: Class Separation, Decision Boundary, Digit Occlusion, Spatial Robustness and Stroke Evidence. Class Separation, Stroke Evidence and Spatial Robustness are the acceptance set, and most of this entry exists. Each wait shows its current stage, and a view updates in place and never clears between two updates. Decision Boundary and Digit Occlusion get the same checks at the release. An instrument that fails a check leaves the demo list of that release.
 
-- **A Person Can.** A person watches Class Separation, Stroke Evidence and Spatial Robustness update live during training, with no freeze and no partial draw.
+This entry is the first one that Caliper App on Linux must pass. Today the Linux machine runs the producer of a session, and a Mac shows the views. Caliper App on Linux gets its live views, the GPU selection, the sensor feed, the viewer of a live session and the desktop GPU acceptance suites. Draft work for these parts exists from before the layer move, and this entry lands it on the new structure.
+
+- **A Person Can.** A person watches Class Separation, Stroke Evidence and Spatial Robustness update live during training, in Caliper App and in Caliper Web, with no freeze and no partial draw.
 - **Source.** User walk, step 2.
-- **Done When.** The project owner watches the three instruments through a full MNIST training run and sees no freeze and no partial draw.
+- **Done When.** The project owner watches the three instruments through a full MNIST training run and sees no freeze and no partial draw. The check holds in Caliper App and in Caliper Web, on the Mac and on the DGX Spark. The real-model acceptance suites of the three instruments pass on both machines.
 
 ### Control from Any Window
 
-Today Caliper App opens its instrument in a browser window, and the C++ runtime of the app, compiled to WebAssembly, draws the page with WebGPU. That window is read-only, and a run start from it waits for a card in the app. This entry adds commands, events, approval cards and the side chat to the browser window. The browser keeps its session after a reload. Run control means pause, resume, step, hold and scrub in both windows.
+Today Caliper App opens its instrument in a browser window, and the C++ runtime of the app, compiled to WebAssembly, draws the page with WebGPU. That window is read-only, and a run start from it waits for a card in the app. This entry adds commands, events, approval cards and the side chat to the browser window. The browser keeps its session after a reload. Run control means pause, resume, step, hold and scrub in both windows. On Linux, Caliper App opens the browser window as it does on the Mac.
 
 - **A Person Can.** A person pauses, steps, changes a parameter and chats from the browser window or the app window, and each window shows the same state.
 - **Source.** User walk, step 4.
-- **Done When.** The project owner controls the run from the browser only, and the app follows.
+- **Done When.** The project owner controls the run from the browser only, and the app follows. The check holds on the Mac and on the DGX Spark.
 
 ### Ask and Approve
 
@@ -146,15 +153,15 @@ A person asks the agent in the side chat for a new instrument on the running mod
 
 - **A Person Can.** A person asks the agent for a new instrument on the running model. The person approves its card in the app or the browser at any later time and sees the instrument with live data. Nothing expires.
 - **Source.** User walk, step 3.
-- **Done When.** The project owner asks for an instrument on the real MNIST run and approves it later from the browser. The instrument then shows live data in both windows.
+- **Done When.** The project owner asks for an instrument on the real MNIST run and approves it later from the browser. The instrument then shows live data in both windows. The check holds on the Mac and on the DGX Spark, with the request once from the app and once from the browser.
 
 ### Keep and Reuse
 
-Most of this entry exists. A person saves and edits an instrument, opens a built-in instrument as a saved copy, and keeps the undo history across restarts ([Saved Instruments](../builder/saved-instruments.md)). This entry checks the same path for an instrument that the agent built.
+Most of this entry exists. A person saves and edits an instrument, opens a built-in instrument as a saved copy, and keeps the undo history across restarts ([Saved Instruments](../builder/saved-instruments.md)). This entry checks the same path for an instrument that the agent built, and it adds save and open to the browser window. Caliper App on Linux gets the folder chooser and the file manager actions that the Mac has.
 
-- **A Person Can.** A person saves the instrument that the agent built, closes Caliper, and opens the instrument on a new run.
+- **A Person Can.** A person saves the instrument that the agent built, from Caliper App or from Caliper Web, closes Caliper, and opens the instrument on a new run.
 - **Source.** User walk, step 5.
-- **Done When.** The project owner opens the saved agent instrument on a new MNIST run and sees live data.
+- **Done When.** The project owner saves the agent instrument from the browser, opens it on a new MNIST run, and sees live data in both windows. The check holds on the Mac and on the DGX Spark.
 
 ### Remote Run
 
@@ -166,7 +173,7 @@ Today a training script on a Linux machine with CUDA streams to a Mac over an SS
 
 ### Open a Running Model
 
-Today a one-command install places Caliper App on Apple Silicon macOS, and a Linux machine with CUDA runs the producer of a session ([Installation](../introduction/installation.md)). This entry makes one release for Mac and Linux. Caliper builds, tests and ships on Linux on arm64, with a Caliper Py wheel. A local live session on Linux arm64 uses POSIX shared memory.
+Today a one-command install places Caliper App on Apple Silicon macOS, and a Linux machine with CUDA runs the producer of a session ([Installation](../introduction/installation.md)). This entry makes one release for Mac and Linux. Caliper builds, tests and ships on Linux on arm64, with a Caliper Py wheel. The release has no Linux build for x64. A local live session on Linux arm64 uses POSIX shared memory.
 
 - **A Person Can.** A person installs Caliper on a clean Mac or a clean Linux machine with one command, opens the MNIST demo, and attaches a PyTorch script.
 - **Source.** User walk, step 1.
@@ -185,5 +192,6 @@ A later trajectory gets entries when the trajectory before it ends. The later tr
 This work has no entry and no trajectory:
 
 - Windows work beyond the current core build in CI.
+- A Linux release for x64. The real-model gate needs a machine with a GPU, and the project has no such x64 Linux machine.
 - Sharing and marketplace features.
 - Any idea with no line in the user walk. Such an idea is a GitHub issue.
