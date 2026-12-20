@@ -88,7 +88,7 @@ http://127.0.0.1:<port>/v0/blueprint?token=<launch code>&instrument=<id>
 
 The link carries a single-use launch code, never your session token, the token from `api.json` or the viewer token. The page exchanges the code once for the [browser session](#browser-session), which acts as you do in the app. Before starting the HTTP interface, the app refuses in a build without Caliper Web or for an invalid workspace instrument id. A valid id starts with a lowercase letter followed by at most 63 lowercase letters, digits, `_`, or `-`. If the browser fails to launch, the code ends at once, and an HTTP interface started only for this request stops again.
 
-The code is dead after its exchange, after 60 seconds, and when a new link replaces it. The app hands the link to the browser in its own process through Launch Services, thus the code is on no command line that other programs can read. Open in browser runs on macOS only in this beta, because the other systems open a link from a command line. A program on this machine that reads the link before the page uses it, for example from a browser history, can exchange the code first. Your page then exchanges the same code a second time, which the app refuses, and that second exchange ends the session that the first one opened. Your page shows Access refused. After the exchange or the 60 seconds, the link opens nothing.
+The code is dead after its exchange, after 60 seconds, and when a new link replaces it. The app hands the link to the browser in its own process through Launch Services, thus the code is on no command line that other programs can read. Open in browser runs on macOS only, because the other systems open a link from a command line. A program on this machine that reads the link before the page uses it, for example from a browser history, can exchange the code first. Your page then exchanges the same code a second time, which the app refuses, and that second exchange ends the session that the first one opened. Your page shows Access refused. After the exchange or the 60 seconds, the link opens nothing.
 
 An HTTP interface started for Open in browser stays active until the app quits, because an open browser page continues to read data.
 
@@ -130,7 +130,7 @@ Every other route and command is refused with 403, and the stream refuses all th
 - The page unloads for good, a reload included, and sends `DELETE /v0/session`. A page that the browser keeps in its back-forward cache keeps the session.
 - The code of its link comes to `POST /v0/session` a second time within the code's 60 seconds. After that time, the code is only refused, thus an old link in a browser history ends no session.
 
-A command that waited for the frame thread when the session ended is refused with 401. A page that vanishes without an unload keeps the session until one of the other cases, but its token was in that page's memory only. A reloaded page shows Access refused, and it says to open the page again with Open in browser. The app has no control yet that takes the page back from the browser.
+A command that waited for the frame thread when the session ended is refused with 401. A page that vanishes without an unload keeps the session until one of the other cases, but its token was in that page's memory only. A reloaded page shows Access refused, and it says to open the page again with Open in browser. The app has no control that takes the page back from the browser.
 
 The browser session token runs these commands, which match what the app's own UI writes or reads:
 

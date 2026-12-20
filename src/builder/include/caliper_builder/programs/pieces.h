@@ -42,7 +42,7 @@
 namespace caliper_builder::programs {
 
 // ---- codes (design/programmable-graphics.md, Check Codes and Host Errors)
-// A part of programmable graphics that this build does not have yet.
+// A part of programmable graphics that this build does not have.
 inline constexpr const char* kProgramNotBuilt = caliper_codes::kProgramNotBuilt;
 // Pieces: names, files, sources and pins.
 inline constexpr const char* kPieceBadName = caliper_codes::kPieceBadName;             // a name or version outside its form

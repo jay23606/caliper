@@ -85,7 +85,7 @@ To reproduce a lane locally, run the same configure, build, and test commands. [
 
 `.github/workflows/linux.yml` builds Caliper on GitHub's hosted Linux aarch64 runner (`ubuntu-24.04-arm`). The job `linux-build` configures the `release-notorch` preset, builds the app `caliper` and four test binaries, and runs the Linux CPU gate tests. These tests cover the command-line parser and metrics cases, the builder subprocess cases, the Caliper C++ wire fixtures, the controls test, and 18 CLI checks. The hosted runner has no GPU, and thus the CUDA and Vulkan tests stay in the Spark gate on the GB10.
 
-The workflow runs on every pull request, drafts included, because the hosted Linux runners use a separate pool from the macOS runners. The job `linux` reports the result on every pull request, including documentation-only changes where `linux-scope` finds no native work. The check `linux` is not a required check in this first stage. The owner of the Linux track proposes each addition to the job, and the owner of the workflow files adds it.
+The workflow runs on every pull request, drafts included, because the hosted Linux runners use a separate pool from the macOS runners. The job `linux` reports the result on every pull request, including documentation-only changes where `linux-scope` finds no native work. The check `linux` is not a required check. The owner of the Linux track proposes each addition to the job, and the owner of the workflow files adds it.
 
 ## Sanitizer Workflow
 

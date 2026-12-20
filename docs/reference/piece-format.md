@@ -226,7 +226,7 @@ The settle check uses the component budget for a library panel or control.
 
 | Code | Constant | Stage | Condition |
 |---|---|---|---|
-| `program.not_built` | `kProgramNotBuilt` | Composer and reflection | A part of programmable graphics that this build does not have yet. |
+| `program.not_built` | `kProgramNotBuilt` | Composer and reflection | A part of programmable graphics that this build does not have. |
 | `piece.bad_name` | `kPieceBadName` | Composer and reflection | a name or version outside its form |
 | `piece.bad_manifest` | `kPieceBadManifest` | Manifest check | a key, count or value of piece.toml |
 | `piece.bad_path` | `kPieceBadPath` | Manifest check | a file outside its folder, a link, or another name |
