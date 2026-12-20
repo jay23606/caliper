@@ -702,7 +702,7 @@ def test_call_refusals():
         (lambda: sc.mesh("m", p3[:3], instance_values=torch.zeros(2)), "instance_values="),
     ]
     for call, what in later:
-        with pytest.raises(NotImplementedError, match="^" + re.escape(what + " is not built yet (")):
+        with pytest.raises(NotImplementedError, match="^" + re.escape(what + " is not supported (")):
             call()
 
 

@@ -611,20 +611,20 @@ if(TARGET caliper)
     # (host_cli.h, windows_unavailable); no window opens and nothing is written.
     if(WIN32)
         caliper_cli_test(windows_serve ARGS "serve|--port|0" EXIT 1
-            ERROR "caliper serve is not available on Windows yet")
+            ERROR "caliper serve is not available on Windows")
         caliper_cli_test(windows_build ARGS "build|${_cli_work}" EXIT 1
-            ERROR "caliper build is not available on Windows yet")
+            ERROR "caliper build is not available on Windows")
         caliper_cli_test(windows_setup ARGS "setup" EXIT 1
-            ERROR "caliper setup is not available on Windows yet")
+            ERROR "caliper setup is not available on Windows")
         caliper_cli_test(windows_demo ARGS "demo" EXIT 1
-            ERROR "caliper demo is not available on Windows yet")
+            ERROR "caliper demo is not available on Windows")
         caliper_cli_test(windows_api ARGS "--api|--api-port|0" EXIT 1
-            ERROR "Caliper API \\(--api\\) is not available on Windows yet")
+            ERROR "Caliper API \\(--api\\) is not available on Windows")
         caliper_cli_test(windows_shot_api
             ARGS "shot|--launch|ai.caliperapp.hello-world|--out|${_cli_work}/x-windows_shot_api.png|--api" EXIT 1
-            ERROR "Caliper API \\(--api\\) is not available on Windows yet")
+            ERROR "Caliper API \\(--api\\) is not available on Windows")
         caliper_cli_test(windows_url ARGS "--url|ws://127.0.0.1:9/v3/stream?token=x" EXIT 1
-            ERROR "attaching to a stream \\(--url\\) is not available on Windows yet")
+            ERROR "attaching to a stream \\(--url\\) is not available on Windows")
     endif()
     if(NOT WIN32)
         add_test(NAME caliper_cli_api

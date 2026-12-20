@@ -75,8 +75,8 @@ they run on every call, attached or not. An argument of the wrong type raises
 reaches host memory, on the network thread: a batch whose lengths do not add
 up to V, or hold a length below 1, is dropped there with a warning, and the
 call has already returned `True`. `items=`, `blend=` and the instance arrays of
-a mesh are not built and raise `NotImplementedError`, for example
-`items= is not built yet (picking and linked selection)`.
+a mesh are not supported and raise `NotImplementedError`, for example
+`items= is not supported (picking and linked selection)`.
 
 ### Call Cost
 

@@ -548,7 +548,7 @@ TEST_CASE("cli: Windows refuses serve, build, --api and --url with one message, 
         CAPTURE(fine.size());
         CHECK(refused(fine).empty());
     }
-    CHECK(windows_unavailable_message("caliper serve") == "caliper serve is not available on Windows yet");
+    CHECK(windows_unavailable_message("caliper serve") == "caliper serve is not available on Windows");
 }
 
 TEST_CASE("cli: build takes one folder and no --instruments") {

@@ -35,7 +35,7 @@ receives them in the scene's state. They are never dropped by a rate limit.
 A clear applies at once to what the producer keeps.
 
 ``data_view=``, ``items=``, ``blend=`` and the instance arrays of a mesh are not
-built yet and raise NotImplementedError.
+supported and raise NotImplementedError.
 """
 from __future__ import annotations
 
@@ -65,8 +65,8 @@ PALETTE = CATEGORICAL_PALETTE
 
 
 def _not_built(call: str, what: str) -> NotImplementedError:
-    """The error of an argument of the scene API that is not built yet."""
-    return NotImplementedError(f"{call} is not built yet ({what})")
+    """The error of an argument of the scene API that Caliper does not support."""
+    return NotImplementedError(f"{call} is not supported ({what})")
 
 
 SCENES: dict[str, "SceneState"] = {}     # name -> the scene (training thread writes; the network
@@ -378,8 +378,8 @@ def _scene_routes(routes) -> tuple:
     if others and not srs and not _warned:
         _warned = True
         warnings.warn("caliper: scenes reach only caliper.serve() viewers (the notebook widget, "
-                      "the browser page and a hub) in this version; the shared-memory session "
-                      "and the in-process window do not show them yet", RuntimeWarning,
+                      "the browser page and a hub); the shared-memory session "
+                      "and the in-process window do not show them", RuntimeWarning,
                       stacklevel=4)
     return srs
 
@@ -617,7 +617,7 @@ def _check_side(t, what: str, rank_ok) -> None:
 
 
 def _no(**kw) -> None:
-    """Arguments of the scene API that are not built yet: refused when given."""
+    """Arguments of the scene API that Caliper does not support: refused when given."""
     for name, (value, default, what) in kw.items():
         if value is not default and value != default:
             raise _not_built(f"{name}=", what)
@@ -640,7 +640,7 @@ class Scene:
     [`remove`][caliper.remove] dropped makes it again, empty. Only [`serve`][caliper.serve] and a
     hub that it connects to carry scenes; with only the shared-memory session or the in-process
     window open, a scene call warns once and does nothing there. `data_view=`, `items=`, `blend=`
-    and the instance arrays of a mesh are not built yet and raise `NotImplementedError`.
+    and the instance arrays of a mesh are not supported and raise `NotImplementedError`.
 
     Attributes:
         name (str): The scene id.
@@ -698,8 +698,8 @@ class Scene:
             radii (Tensor | float | None): Radii `(N,)` or one number above 0, in scene units.
             labels (str | Sequence[str] | None): One label for all points, or one per point. Each is at
                 most 63 bytes, and at most 4,096 labels.
-            items (None): Not built yet (picking and linked selection).
-            blend (str): Only `"normal"`. Additive blending is not built yet.
+            items (None): Not supported (picking and linked selection).
+            blend (str): Only `"normal"`. Caliper does not support additive blending.
             static (bool): Copy the batch once at the call and retain it for every viewer.
             rate (float | None): Snapshots per second for this batch. `None` takes the rate of the
                 scene ([Rate Limits](scene-calls.md#rate-limits)).
@@ -778,7 +778,7 @@ class Scene:
             color_per (str | None): `"vertex"`, `"strip"` or `"edge"`. `"strip"` needs `strip_lengths`
                 and `"edge"` needs `indices`.
             width (float): Line width in pixels, above 0.
-            blend (str): Only `"normal"`. Additive blending is not built yet.
+            blend (str): Only `"normal"`. Caliper does not support additive blending.
             static (bool): Copy the batch once at the call and retain it for every viewer.
             rate (float | None): Snapshots per second for this batch. `None` takes the rate of the
                 scene.
@@ -972,7 +972,7 @@ class Scene:
                 most 63 bytes, and at most 4,096 labels.
             fill (bool): Also draw translucent faces.
             width (float): Edge width in pixels, above 0.
-            items (None): Not built yet (picking and linked selection).
+            items (None): Not supported (picking and linked selection).
             static (bool): Copy the batch once at the call and retain it for every viewer.
             rate (float | None): Snapshots per second for this batch. `None` takes the rate of the
                 scene.
@@ -1072,9 +1072,9 @@ class Scene:
                 instead of `colors` and `values`.
             texture (Tensor | None): A texture `(H, W, 3)` or `(H, W, 4)`, uint8 or floats in [0, 1],
                 at most 8,192 pixels on a side.
-            instance_poses (None): Not built yet (instanced meshes).
-            instance_colors (None): Not built yet (instanced meshes).
-            instance_values (None): Not built yet (instanced meshes).
+            instance_poses (None): Not supported (instanced meshes).
+            instance_colors (None): Not supported (instanced meshes).
+            instance_values (None): Not supported (instanced meshes).
             static (bool): Copy the batch once at the call and retain it for every viewer.
             rate (float | None): Snapshots per second for this batch. `None` takes the rate of the
                 scene.
