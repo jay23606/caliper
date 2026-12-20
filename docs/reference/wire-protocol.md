@@ -86,7 +86,9 @@ ATTACH names a session id. The server answers with VIEWS for that session, which
 
 When an attached session ends, the hub keeps it in the list with the state `ended`. The viewer keeps the last frames it drew.
 
-For a direct stream, a standalone script calls `caliper.finish()` after its last update. This call marks the run complete because cleanup alone can also follow an error. At close, `caliper.serve()` sends the final data to each attached viewer, then BYE `normal` and WebSocket close code 1000. Without that signal or with an incomplete transfer, the server uses BYE `shutdown` and code 1001. A protocol error keeps its own [close code](#close-codes).
+For a direct stream, a standalone script calls `caliper.finish()` after its last update. This call marks the run complete because cleanup alone can also follow an error. In a managed run, `caliper.finish()` keeps the model available at its last step. Only the approved `caliper.stop` action at a checkpoint signals the end of a managed run.
+
+At close, `caliper.serve()` sends each attached viewer its final data and any replies to its actions. After a complete transfer with an end signal, it sends BYE `normal` and WebSocket close code 1000. RFC 6455 section 7.4.1 defines this code for a connection that served its purpose. Without that signal, on an exception or with an incomplete transfer, the server uses BYE `shutdown` and code 1001. A protocol error keeps its own [close code](#close-codes).
 
 ### Producer Connection
 
