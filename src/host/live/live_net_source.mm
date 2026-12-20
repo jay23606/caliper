@@ -1203,6 +1203,12 @@ private:
                 why += ": " + reason;
             return fail_final(why);
         }
+        // RFC 6455 section 7.4.1 defines 1000 as a normal close when the
+        // connection served its purpose. Require BYE normal as well because
+        // a replacement also uses 1000. Reconnect after a hub restart or
+        // socket loss because the native sender can resume the session
+        // (docs/python/stream-links.md).
+        if (bye_reason_ == CALIPER_NET_BYE_NORMAL && e.code == CALIPER_NET_CLOSE_NORMAL) return true;
         set_problem(bye_reason_.empty() ? "disconnected (code " + std::to_string(e.code) + "); reconnecting"
                                         : "the producer said goodbye (" + bye_reason_ + "); reconnecting");
         bye_reason_.clear();

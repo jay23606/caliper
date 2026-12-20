@@ -11,8 +11,9 @@
 // PING, sends a probe every 20 s after WELCOME, and allows 20 s for its matching
 // PONG after the probe leaves the queue (4004). Frames that break the protocol
 // close the connection with the decoder's code. An invalid message gets ERROR
-// and the connection stays open. After a
-// connection that was attached ends without a refusal, the thread reconnects
+// and the connection stays open. After attachment, BYE normal with close
+// code 1000 leaves the session ended with its last frames. After a hub
+// shutdown or a lost connection, the thread reconnects
 // (every 0.25 s growing to 2 s): views of the same session keep their keys and
 // last pixels, series continue from the backfill, and a new session id starts
 // new views. A failure before the first WELCOME is final.
