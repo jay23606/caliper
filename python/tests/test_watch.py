@@ -124,18 +124,23 @@ def test_watch_draws_the_gradient_from_a_worker(device):
     # the two ends of the color scale, independent of the initial weights.
     layer = nn.Linear(2, 1, bias=False, device=device)
     sample = torch.tensor([[-1., 1.]], device=device)
-    caliper.offscreen()
-    try:
-        with caliper.watch(layer, activations=False, gradients=True, groups=False):
-            loss = layer(sample).sum()
-            with ThreadPoolExecutor(max_workers=1) as worker:
+    # Use one worker for both calls to check the lifetime across thread changes.
+    with ThreadPoolExecutor(max_workers=1) as worker:
+        canvas = caliper.offscreen()
+        try:
+            with caliper.watch(layer, activations=False, gradients=True, groups=False):
+                loss = layer(sample).sum()
                 worker.submit(loss.backward).result()
-        # Read the hook's frame without a redraw on the main thread.
-        pixels = caliper.read_pixels()
-        for color in caliper.view_readback("linear.weight.grad")[0]:
-            assert (pixels == color).all(axis=-1).any()
-    finally:
-        caliper.close()
+            # Read the hook's frame without a redraw on the main thread.
+            pixels = caliper.read_pixels()
+            low, high = caliper.view_readback("linear.weight.grad")[0]
+            assert (low != high).any()
+            for color in (low, high):
+                assert (pixels == color).all(axis=-1).any()
+        finally:
+            # Shutdown also uses the UI contexts, even on a different thread.
+            worker.submit(caliper.close).result()
+        assert canvas.core.closed
 
 
 # ---------------------------------------------------------------------------

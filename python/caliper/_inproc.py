@@ -32,9 +32,9 @@ Limits of the in-process window, by design of macOS and of one process:
   activity while it is open, which prevents that.
 * One core per process: one window (or one offscreen canvas) at a time.
 
-``Window(sync=True)`` (``caliper.offscreen``) is the synchronous test mode: no
-render thread; a show waits for its snapshot's event, applies it and renders on
-the calling thread, so view readbacks are deterministic.
+``Window(sync=True)`` (``caliper.offscreen``) is the synchronous test mode.
+A show waits for its snapshot's event and for the render thread to apply it
+and draw any frame due. Thus view readbacks are deterministic.
 """
 from __future__ import annotations
 
@@ -72,8 +72,8 @@ def _dtype_name(dtype) -> str:
 
 class WindowTransport:
     """Transport protocol over the native core: slots are SharedBuffers,
-    publish hands a completed slot to the render thread (or applies it at once
-    in the synchronous mode)."""
+    publish hands a completed slot to the render thread and waits for the
+    update in synchronous mode."""
 
     def __init__(self, core):
         self.core = core
@@ -132,8 +132,8 @@ class Window:
     [`window`][caliper.window] and [`offscreen`][caliper.offscreen] return it. It has three
     forms. `Window()` is a window that the render thread repaints. `Window(offscreen=True)` is
     the render thread on an offscreen canvas (benchmarks, CI, `render()`).
-    `Window(offscreen=True, sync=True)` has no render thread and is the canvas of
-    `caliper.offscreen()`. Create it on the main thread.
+    `Window(offscreen=True, sync=True)` draws on request for `caliper.offscreen()`.
+    Create it on the main thread.
 
     A window also works as a context manager. Leaving the `with` block closes it.
 
@@ -147,7 +147,7 @@ class Window:
         height (int): Height of the canvas.
         title (str): Title of the window.
         offscreen (bool): `True` drives an offscreen canvas.
-        sync (bool): `True` selects the synchronous mode without a render thread. It needs
+        sync (bool): `True` selects the synchronous mode without periodic draws. It needs
             `offscreen=True`.
         fps (float): Frame rate of the render thread.
         rate (float | None): Default snapshot rate. `None` takes 60 per second, or every call when
@@ -217,8 +217,7 @@ class Window:
 
     # -- the synchronous mode -----------------------------------------------------
     def complete(self, name: str) -> None:
-        """Sync mode: wait for view ``name``'s snapshot, apply it (on this
-        thread) and render a frame if one is due (60 Hz)."""
+        """Wait for the update of view ``name`` and request a frame if one is due."""
         self.ring.flush(name)
         now = time.perf_counter()
         if now - self._last_frame >= _FRAME_INTERVAL:

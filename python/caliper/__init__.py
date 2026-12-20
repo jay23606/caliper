@@ -1196,8 +1196,8 @@ def offscreen(width: int = 256, height: int = 256):
 
     It replaces an open window. Call this function on the main thread only.
 
-    The canvas has no render thread. Each call waits for the GPU event of its snapshot,
-    applies it on the calling thread and renders a frame (at most 60 per second). Thus
+    Each call waits for the GPU event of its snapshot, then for the render thread
+    to apply it and draw any frame due. Thus
     [`view_info`][caliper.view_info], [`view_readback`][caliper.view_readback] and
     [`render`][caliper.render] see the call at once. The default rate is every call. In a
     notebook, `caliper.render()` returns the composited frame as an `(H, W, 4)` uint8 array
