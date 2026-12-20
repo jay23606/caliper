@@ -19,7 +19,7 @@ Each Caliper surface uses one title in documentation and one or more tokens in c
 | Caliper JS | `<caliper-view>` | Browser package (`web/`) with custom elements and WebAssembly views over WebGPU and Canvas 2D. |
 | Caliper MCP | `caliper-mcp` | Server (`caliper-mcp`) for the Model Context Protocol that exposes Caliper App commands to external agents. |
 | Caliper API | `/v0/…` | Loopback HTTP interface (`/v0/...`) to Caliper App for instrument launch, data streams, and view inspection. |
-| Caliper Net | — | Layer installed on a compute node to join the planned Sternbild compute network so others can run jobs on it; today it exists only as its WebSocket binary wire protocol (`version 3.2`, `/v3/stream`) for live views, selections, and run controls. |
+| Caliper Net | — | WebSocket binary wire protocol (`version 3.2`, `/v3/stream`) that carries live views, selections, and run controls. |
 | Caliper Viewer | `caliper-viewer` | Standalone viewer window (`caliper-viewer`) that attaches to a live session in a separate process. |
 | Caliper AI | `caliper-agent`, `caliper.agent` | Agent executable (`caliper-agent`) that powers inline widget sessions and runs in the side chat of Caliper App. |
 
@@ -83,7 +83,7 @@ New documentation and user text must not use a retired name. Use the replacement
 | `Caliper HTTP API` | `Caliper API` | 2026-12-01 | — | Former name for the Caliper API. |
 | `Caliper Embed` | `Caliper C++` | 2026-12-01 | — | Former product title for the shared C library of Caliper C++. |
 | `Caliper Wire Protocol` | `Caliper Net` | 2026-12-01 | — | Former product title for the Caliper Net wire protocol. |
-| `Caliper Platform` | `Caliper Hub` | 2026-12-01 | — | Former title for the planned instrument and widget exchange, now Caliper Hub. |
+| `Caliper Platform` | `Caliper Hub` | 2026-12-01 | — | Former title for Caliper Hub. |
 | `Caliper Agent` | `Caliper AI` | 2026-12-02 | — | Former title for Caliper AI, the agent executable (`caliper-agent`). |
 | `Caliper Python` | `Caliper Py` | 2026-12-02 | — | Former title for Caliper Py, the `caliper` Python package. |
-| `Caliper Protocol` | `Caliper Net` | 2026-12-02 | — | Former title for Caliper Net, the compute node layer and its wire protocol. |
+| `Caliper Protocol` | `Caliper Net` | 2026-12-02 | — | Former title for Caliper Net, the wire protocol for live views. |
