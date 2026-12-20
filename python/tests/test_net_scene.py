@@ -11,7 +11,7 @@ caliper._netio is built) and on the CPU and, where there is one, MPS:
   max_rate holds each entity part to one batch per interval, the newest
   waiting;
 * every refusal raises, attached or not, and the arguments that are not
-  built yet (data_view, items, blend and the instance arrays) raise
+  supported (data_view, items, blend and the instance arrays) raise
   NotImplementedError;
 * a viewer without the capability "scenes" sees no scene;
 * the calls of demo 0 (the loss landscape) run in their order;
@@ -644,7 +644,7 @@ def test_scene_refusals():
     with pytest.raises(ValueError, match="keeps its space"):
         caliper.scene("s", space="2d")
     with pytest.raises(NotImplementedError, match=re.escape("caliper.scene(data_view=...) is "
-                                                            "not built yet")):
+                                                            "not supported")):
         caliper.scene("s", data_view={})
     assert caliper.scene("s", up="+z").up == "+z"                     # a second call updates up
 
