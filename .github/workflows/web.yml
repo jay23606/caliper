@@ -127,9 +127,9 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '26'
-      # A Python for the producers of the checks and for the tests. It comes before the module build,
-      # so that the bundle check below, which runs after a failed step too, has its Python.
-      - run: |
+      # Prepare Python before the module build because the bundle check can run after a module failure.
+      - id: test-python
+        run: |
           python -m venv "$RUNNER_TEMP/py"
           "$RUNNER_TEMP/py/bin/pip" install numpy Pillow websockets pytest pyyaml
           echo "CALIPER_PYTHON=$RUNNER_TEMP/py/bin/python" >> "$GITHUB_ENV"
@@ -188,6 +188,13 @@ jobs:
               src/host/tensor_bridge.cpp -o "$RUNNER_TEMP/caliper_colormap_cases"
           "$RUNNER_TEMP/caliper_colormap_cases" "$RUNNER_TEMP/colormap_cases.bin"
           echo "CALIPER_COLORMAP_CASES=$RUNNER_TEMP/colormap_cases.bin" >> "$GITHUB_ENV"
+      # The module tests install only playwright-core. The bundle needs esbuild from web/.
+      # After a test failure, install it only if setup supplied Node and CALIPER_PYTHON.
+      - name: Install web dependencies
+        id: web-deps
+        if: ${{ !cancelled() && steps.test-python.outcome == 'success' }}
+        working-directory: web
+        run: npm ci
       # The element with the fresh module from python/caliper/_web/, and without it
       # (fallback.spec.ts). The webgpu project needs a GPU and is left out. The
       # swiftshader project runs first and on its own, one test at a time, and
@@ -201,7 +208,6 @@ jobs:
         id: web-build
         working-directory: web
         run: |
-          npm ci
           npx playwright install chromium-headless-shell
           node build.mjs --test
       - name: Test the web package on SwiftShader
@@ -221,9 +227,9 @@ jobs:
         run: |
           echo "This runner has $(sysctl -n hw.ncpu) cores."
           npx playwright test ${{ inputs.nightly && '--grep @nightly' || '--grep-invert @nightly' }} --project=canvas2d --reporter=list,html --trace=retain-on-failure --output=test-results/canvas2d
-      # The TypeScript bundle stays checked in; it must match a fresh build of web/.
-      # It runs after a failed test step too, so that a test failure cannot hide it.
-      - if: ${{ !cancelled() }}
+      # A test failure does not affect the bundle inputs. !cancelled() allows the comparison
+      # after a failure but respects cancellation. --no-install requires a successful npm ci in web/.
+      - if: ${{ !cancelled() && steps.web-deps.outcome == 'success' }}
         run: '"$CALIPER_PYTHON" scripts/build_web.py --check --no-install'
       - run: '"$CALIPER_PYTHON" -m pytest --noconftest -q python/tests/test_assets.py python/tests/test_wasm_scripts.py'
         env:
