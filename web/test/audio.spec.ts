@@ -12,7 +12,7 @@ import path from 'node:path';
 import { f32, mockApp, ORIGIN, PAGE_CANVAS, panelData, snapshot, tensorSlot, TOKEN, VIEWS_FILES, WASM,
   type Json } from './blueprint-mock.js';
 import { attachUiPiece, stateDeclarations } from './ui-snapshot.js';
-import { appSideMissing } from './util.js';
+import { appSideMissing, installAudioContextCounter } from './util.js';
 
 const WAIT_MS = 90_000;
 const SESSION_URL = `${ORIGIN}/v0/session`;
@@ -231,32 +231,6 @@ interface AudioMockHarness {
   setAvailableSteps(steps: number[]): void;
 }
 
-async function installAudioContextCounter(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    const w = window as unknown as {
-      __caliperAudioContextCount: number;
-      AudioContext?: typeof AudioContext;
-      webkitAudioContext?: typeof AudioContext;
-    };
-    w.__caliperAudioContextCount = 0;
-    const NativeCtx = w.AudioContext ?? w.webkitAudioContext;
-    if (typeof NativeCtx === 'function') {
-      const Wrapped = new Proxy(NativeCtx, {
-        construct(target, args, newTarget) {
-          w.__caliperAudioContextCount++;
-          return Reflect.construct(target, args, newTarget);
-        },
-      });
-      w.AudioContext = Wrapped;
-      if (w.webkitAudioContext) w.webkitAudioContext = Wrapped;
-    }
-  });
-}
-
-async function audioContextCount(page: Page): Promise<number> {
-  return page.evaluate(() => (window as unknown as { __caliperAudioContextCount?: number }).__caliperAudioContextCount ?? 0);
-}
-
 async function mockAudioApp(
   page: Page,
   opts: {
@@ -465,7 +439,7 @@ test.describe('browser WebAudio playback and Luau audio bridge', () => {
       { label: 'session audio omitted while ?audio=1 present', queryAudio: true, sessionAudio: false },
     ];
 
-    await installAudioContextCounter(page);
+    const contexts = await installAudioContextCounter(page);
 
     for (const c of cases) {
       const pageErrors: string[] = [];
@@ -507,7 +481,7 @@ test.describe('browser WebAudio playback and Luau audio bridge', () => {
       );
       expect(audioState, c.label).toBeNull();
       expect(harness.audioRequests, c.label).toEqual([]);
-      expect(await audioContextCount(page), c.label).toBe(0);
+      expect(await contexts.count(), c.label).toBe(0);
       expect(pageErrors, c.label).toEqual([]);
 
       await page.goto('about:blank');
@@ -607,7 +581,7 @@ end }
       pcm: makeQuietSinePcm(24000, 1, 16000, 660),
     };
 
-    await installAudioContextCounter(page);
+    const contexts = await installAudioContextCounter(page);
     const harness = await mockAudioApp(page, {
       instrumentId: 'whisper_speech',
       panelId: 'speech',
@@ -620,6 +594,8 @@ end }
     });
 
     await page.setViewportSize({ width: 960, height: 640 });
+    // Navigation can start the audio fetch before the first draw.
+    const firstAudio = page.waitForResponse((response) => AUDIO_URL(new URL(response.url())));
     await page.goto(`${ORIGIN}/v0/blueprint?token=${TOKEN}&instrument=whisper_speech&audio=1`);
 
     // 1. Verify /v0/audio?source=speech_audio&step=1 fetch with Bearer auth and clip metadata in Luau.
@@ -643,11 +619,19 @@ end }
     expect(initial.stateValues.cursor_step).toBe(1);
     expect(initial.canvasPrimitivesDrawn ?? 0).toBeGreaterThan(0);
 
-    await expect.poll(() => harness.audioRequests.length, { timeout: 10_000 }).toBeGreaterThanOrEqual(1);
+    // The mock records the request before it replies. A refusal cannot create a context.
+    const response = await firstAudio;
+    expect(harness.audioRequests.length).toBeGreaterThanOrEqual(1);
     expect(harness.audioRequests[0].source).toBe('speech_audio');
     expect(harness.audioRequests[0].step).toBe('1');
     expect(harness.audioRequests[0].authorization).toBe(`Bearer ${TOKEN}`);
-    expect(await audioContextCount(page)).toBe(1);
+    expect(response.ok()).toBe(true);
+
+    // Luau gets metadata before the player reads the PCM. Wait for the native
+    // constructor to return before Play can create the context itself.
+    await contexts.waitForCreation();
+    // The player shares one context across its clips.
+    expect(await contexts.count()).toBe(1);
 
     // 2. Click Play with a real pointer click: audio.playing() == true, live cursor pins, playhead advances monotonically.
     await pacedButtonClick(page, 'speech', 'Play', consoleLines);

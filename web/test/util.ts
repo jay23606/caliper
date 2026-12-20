@@ -20,6 +20,46 @@ const TYPES: Record<string, string> = {
   '.woff': 'font/woff', '.json': 'application/json', '.map': 'application/json',
 };
 
+type AudioWindow = typeof window & {
+  webkitAudioContext?: typeof AudioContext;
+  __caliperAudioContextCount: number;
+  __caliperAudioContextCreated?: Promise<void>;
+};
+
+/** Count attempts per document, including calls while audio is disabled. */
+export async function installAudioContextCounter(page: Page) {
+  await page.addInitScript(() => {
+    const w = window as AudioWindow;
+    // Each navigation starts a new player with no context.
+    w.__caliperAudioContextCount = 0;
+    // Some browsers expose the constructor only under its prefixed name.
+    const NativeCtx = w.AudioContext ?? w.webkitAudioContext;
+    // A browser without Web Audio can still run the disabled case.
+    if (typeof NativeCtx !== 'function') return;
+    // Keep the signal if the native constructor returns before the test waits.
+    w.__caliperAudioContextCreated = new Promise<void>((created) => {
+      const Wrapped = new Proxy(NativeCtx, {
+        construct(target, args, newTarget) {
+          w.__caliperAudioContextCount++;
+          const context = Reflect.construct(target, args, newTarget);
+          created();
+          return context;
+        },
+      });
+      w.AudioContext = Wrapped;
+      if (w.webkitAudioContext) w.webkitAudioContext = Wrapped;
+    });
+  });
+  return {
+    waitForCreation: () => page.evaluate(() => {
+      const created = (window as AudioWindow).__caliperAudioContextCreated;
+      if (!created) throw new Error('Playback requires Web Audio');
+      return created;
+    }),
+    count: () => page.evaluate(() => (window as AudioWindow).__caliperAudioContextCount),
+  };
+}
+
 /** Serves the files under root on 127.0.0.1; returns the origin and a close function. */
 export async function serve(root: string, extra?: (url: string) => string | null): Promise<{ origin: string; close: () => void }> {
   const srv = http.createServer((req, res) => {
