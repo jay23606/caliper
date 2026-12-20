@@ -54,8 +54,6 @@ The CI service ends a hosted job after 360 minutes, and the merge queue waits 36
 
 A person or an agent can cancel a run whose log shows no progress. A cancellation is a decision with that evidence, and the test that did not end is a defect with its own pull request, as [Limits, Behaviors and Permissions](code-conventions.md#limits-behaviors-and-permissions) states.
 
-The workflows still set limits today: 45 minutes on most steps of the native jobs, and 5 to 150 minutes on jobs. None of these values has a recorded source. [Ordered Layers](../roadmap/plan.md#ordered-layers) is the Plan entry that removes them.
-
 ## Platforms
 
 | Platform | Runner | LibTorch | Graphics and GPU | Builder |
@@ -106,7 +104,7 @@ The workflow runs on every pull request, drafts included, because the hosted Lin
 
 `.github/workflows/sanitizers.yml` runs on every pull request, pushes to `main` outside docs-only paths, and manual runs. Its `scope` job posts a check result on every pull request. On draft, docs-only, or site-only pull requests the native jobs do not run. On other runs, the workflow builds AddressSanitizer with UndefinedBehaviorSanitizer (`asan`) and ThreadSanitizer (`tsan`) beside Build. Each native job calls `tools/sanitize.sh` to build the release preset in `cmake-build-asan` or `cmake-build-tsan` with sanitizer flags. The suites exclude `acceptance`, `slow`, `soak`, `nightly`, `manual`, `builder_agent_py`, and `caliper_cpp_install`.
 
-The `tsan` job took about 1.5 times as long as the `asan` job, thus `tsan` runs as two shards in parallel on standard `macos-15` runners. The job `tsan-blueprint` runs the suites with the `blueprint_runtime` label, which run one at a time and take most of the `tsan` GPU time. The job `tsan-main` runs the CPU suites and the other GPU suites. Each shard builds with the shared `sccache`. The job `asan-all` runs every `asan` suite. The required checks `asan` and `tsan` are small jobs that pass when their native jobs pass. A draft run gives these two jobs another name, thus no skipped check counts as passed when the pull request becomes ready.
+The `tsan` job took about 1.5 times as long as the `asan` job, thus `tsan` runs as two shards in parallel on standard `macos-15` runners. The job `tsan-blueprint` runs the suites with the `blueprint_runtime` label, which run one at a time and take most of the `tsan` GPU time. The job `tsan-main` runs the CPU suites and the other GPU suites. Each shard uses its own [compiler cache](#caches). The job `asan-all` runs every `asan` suite. The required checks `asan` and `tsan` are small jobs that pass when their native jobs pass. A draft run gives these two jobs another name, thus no skipped check counts as passed when the pull request becomes ready.
 
 The account runs five macOS jobs at once. A commit that changes `src/` uses them all: `macos-build`, `views` of `web.yml`, `asan-all`, and the two `tsan` shards. A sixth macOS job, or the jobs of another pull request, wait in the queue.
 
@@ -194,11 +192,15 @@ The second step runs the `canvas2d` project with WebGPU off on two workers acros
 
 **Submodules.** `.github/actions/submodule-cache` stores `.git/modules` under a key with the hash of the pinned submodule commits and sets `CALIPER_KEEP_SUBMODULE_GIT=1`. Then `init-submodules.sh` keeps that folder, checks out each pinned commit from it, and fetches only a commit that it lacks. The job saves the cache only when it succeeds, and every job initializes the same nine submodules, so they share one key. The script ends with a line for each submodule that is not at its pinned commit.
 
-**Compiled objects.** Compilers run through [sccache](https://github.com/mozilla/sccache) and store objects in GitHub Actions cache (`SCCACHE_GHA_ENABLED`). A run recompiles only translation units whose preprocessed source, flags, or compiler changed. The sanitizer builds use other flags, thus their objects are entries of their own beside the release objects.
+**Compiled objects.** [sccache](https://github.com/mozilla/sccache) stores objects on the runner. The compiler, flags and preprocessed source determine which objects it can reuse. The action `.github/actions/compiler-cache` restores one archive for the `sccache` version, operating system, architecture, build configuration and commit. If the exact key is absent, the action looks for the latest archive that matches all fields except the commit.
+
+Build, Linux, Sanitizers and the wheel job save the archive after the last compile step succeeds. A later test failure does not invalidate compiler outputs. An exact hit needs no save because GitHub Actions cannot replace an archive. Release reads the archive from `macos-package`.
+
+The last compile step in the merge lane builds the Python modules on macOS and the starter project on Windows. The Windows step also runs the fixture test. The nightly lane skips these steps. Thus the save checks the parity build on macOS and the release build on Windows.
 
 **Docs packages.** `.github/workflows/docs.yml` and `.github/workflows/pages.yml` cache pip downloads through `actions/setup-python`, with a key from `pyproject.toml`. When the pinned docs packages do not change, the install step reads them from the cache.
 
-**Cache scope.** Pull requests read their own entries and `main` entries, while `main` reads only its own. The first `main` run after a merge warms the cache for later pull requests.
+**Cache scope.** Other branches can read caches from the default branch. Thus only trusted pushes and scheduled runs on `main` can save a compiler archive. Pull requests, merge groups and manual runs can only restore it.
 
 **Size and eviction.** GitHub caps repository caches at 10 GB and evicts least-recently-used entries or entries unused for 7 days.
 
@@ -220,8 +222,6 @@ Check two fields in the `sccache` summary:
   - **Precompiled headers:** Only `glslang` `MachineIndependent` uses them, so Windows sets `CMAKE_DISABLE_PRECOMPILE_HEADERS=ON`.
   - **CMake C++20 module scanning (`-interface`):** One uncached object per build.
 
-An object with a cache write error misses once on the next run and then caches normally.
-
 ## Run Failures
 
 **Downloads.** Configure steps fetch unauthenticated sources from GitHub. Each one is a source archive with a SHA-256 hash in `cmake/Dependencies.cmake`:
@@ -231,7 +231,7 @@ An object with a cache write error misses once on the next run and then caches n
 - The Apache Arrow release source archive from the Apache archive server (`src/host/instrument_process/arrow.cmake`), checked with the SHA-512 that Apache publishes. It is 17.8 MB, vendors flatbuffers, and has no other download.
 - The archive of the pinned commit of the Sternbild design token repository, for jobs that configure Caliper App, Caliper JS, the wheel, or the WGSL library.
 
-The build jobs keep these archives in one folder for the whole job. The local action `.github/actions/source-cache` sets `CALIPER_SOURCE_CACHE_DIR` to that folder, and `caliper_declare_archive` in `cmake/Dependencies.cmake` downloads each archive into it once and gives `FetchContent` the local file. Each workflow and job has its own cache, because jobs fetch different archives and a cache key is written once. The action restores the newest cache of the job with the same pins at the start of the job, else the newest cache of the job. The key holds the job, the hash of `cmake/Dependencies.cmake`, `cmake/SternbildTokens.cmake` and `src/host/instrument_process/arrow.cmake`, and the run number. At the end of the job, the action saves a new cache only if the job added an archive, also when a later step failed.
+The build jobs keep these archives in one folder for the whole job. The local action `.github/actions/source-cache` sets `CALIPER_SOURCE_CACHE_DIR` to that folder, and `caliper_declare_archive` in `cmake/Dependencies.cmake` downloads each archive into it once and gives `FetchContent` the local file. Each workflow and job has its own cache, because jobs fetch different archives and a cache key is written once. The action restores the newest cache of the job with the same pins at the start of the job, else the newest cache of the job. The key holds the job, the hash of `cmake/Dependencies.cmake`, `cmake/SternbildTokens.cmake` and `src/host/instrument_process/arrow.cmake`, and the run number. The action saves the source cache near the end of the job only if prior steps succeeded and the job added an archive.
 
 After one run has saved the cache, a job downloads no dependency source. Every configure in the job unpacks the same archives, including the second build folder, the Python extensions, the WebAssembly build, and the wheel. On a cold cache, the first configure downloads the archives. If GitHub fails at that time, the job fails once. The next run downloads again until a run saves the cache. A cache that no job read for seven days is deleted by GitHub, and the next run is cold again.
 

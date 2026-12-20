@@ -21,8 +21,6 @@ jobs:
   # file or when a WGSL source does not compile, then validates the SPIR-V for Vulkan 1.1.
   regenerate:
     runs-on: ubuntu-24.04
-    # timeout-minutes is a hang guard that stops a stuck job, not a speed bar.
-    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       # The driver and the crates it was built from, keyed on the lock file and its source.

@@ -56,7 +56,7 @@ jobs:
     with:
       nightly: true
 
-  # The TSan stress job repeats the threaded suites for the time of one suite step (sanitizers.yml).
+  # The TSan stress job repeats the threaded suites to detect intermittent races.
   sanitizers:
     needs: guard
     if: ${{ !cancelled() && needs.guard.outputs.unchanged != 'true' }}

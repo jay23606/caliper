@@ -26,8 +26,6 @@ jobs:
         # Windows does not run on a pull request.
         os: ${{ fromJSON(github.event_name == 'pull_request' && '["macos-15"]' || '["macos-15","windows-latest"]') }}
     runs-on: ${{ matrix.os }}
-    # timeout-minutes is a hang guard that stops a stuck job, not a speed bar.
-    timeout-minutes: 15
     env:
       PYTHONPATH: python
       CALIPER_AGENT_OFFLINE: '1'

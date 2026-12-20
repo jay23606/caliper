@@ -45,8 +45,6 @@ jobs:
     name: web-scope
     if: ${{ github.event.pull_request.draft != true }}
     runs-on: ubuntu-latest
-    # Same scope check and hang guard as in build.yml and sanitizers.yml.
-    timeout-minutes: 5
     outputs:
       native: ${{ steps.decide.outputs.native }}
     steps:
@@ -92,8 +90,6 @@ jobs:
     # macOS, as in the Build workflow: the headless checks' flags
     # (web/wasm/README.md, "Checking") are verified on macOS.
     runs-on: macos-15
-    # timeout-minutes is a hang guard that stops a stuck job, not a speed bar.
-    timeout-minutes: 60
     env:
       # test_assets.py fails instead of skipping without the views.
       CALIPER_REQUIRE_WEB_VIEWS: '1'
@@ -265,8 +261,6 @@ jobs:
     needs: views
     if: github.event_name != 'pull_request' && github.event_name != 'merge_group' && !inputs.nightly
     runs-on: macos-15
-    # timeout-minutes is a hang guard that stops a stuck job, not a speed bar.
-    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/source-cache
@@ -288,6 +282,7 @@ jobs:
           name: caliper-views
           path: python/caliper/_web
       - name: Build the wheel
+        id: build
         env:
           MACOSX_DEPLOYMENT_TARGET: '14.0'
           # scikit-build-core passes CMAKE_ARGS to the configure.
@@ -302,6 +297,18 @@ jobs:
           for f in caliper-views-loader.js caliper-views.js caliper-views.wasm; do
             echo "$listing" | grep -q "caliper/_web/$f\$" || { echo "the wheel lacks $f"; exit 1; }
           done
+      # The platform check tests the wheel and does not change the compiler outputs.
+      # Check cancellation explicitly to avoid the implicit success() check on all prior steps.
+      # Only trusted pushes and schedules may write the default branch cache that other branches read.
+      # Restore returns no save key on an exact hit because Actions cannot replace an archive.
+      - name: Save the compiler cache
+        if: >-
+          ${{ !cancelled() && steps.build.outcome == 'success' && github.ref == 'refs/heads/main' &&
+              (github.event_name == 'push' || github.event_name == 'schedule') && steps.sccache.outputs.save-key != '' }}
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/sccache
+          key: ${{ steps.sccache.outputs.save-key }}
       # The wheel's tag and every extension and executable in it say macOS 14.0.
       - run: python3 scripts/check_macos_min.py 14.0 "$RUNNER_TEMP"/dist/caliper-*.whl
       - uses: actions/upload-artifact@v7
@@ -319,11 +326,3 @@ jobs:
         uses: ./.github/actions/submodule-cache
         with:
           mode: save
-      - name: Save the compiler cache
-        if: >-
-          ${{ success() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule') &&
-              steps.sccache.outputs.save-key != '' }}
-        uses: actions/cache/save@v6
-        with:
-          path: ${{ runner.temp }}/sccache
-          key: ${{ steps.sccache.outputs.save-key }}

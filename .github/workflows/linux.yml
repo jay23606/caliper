@@ -30,8 +30,6 @@ jobs:
   scope:
     name: linux-scope
     runs-on: ubuntu-latest
-    # Same scope check and hang guard as in build.yml and sanitizers.yml.
-    timeout-minutes: 5
     outputs:
       native: ${{ steps.decide.outputs.native }}
     steps:
@@ -70,8 +68,6 @@ jobs:
     if: ${{ !cancelled() && needs.scope.result == 'success' && needs.scope.outputs.native == 'true' }}
     # GitHub's standard hosted Linux arm64 runner for public repositories (4 CPU, 16 GB).
     runs-on: ubuntu-24.04-arm
-    # Same job limit as macos-build in build.yml.
-    timeout-minutes: 120
     env:
       BUILD_DIR: build/linux
     steps:
@@ -126,6 +122,18 @@ jobs:
           cmake --build "$BUILD_DIR" --target caliper caliper_tests
           caliper_builder_acp_tests caliper_cpp_wire_tests caliper_cpp_controls_tests
           caliper_builder_agent_secret_service_tests
+      # Later test failures do not invalidate the compiler outputs.
+      # Check cancellation explicitly to avoid the implicit success() check on all prior steps.
+      # Only trusted pushes and schedules may write the default branch cache that other branches read.
+      # Restore returns no save key on an exact hit because Actions cannot replace an archive.
+      - name: Save the compiler cache
+        if: >-
+          ${{ !cancelled() && steps.build.outcome == 'success' && github.ref == 'refs/heads/main' &&
+              (github.event_name == 'push' || github.event_name == 'schedule') && steps.sccache.outputs.save-key != '' }}
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/sccache
+          key: ${{ steps.sccache.outputs.save-key }}
       - run: sccache --show-stats
         continue-on-error: true
       # The tests of the Linux track's CPU gate, in a private data folder.
@@ -146,14 +154,6 @@ jobs:
         uses: ./.github/actions/source-cache
         with:
           mode: save
-      - name: Save the compiler cache
-        if: >-
-          ${{ success() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule') &&
-              steps.sccache.outputs.save-key != '' }}
-        uses: actions/cache/save@v6
-        with:
-          path: ${{ runner.temp }}/sccache
-          key: ${{ steps.sccache.outputs.save-key }}
 
   # The check linux. It reports the result of the build job, and it passes when the pull request path check
   # finds no native scope.
@@ -161,8 +161,6 @@ jobs:
     needs: [scope, linux-build]
     if: ${{ always() }}
     runs-on: ubuntu-latest
-    # Hang guard matching the scope job.
-    timeout-minutes: 5
     env:
       SCOPE_RESULT: ${{ needs.scope.result }}
       NATIVE: ${{ needs.scope.outputs.native }}
