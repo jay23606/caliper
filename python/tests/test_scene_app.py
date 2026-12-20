@@ -182,6 +182,9 @@ class Where:
         i = f.index("area")
         self.area = [float(v) for v in f[i + 1:i + 5]]
         self.scale = float(f[f.index("scale") + 1])
+        # DesktopZoom::apply includes zoom in the reported pixels per logical unit.
+        # PNG width divided by window width gives only the native display scale.
+        self.area_px = tuple(v * self.scale for v in self.area)
         t = f.index("target")
         self.target = np.array([float(v) for v in f[t + 1:t + 4]])
         self.distance = float(f[f.index("distance") + 1])
@@ -199,7 +202,7 @@ class Where:
         ce, se = math.cos(self.elevation), math.sin(self.elevation)
         return (a * math.cos(self.azimuth) + b * math.sin(self.azimuth)) * ce + u * se
 
-    def pixel(self, p, frame_scale: float):
+    def pixel(self, p):
         """The frame pixel (x, y) where world point p is drawn."""
         eye = self.target + self.direction() * self.distance
         fwd = (self.target - eye) / np.linalg.norm(self.target - eye)
@@ -211,8 +214,9 @@ class Where:
         aspect = self.target_px[0] / self.target_px[1]
         f = 1.0 / math.tan(self.fovy / 2)
         nx, ny = f / aspect * xv / -zv, f * yv / -zv
-        ax, ay, aw, ah = self.area
-        return ((ax + (nx * 0.5 + 0.5) * aw) * frame_scale, (ay + (0.5 - ny * 0.5) * ah) * frame_scale)
+        # Map [-1, 1] to the scene rectangle. The PNG y axis points down.
+        ax, ay, aw, ah = self.area_px
+        return ax + (nx * 0.5 + 0.5) * aw, ay + (0.5 - ny * 0.5) * ah
 
 
 def near(img, xy, rgb, tol, r=1):
@@ -350,27 +354,26 @@ def test_the_app_draws_a_scene_from_caliper_serve(monkeypatch):
             time.sleep(0.05)
         assert len(lines) == 2, "\n".join(app.lines[-40:])
         where = Where(lines[1])
-        # Render target size in src/host/live/live_views_scene.cpp:527-528: int(size * pixel_scale).
+        # draw_scene in live_views_draw.cpp truncates each scaled dimension for the render target.
         assert where.area[2] > 0 and where.area[3] > 0
         assert where.target_px == (int(where.area[2] * where.scale), int(where.area[3] * where.scale))
 
         png = app.capture()
         keep("scene-view-app.png", png)
         img = read_png(png)
-        k = img.shape[1] / WINDOW[0]                                   # framebuffer pixels per point
-        ax, ay, aw, ah = (v * k for v in where.area)
+        ax, ay, aw, ah = where.area_px
         area = img[int(ay):int(ay + ah), int(ax):int(ax + aw)]
         assert (area != area[0, 0]).any(), "the scene view is blank"
 
         # Primitive colour checks use tol=1 for RGBA8Unorm +-1 LSB quantization and default r=1
         # for 1 px projection rounding.
         # The marker, unlit and flat: its colour at its projected pixel.
-        ok, got = near(img, where.pixel(path[-1].tolist(), k), MARKER, 1)
+        ok, got = near(img, where.pixel(path[-1].tolist()), MARKER, 1)
         assert ok, f"marker: {got}"
         # The box, unlit (src/builder/programs/library/pieces/lines/1/draw.wgsl:90, 182):
         # its colour on the middle of its top front edge.
         top = frame_box()
-        ok, got = near(img, where.pixel(((top[8] + top[9]) / 2).tolist(), k), BOX, 1)
+        ok, got = near(img, where.pixel(((top[8] + top[9]) / 2).tolist()), BOX, 1)
         assert ok, f"box: {got}"
         # The surface's flat floor at the centre: RGBA8Unorm viridis LUT texel lit by
         # f32(0.30 + 0.70 * abs(view_normal(n).z)) (src/builder/programs/library/pieces/mesh/1/draw.wgsl:121-122).
@@ -380,7 +383,7 @@ def test_the_app_draws_a_scene_from_caliper_serve(monkeypatch):
             lit = f(f(0.30) + f(0.70) * abs(f(math.sin(where.elevation))))
             return tuple(int(round(float(f(f(c) / f(255.0) * lit) * f(255.0))))
                          for c in viridis(index_of(v, VMIN, VMAX)))
-        centre = where.pixel([0.0, 0.0, float(height(torch.tensor(0.0), torch.tensor(0.0)))], k)
+        centre = where.pixel([0.0, 0.0, float(height(torch.tensor(0.0), torch.tensor(0.0)))])
         ok, got = near(img, centre, floor_colour(0.0), 1)
         assert ok, f"surface centre: {got}, expected {floor_colour(0.0)}"
 
@@ -394,7 +397,7 @@ def test_the_app_draws_a_scene_from_caliper_serve(monkeypatch):
             ok, got = near(img, centre, floor_colour(2.5), 1)
         keep("scene-view-update.png", png)
         assert ok, f"surface centre after the update: {got}, expected {floor_colour(2.5)}"
-        assert near(img, where.pixel(path[-1].tolist(), k), MARKER, 1)[0]
+        assert near(img, where.pixel(path[-1].tolist()), MARKER, 1)[0]
     finally:
         if app:
             code = app.close()
