@@ -142,12 +142,25 @@ public:
         add_view(5, "hist", CALIPER_NET_KIND_HISTOGRAM, {{"x", 100}});
     }
     void start() { thread_ = std::thread([this] { loop(); }); }
-    ~FakeProducer() {
+    ~FakeProducer() { stop(); }
+    void stop() {
         stop_ = true;
         if (!drop_on_hello) server_->wake();
         if (thread_.joinable()) thread_.join();
     }
 
+    // A crash sends no close frame. The next listener can count the reconnect.
+    void restart_after_crash() {
+        stop();
+        server_ = std::make_unique<caliper_net::Server>();
+        conn = 0;
+        std::string err;
+        REQUIRE(server_->listen(port_, &err));
+        stop_ = false;
+        start();
+    }
+
+    int attempts() const { return attempts_; }
     uint16_t port() const { return port_; }
     std::string url() const {
         return "ws://127.0.0.1:" + std::to_string(port()) + "/v3/stream?token=" + token;
@@ -2722,6 +2735,79 @@ TEST_CASE("live/net: round-trip time uses matching replies on the current connec
     CHECK(caliper_live_rtt_ms(core).has_value());
     caliper_core_live_detach(core);
     CHECK_FALSE(caliper_live_rtt_ms(core).has_value());
+}
+
+TEST_CASE("live/net: only a normal goodbye with a normal close ends the stream without a reconnect") {
+    FakeProducer peer;
+    std::promise<void> views, exited;
+    std::string no_gpu;
+    // The offscreen canvas only needs to hold the fake producer's heatmap.
+    constexpr int width = 8, height = 4;
+    CoreGuard guard{net_core(width, height, &no_gpu)};
+    auto* core = guard.core;
+    if (!core) CALIPER_SKIP_NO_GPU("no embeddable GPU: " << no_gpu);
+    // The receiver announces VIEWS on its own thread. Wait for that thread to
+    // exit because BYE alone can already make the attachment look ended.
+    core->live_retention = std::make_shared<caliper_live::Retention>();
+    core->live_retention->session = [&](const auto&, auto, const auto&) {
+        exited.set_value_at_thread_exit();
+        views.set_value();
+    };
+    peer.start();
+    REQUIRE(caliper_core_live_attach_url(core, peer.url().c_str()) == 1);
+    views.get_future().get();
+    REQUIRE(peer.fence(1));  // The subscriptions precede the PONG.
+    const auto* net = dynamic_cast<const caliper_live::NetSource*>(caliper_live_stream(core));
+    REQUIRE(net);
+    REQUIRE(net->attachment_state() == caliper_live::NetSource::AttachmentState::attached);
+
+    const auto heat = ramp(width, height, 1.0f);
+    const std::vector<float> loss{1.0f, 0.5f};
+    peer.call([&](FakeProducer& f) {
+        // Refuse any further upgrade. Even a viewer that reconnects must exit.
+        f.token.clear();
+        f.heatmap(heat, height, width, CALIPER_NET_COLORMAP_VIRIDIS, 0.0, 1.0, CALIPER_NET_SNAP_RAW);
+        f.append(loss);
+    });
+    bool completed = false;
+    SUBCASE("the producer finishes") {
+        completed = true;
+        peer.call([](FakeProducer& f) {
+            f.send(wire::Bye{CALIPER_NET_BYE_NORMAL, "finished"});
+            f.close(CALIPER_NET_CLOSE_NORMAL);
+        });
+    }
+    SUBCASE("code 1000 without a goodbye") {
+        peer.call([](FakeProducer& f) { f.close(CALIPER_NET_CLOSE_NORMAL); });
+    }
+    SUBCASE("a replacement also uses code 1000") {
+        peer.call([](FakeProducer& f) {
+            f.send(wire::Bye{CALIPER_NET_BYE_REPLACED, "replaced"});
+            f.close(CALIPER_NET_CLOSE_NORMAL);
+        });
+    }
+    SUBCASE("the producer crashes before or after its goodbye") {
+        SUBCASE("no goodbye") {}
+        SUBCASE("normal goodbye without a close frame") {
+            peer.call([](FakeProducer& f) { f.send(wire::Bye{CALIPER_NET_BYE_NORMAL, "finished"}); });
+        }
+        REQUIRE(peer.fence(1));  // Deliver all data before the socket loss (1006).
+        peer.restart_after_crash();
+    }
+    exited.get_future().get();
+    // Only an incomplete end needs a second connection.
+    CHECK(peer.call([](FakeProducer& f) { return f.attempts(); }) == (completed ? 1 : 2));
+    if (completed) {
+        CHECK(net->problem().empty());
+        CHECK(net->attachment_state() == caliper_live::NetSource::AttachmentState::ended);
+        REQUIRE(caliper_core_live_poll(core) >= 0);
+        caliper_core_frame(core);
+        CHECK(status(core).attached);
+        CHECK_FALSE(status(core).client_alive);
+        CHECK(values(core, "loss") == loss);
+        CHECK(readback(core, "heat", width, height) ==
+              map_ref(heat, width, height, CALIPER_NET_COLORMAP_VIRIDIS, 0.0f, 1.0f));
+    }
 }
 
 TEST_CASE("live/net: after a dropped connection the stream reconnects; views and the series continue") {
