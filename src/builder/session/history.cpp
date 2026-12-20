@@ -1206,26 +1206,31 @@ void StepHistory::configure(const blueprint::Blueprint& blueprint, const std::st
             return existing.plan.catalog == plan->catalog && existing.plan.prefix == plan->prefix &&
                    (!series || evaluation || existing.plan.declared == plan->declared);
         };
+        bool seed = !evaluation && raw != next.end() && (!series || plan->declared);
         if (old != impl_->rings.end() && matches(old->second)) {
             ring = std::move(old->second);   // the same chain keeps its steps
+            // Replay covers only the current epoch. A deeper series also needs the
+            // shared steps that the raw ring kept through the restart.
+            seed = seed && series && plan->requested > ring.plan.requested;
         } else if (saved != restored.end() && matches(saved->second)) {
             ring = std::move(saved->second);
         } else {
             ring.steps = prefix_steps(plan->prefix);
-            if (!evaluation && raw != next.end() && (!series || plan->declared)) {
-                for (const auto& [step, value] : raw->second.values) {
-                    TensorData kept = value;
-                    if (!ring.steps.empty()) {
-                        TensorResult transformed = apply_transforms(value, ring.steps);
-                        if (transformed.error) continue;
-                        kept = std::move(transformed.tensor);
-                    }
-                    ring.shape = kept.shape();
-                    ring.dtype = kept.dtype();
-                    ring.step_bytes = kept.nbytes();
-                    ring.bytes += kept.nbytes();
-                    ring.values[step] = std::move(kept);
+        }
+        if (seed) {
+            for (const auto& [step, value] : raw->second.values) {
+                if (ring.values.count(step)) continue;
+                TensorData kept = value;
+                if (!ring.steps.empty()) {
+                    TensorResult transformed = apply_transforms(value, ring.steps);
+                    if (transformed.error) continue;
+                    kept = std::move(transformed.tensor);
                 }
+                ring.shape = kept.shape();
+                ring.dtype = kept.dtype();
+                ring.step_bytes = kept.nbytes();
+                ring.bytes += kept.nbytes();
+                ring.values[step] = std::move(kept);
             }
         }
         ring.plan = std::move(*plan);
