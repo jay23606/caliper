@@ -671,7 +671,7 @@ class SiteListsGeneratorTest(unittest.TestCase):
         ):
             tpl_text = (REPO_ROOT / tpl_rel).read_text(encoding="utf-8")
             self._assert_clean_public_text(tpl_text, tpl_rel)
-            self.assertIn(f"https://{ALLOWED_ORG_TOKEN}.github.io/organization/", tpl_text)
+            self.assertIn("https://sternbild-org.github.io/organization/", tpl_text)
             self.assertIn("https://sternbild-org.github.io/caliper/docs/", tpl_text)
 
         with tempfile.TemporaryDirectory() as tmpdir:

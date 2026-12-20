@@ -146,11 +146,11 @@ class SiteExamplesGeneratorTest(unittest.TestCase):
         template_text = template_path.read_text(encoding="utf-8")
         self._assert_clean_public_text(template_text, "site/templates/examples.html")
         self.assertIn(
-            f"https://{ALLOWED_ORG_TOKEN}.github.io/organization/assets/caliper-icon-minerals.svg",
+            "https://sternbild-org.github.io/organization/assets/caliper-icon-minerals.svg",
             template_text,
         )
         self.assertIn(
-            f"https://{ALLOWED_ORG_TOKEN}.github.io/organization/assets/caliper-icon-minerals-web.svg",
+            "https://sternbild-org.github.io/organization/assets/caliper-icon-minerals-web.svg",
             template_text,
         )
         self.assertIn(
