@@ -8,22 +8,16 @@ This guide walks a developer from a fresh install through a live Python run, a f
 
 ## Installation
 
-Packaged releases target Apple Silicon Macs with macOS 14 Sonoma or later. Developers and CI jobs install the latest release with one terminal command:
+Build Caliper App from your local checkout. Follow [Caliper App](installation.md#caliper-app) for the native build or [Local Package](installation.md#local-package) for a bundle with the private Python environment.
 
-```sh
-curl -fsSL https://github.com/sternbild-org/caliper/releases/latest/download/install.sh | sh
-```
-
-You can also install Caliper App from the disk image `Caliper-macos-arm64.dmg` on the GitHub Releases page. Open the disk image, drag `Caliper.app` to `Applications`, and launch the app once. On first launch, Caliper App offers First-Launch Setup to link the `caliper` command and create its managed Python 3.12 environment. Both installation paths share the same files and layout.
-
-The base install stays small and adds optional Python stacks on demand through `caliper setup`. Run `caliper setup examples` to install PyTorch and `torchvision` for the shipped demos. Run `caliper setup torch` when you need PyTorch alone. Run `caliper setup --list` to list installed stacks, and run `caliper setup --python` to print the interpreter path.
+With the bundled installer, use `caliper setup examples` to add the Python dependencies for the shipped demos. Then use `caliper setup --python` to find the interpreter.
 
 ```sh
 caliper setup examples
 caliper setup --python
 ```
 
-Linux `aarch64` users install headless wheels with CUDA support (`caliper._netio`), while Windows users and contributors build from source with CMake and Rust. See [Installation](installation.md) for Linux wheel steps, C++ source builds, external demos, Gatekeeper notes, and removal commands.
+With a native build, install Caliper Py with the `examples` extra in your own virtual environment. See [Optional Extras](installation.md#optional-extras). For CUDA streams on Linux arm64, follow [Linux CUDA Producer](installation.md#linux-cuda-producer).
 
 ## First Live Run
 
@@ -47,11 +41,13 @@ for step in range(200):
 caliper.spin(3.0)
 ```
 
-Run the script with the managed Python interpreter to import the bundled Caliper Py package:
+With a bundled install, run the script with the managed Python interpreter.
 
 ```sh
 "$(caliper setup --python)" first_run.py
 ```
+
+With a native build, run `python first_run.py` in the virtual environment that contains Caliper Py.
 
 On Apple Silicon macOS, the first view call opens a local shared-memory session automatically. Open Caliper App, select **Sessions**, highlight `first_run.py`, and press Enter to attach. Caliper App opens a live page and draws both views without a stall in the script. Click **Detach** while the script runs. See [Caliper Viewer Attachment](../python/script-attachment.md) for `caliper-viewer` and notebook widgets.
 

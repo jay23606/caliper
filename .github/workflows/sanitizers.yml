@@ -86,7 +86,15 @@ jobs:
             result=native=false
             echo "Draft pull request. Native jobs run when the pull request is ready for review." >> "$GITHUB_STEP_SUMMARY"
           else
-            result="$(git show "$BASE_SHA:scripts/sanitizer_expectations.py" | python3 - --check-pr-paths "$BASE_SHA" HEAD)"
+            set -eo pipefail
+            # Keep both base paths until Move Completion.
+            new_base_script="$(git ls-tree --name-only "$BASE_SHA" -- tools/sanitizer_expectations.py)"
+            if [ -n "$new_base_script" ]; then
+              base_script=tools/sanitizer_expectations.py
+            else
+              base_script=scripts/sanitizer_expectations.py
+            fi
+            result="$(git show "$BASE_SHA:$base_script" | python3 - --check-pr-paths "$BASE_SHA" HEAD)"
           fi
           case "$result" in
             native=true|native=false) echo "$result" >> "$GITHUB_OUTPUT" ;;
