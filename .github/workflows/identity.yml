@@ -1,0 +1,66 @@
+name: Identity
+
+on:
+  pull_request:
+  merge_group:
+
+permissions:
+  contents: read
+
+jobs:
+  identity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify commit identities
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          import subprocess
+          import sys
+
+          def git(*args):
+              return subprocess.check_output(
+                  ["git", "--no-replace-objects", *args], stderr=subprocess.DEVNULL
+              )
+
+          def allowed(email):
+              local, separator, domain = email.partition(b"@")
+              return bool(local and separator) and (
+                  domain == b"agents.invalid"
+                  or (local, domain) in {
+                      (b"maintainers", b"sternbild.org"),
+                      (b"noreply", b"github.com"),
+                      (b"371399523+sternbild-agents[bot]", b"users.noreply.github.com"),
+                  }
+              )
+
+          try:
+              base = os.environ["BASE_SHA"]
+              head = os.environ["HEAD_SHA"]
+              if git("rev-parse", "--is-shallow-repository") != b"false\n":
+                  raise ValueError
+              for commit in (base, head):
+                  if not re.fullmatch(r"[0-9a-f]{40}", commit):
+                      raise ValueError
+                  if git("rev-parse", "--verify", commit + "^{commit}").strip() != commit.encode():
+                      raise ValueError
+              git("merge-base", base, head)
+              # Lowercase placeholders read the original addresses, without mailmap.
+              records = git("log", "--format=%ae%x00%ce", "-z", f"{base}..{head}")
+              emails = records.split(b"\0")
+              if emails.pop() != b"" or len(emails) % 2:
+                  raise ValueError
+          except (KeyError, OSError, ValueError, subprocess.CalledProcessError):
+              sys.exit("::error::Cannot read the event commit range.")
+
+          if any(not allowed(email) for email in emails):
+              sys.exit("::error::The event range contains a disallowed commit identity.")
+          PY
