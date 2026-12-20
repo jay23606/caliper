@@ -30,8 +30,6 @@ jobs:
   scope:
     name: linux-scope
     runs-on: ubuntu-latest
-    # Same scope check and hang guard as in build.yml and sanitizers.yml.
-    timeout-minutes: 5
     outputs:
       native: ${{ steps.decide.outputs.native }}
     steps:
@@ -70,8 +68,6 @@ jobs:
     if: ${{ !cancelled() && needs.scope.result == 'success' && needs.scope.outputs.native == 'true' }}
     # GitHub's standard hosted Linux arm64 runner for public repositories (4 CPU, 16 GB).
     runs-on: ubuntu-24.04-arm
-    # Same job limit as macos-build in build.yml.
-    timeout-minutes: 120
     env:
       BUILD_DIR: build/linux
     steps:
@@ -161,8 +157,6 @@ jobs:
     needs: [scope, linux-build]
     if: ${{ always() }}
     runs-on: ubuntu-latest
-    # Hang guard matching the scope job.
-    timeout-minutes: 5
     env:
       SCOPE_RESULT: ${{ needs.scope.result }}
       NATIVE: ${{ needs.scope.outputs.native }}

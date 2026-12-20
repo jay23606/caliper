@@ -34,7 +34,7 @@ concurrency:
 # The ASan (with UBSan) and TSan suites of the merge gate run beside the Build workflow. asan runs as one
 # native job and tsan as two shard jobs in parallel. The jobs asan and tsan report the result of their
 # native jobs. Each native job runs tools/sanitize.sh with its flags, sanitizer options, labels, CPU-capped
-# worker counts and job limits. The job builds the tests, then runs the CPU and Metal suites.
+# worker counts. The job builds the tests, then runs the CPU and Metal suites.
 #
 # The rule of each job (scripts/sanitizer_expectations.py):
 #   - Any UBSan, TSan, or unexpected ASan report (including third-party undefined behavior) fails the job
@@ -61,8 +61,6 @@ jobs:
   scope:
     name: scope
     runs-on: ubuntu-latest
-    # Hang guard matching the ubuntu-latest check job in .github/workflows/site.yml.
-    timeout-minutes: 5
     outputs:
       native: ${{ steps.decide.outputs.native }}
     steps:
@@ -112,54 +110,42 @@ jobs:
     if: &shard-check ${{ !cancelled() && inputs.stress != true && needs.scope.result == 'success' && needs.scope.outputs.native == 'true' }}
     # The native suites need Apple Silicon because the libtorch archive is arm64.
     runs-on: macos-15
-    # Cold ASan took 119m25s in job 152460855263. Allow 25% extra until the main cache is warm.
-    timeout-minutes: 150
     env:
       SANITIZER: asan
       SHARD: all
       GPU_STEP: test-gpu
       GPU_PART: all
     steps: &sanitizer-steps
-      - timeout-minutes: 45
-        uses: actions/checkout@v7
-      - timeout-minutes: 45
-        id: source_cache
+      - uses: actions/checkout@v7
+      - id: source_cache
         uses: ./.github/actions/source-cache
         with:
           mode: restore
-      - timeout-minutes: 45
-        run: brew install ninja uv
-      - timeout-minutes: 45
-        id: submodule_cache
+      - run: brew install ninja uv
+      - id: submodule_cache
         uses: ./.github/actions/submodule-cache
         with:
           mode: restore
-      - timeout-minutes: 45
-        id: submodules
+      - id: submodules
         run: ./init-submodules.sh
-      - timeout-minutes: 45
-        uses: ./.github/actions/main-cache
+      - uses: ./.github/actions/main-cache
         with:
           path: ~/.cache/caliper/libtorch
           key: libtorch-cache-macos-arm64-cpu-${{ env.LIBTORCH_VERSION }}
-      - timeout-minutes: 45
-        id: sccache
+      - id: sccache
         uses: ./.github/actions/compiler-cache
-      - timeout-minutes: 45
-        uses: actions/setup-python@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       # The C++ tests that invoke Python need the full test Python, as in the macos job of build.yml.
-      - timeout-minutes: 45
-        id: test-python
+      - id: test-python
         uses: ./.github/actions/test-python
         with:
           torch-version: ${{ env.ACCEPTANCE_TORCH_VERSION }}
       # The release preset builds the runtime WGSL compiler from source (CALIPER_WGSL_FROM_SOURCE=ON), with the
       # Rust toolchain of the runner image. Cargo's registry and the crate's target folder are cached as in build.yml,
       # under the sanitizer's build folder.
-      - timeout-minutes: 45
-        name: Check the Rust toolchain
+      - name: Check the Rust toolchain
         run: |
           if ! command -v rustc >/dev/null || ! command -v cargo >/dev/null; then
             echo "::error::The runner image has no Rust toolchain (rustc and cargo), which the WGSL compiler build needs"
@@ -167,8 +153,7 @@ jobs:
           fi
           rustc --version
           cargo --version
-      - timeout-minutes: 45
-        uses: ./.github/actions/main-cache
+      - uses: ./.github/actions/main-cache
         with:
           path: |
             ~/.cargo/registry/index
@@ -176,7 +161,7 @@ jobs:
             cmake-build-${{ env.SANITIZER }}/caliper-wgsl/source/cargo-target
           key: caliper-wgsl-source-macos-arm64-${{ env.SANITIZER }}-${{ hashFiles('tools/shaders/caliper-wgsl/Cargo.lock') }}
       # The machine's part of the configure passes the compiler launcher and test Python, as the local
-      # gate does. Build and test steps use the job limit.
+      # gate does.
       - id: build
         name: Build
         run: >-
@@ -186,8 +171,7 @@ jobs:
           -DCALIPER_ACCEPTANCE_PYTHON="$RUNNER_TEMP/acceptance-py/bin/python"
       # The sccache counters of this build. The server stops after ten idle minutes, thus the stats step at the end
       # of the job shows only the later compiles.
-      - timeout-minutes: 45
-        if: ${{ always() && steps.sccache.outcome == 'success' }}
+      - if: ${{ always() && steps.sccache.outcome == 'success' }}
         run: sccache --show-stats
       # sanitize.sh exits with the status of ctest, which is non-zero when a test fails. The check after it
       # verifies the exit status, JUnit results, and sanitizer report directory, and decides the result.
@@ -243,8 +227,7 @@ jobs:
             exit 1
           fi
       # Each distinct sanitizer report with its first Caliper frame (tools/sanitize-summary.py), for each suite of the shard.
-      - timeout-minutes: 45
-        name: Sanitizer reports
+      - name: Sanitizer reports
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           suites="$GPU_STEP"
@@ -266,15 +249,13 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
           done
       # A test that skipped did not run, and it is listed as not run, never as passed. The job's result does not change.
-      - timeout-minutes: 45
-        if: ${{ always() }}
+      - if: ${{ always() }}
         name: CTest summary
         run: |
           mkdir -p "$RUNNER_TEMP/ctest-junit"
           cp cmake-build-"$SANITIZER"/sanitize-junit-*.xml "$RUNNER_TEMP/ctest-junit/" 2>/dev/null || true
           python3 scripts/ctest_summary.py "$RUNNER_TEMP/ctest-junit"
-      - timeout-minutes: 45
-        if: ${{ !cancelled() }}
+      - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
           name: sanitizer-${{ env.SANITIZER }}-${{ env.SHARD }}
@@ -284,23 +265,19 @@ jobs:
             cmake-build-${{ env.SANITIZER }}/sanitize-junit-*.xml
           if-no-files-found: ignore
       # The free disk after the sanitizer build, which is several times larger than the release build.
-      - timeout-minutes: 45
-        if: ${{ always() && steps.sccache.outcome == 'success' }}
+      - if: ${{ always() && steps.sccache.outcome == 'success' }}
         run: |
           sccache --show-stats
           df -h "$GITHUB_WORKSPACE"
-      - timeout-minutes: 45
-        if: ${{ success() && steps.source_cache.outcome == 'success' && steps.submodules.outcome == 'success' && steps.build.outcome == 'success' }}
+      - if: ${{ success() && steps.source_cache.outcome == 'success' && steps.submodules.outcome == 'success' && steps.build.outcome == 'success' }}
         uses: ./.github/actions/source-cache
         with:
           mode: save
-      - timeout-minutes: 45
-        if: ${{ success() && steps.submodule_cache.outcome == 'success' && steps.submodules.outcome == 'success' }}
+      - if: ${{ success() && steps.submodule_cache.outcome == 'success' && steps.submodules.outcome == 'success' }}
         uses: ./.github/actions/submodule-cache
         with:
           mode: save
-      - timeout-minutes: 45
-        name: Save the compiler cache
+      - name: Save the compiler cache
         if: >-
           ${{ success() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule') &&
               steps.sccache.outputs.save-key != '' }}
@@ -308,8 +285,7 @@ jobs:
         with:
           path: ${{ runner.temp }}/sccache
           key: ${{ steps.sccache.outputs.save-key }}
-      - timeout-minutes: 45
-        name: Save the test Python cache
+      - name: Save the test Python cache
         if: >-
           ${{ success() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule') &&
               steps.test-python.outputs.save-key != '' }}
@@ -322,7 +298,6 @@ jobs:
     needs: scope
     if: *shard-check
     runs-on: macos-15
-    timeout-minutes: 120
     env:
       SANITIZER: tsan
       SHARD: main
@@ -334,7 +309,6 @@ jobs:
     needs: scope
     if: *shard-check
     runs-on: macos-15
-    timeout-minutes: 120
     env:
       SANITIZER: tsan
       SHARD: blueprint
@@ -348,7 +322,6 @@ jobs:
     needs: scope
     if: ${{ !cancelled() && inputs.stress == true && needs.scope.result == 'success' }}
     runs-on: macos-15
-    timeout-minutes: 120
     env:
       SANITIZER: tsan
       SHARD: stress
@@ -371,8 +344,6 @@ jobs:
              (github.event_name != 'pull_request' && !cancelled() && inputs.stress != true &&
               needs.scope.result == 'success' && needs.scope.outputs.native == 'true')) }}
     runs-on: ubuntu-latest
-    # Hang guard matching the scope job.
-    timeout-minutes: 5
     env:
       SCOPE_RESULT: ${{ needs.scope.result }}
       NATIVE: ${{ needs.scope.outputs.native }}
@@ -413,7 +384,6 @@ jobs:
              (github.event_name != 'pull_request' && !cancelled() && inputs.stress != true &&
               needs.scope.result == 'success' && needs.scope.outputs.native == 'true')) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 5
     env:
       SCOPE_RESULT: ${{ needs.scope.result }}
       NATIVE: ${{ needs.scope.outputs.native }}

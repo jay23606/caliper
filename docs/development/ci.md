@@ -54,8 +54,6 @@ The CI service ends a hosted job after 360 minutes, and the merge queue waits 36
 
 A person or an agent can cancel a run whose log shows no progress. A cancellation is a decision with that evidence, and the test that did not end is a defect with its own pull request, as [Limits, Behaviors and Permissions](code-conventions.md#limits-behaviors-and-permissions) states.
 
-The workflows still set limits today: 45 minutes on most steps of the native jobs, and 5 to 150 minutes on jobs. None of these values has a recorded source. [Ordered Layers](../roadmap/plan.md#ordered-layers) is the Plan entry that removes them.
-
 ## Platforms
 
 | Platform | Runner | LibTorch | Graphics and GPU | Builder |
