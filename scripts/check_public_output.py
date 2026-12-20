@@ -59,6 +59,10 @@ def site_text_error(content: str) -> str | None:
 
 
 def has_home_path(text: str, path: Path | None = None) -> bool:
+    # A Markdown link ends the label at "]". Separate it from the destination
+    # because the destination can start another home path.
+    if "](" in text:
+        text = re.sub(r"(\[[^\[\]]*\])(?=\([^)]*\))", r"\1 ", text)
     for match in HOME_PATH.finditer(text):
         account = match["account"]
         # Sentence punctuation can close an example. Inside a path it belongs

@@ -83,6 +83,18 @@ class PublicOutputTest(unittest.TestCase):
                 self.assertFalse(has_home_path(text))
                 self.assertTrue(has_home_path(text + " See /" + "home/fixture/file"))
 
+    def test_home_paths_in_link_labels_and_destinations(self) -> None:
+        label = "Use [/" + "Users/you]"
+        for target in ("docs/index.md", "https://example.org/"):
+            with self.subTest(target=target):
+                link = f"{label}({target})"
+                self.assertFalse(has_home_path(link))
+                self.assertTrue(has_home_path(link + " then /" + "home/fixture/file"))
+        self.assertTrue(has_home_path("Use [/" + "Users/you-extra](docs/index.md)"))
+        self.assertTrue(has_home_path(label + "(/" + "home/fixture/file)"))
+        self.assertTrue(has_home_path(label + "(C:" + r"\Users\fixture\file)"))
+        self.assertTrue(has_home_path("Use /" + "Users/you](longer/file"))
+
     def test_prose_after_a_placeholder(self) -> None:
         examples = {
             "macOS": "Replace /" + "Users/you with your folder.",
