@@ -8,7 +8,8 @@ These rules give the plan one fixed form:
 
 - **Trajectory.** A trajectory takes one domain to a feature set that works. Only the current trajectory has entries.
 - **Source.** An entry exists only if the user walk in [Product Direction](direction.md#user-walk) or the [architecture properties](../development/system-architecture.md#architecture-properties) have a line for it. Product Direction and the architecture properties change only on the word of the project owner, and agents do not add entries.
-- **Fields.** Every entry section has the same three fields: A Person Can, Source and Done When. The table of [Current Trajectory](#current-trajectory) holds the status, Needs First, Runs Beside and estimate of each entry. Each estimate is labeled as an estimate, and the status is Done, In progress or Not started.
+- **Fields.** Every entry section has the same three fields: A Person Can, Source and Done When. The table of [Current Trajectory](#current-trajectory) holds the status, Needs First, Runs Beside and estimate of each entry. Each estimate is labeled as an estimate, and the status is Done, In progress or Not started. An entry that is next or in progress also has a Pull Requests list.
+- **Pull requests.** The Pull Requests list of an entry gives its pull requests in the order of the work, and each item states one result. One item can be a series of pull requests with one module, one file or one command each. A pull request that proves its item wrong changes the list in the same pull request.
 - **Other work.** Pull requests, tasks and ideas are not plan entries. A pull request or a task links to the entry that it serves, and an idea goes to a GitHub issue.
 - **Done.** Done When is a demo that the project owner judges on the real model, or a check that fails visibly when the result is missing.
 - **Gate and demo.** [Testing](../development/testing.md#local-real-model-gate) gives the real-model gate for each pull request of an entry. Each entry ends with a demo that the project owner judges.
@@ -45,13 +46,15 @@ One reference states the structure, the code rules and the plan, and every other
 
 ### Ordered Layers
 
-The first step, Unused Code Removal, is its own pull request before the move. It deletes files in no build target and targets that nothing builds or tests. It also deletes Python modules that nothing imports and scripts that no workflow, document or script calls. These files go and do not move. The amount of unused code is not known yet.
-
-Then the source tree moves into the eight layer folders of [System Architecture](../development/system-architecture.md#layers), and the interfaces for other code move to `sdk/`. A script moves each file with `git mv` and changes the includes and the CMake source lists. A check runs the script again on the base and compares the result with the pull request. Tests move with their modules, other tests go to the four folders of `tests/` that [Testing](../development/testing.md#test-structure) names, and fixtures go to `support/` under `tests/`. The move rewrites no test, and it completes the cleanup of the top-level layout. Today the layer folders do not exist, and [Module Map](../development/module-map.md) lists the current folders.
+The source tree moves into the eight layer folders of [System Architecture](../development/system-architecture.md#layers), and the interfaces for other code move to `sdk/`. A script moves each file with `git mv` and changes the includes and the CMake source lists. A check runs the script again on the base and compares the result with the pull request. Tests move with their modules, other tests go to the four folders of `tests/` that [Testing](../development/testing.md#test-structure) names, and fixtures go to `support/` under `tests/`. The move rewrites no test and deletes no code, and it completes the cleanup of the top-level layout. Today the layer folders do not exist, and [Module Map](../development/module-map.md) lists the current folders.
 
 - **A Person Can.** A contributor finds each module in the folder of its layer and knows from the folder what the module can use.
-- **Source.** Architecture properties 2 and 9.
-- **Done When.** The folder list on `main` equals the layer table, and the MNIST demo runs as before on the Mac and on the DGX Spark. The three unused-code checks of [Code Conventions](../development/code-conventions.md#file-size-unused-code-and-repeated-code) run in CI and pass. The removal pull request lists every deleted file with the evidence that nothing used it. No test file sits outside a module tests folder, the test folders of Caliper Py and Caliper JS, or the named `tests/` folders.
+- **Source.** Architecture property 2.
+- **Done When.** The folder list on `main` equals the layer table, and the MNIST demo runs as before on the Mac and on the DGX Spark. No test file sits outside a module tests folder, the test folders of Caliper Py and Caliper JS, or the named `tests/` folders.
+- **Pull Requests.**
+    1. **Move Preparation.** The move script, its rules file and the path map go to `tools/`. The workflows read the base-commit scripts from the new path first and then from the old path. This page gets the Pull Requests lists.
+    2. **Mechanical Move.** The first commit is the output of the script and nothing else. The second commit holds the code that builds a path from folder names or from its own depth, and the install rules. Merges stop from the last script run to the merge. The proof has four parts: a second script run on the base gives the first commit byte for byte, each preset builds, the list of tests and their results stay the same, and an install into a temporary folder gives the same files.
+    3. **Move Completion.** The path fallback and the move script go. A CI check compares the folder list with the layer table, and a second check fails on a test file outside the named folders. [Module Map](../development/module-map.md) and the Migration State section state the new tree.
 
 ### Enforced Boundaries
 
@@ -61,7 +64,19 @@ Each module gets one test target, and the shared test executable `caliper_tests`
 
 - **A Person Can.** A contributor sees a change with a wrong include, import or link fail in CI before a review.
 - **Source.** Architecture properties 3 and 9.
-- **Done When.** A change with a wrong include fails CI, and the boundary checks pass on every test target. A CI check counts lines and fails on a product or test file over 2,000 lines, and the count on `main` is 0. The headless builder builds and passes its tests with no window. The unit suites run under the sanitizers on Linux, and the Mac sanitizer job covers the Mac platform files and the Metal backend.
+- **Done When.** A change with a wrong include fails CI, and the boundary checks pass on every test target. A CI check counts lines and fails on a product or test file over 2,000 lines, and the count on `main` is 0. The headless builder builds and passes its tests with no window. The unit suites run under the sanitizers on Linux, and the Mac sanitizer job covers the Mac platform files and the Metal backend. The three unused-code checks of [Code Conventions](../development/code-conventions.md#file-size-unused-code-and-repeated-code) run in CI and pass.
+- **Pull Requests.**
+    1. **Application File Split.** A script moves the methods of the main application class into files by task: frame loop, page draw, open, live attachment, API calls and teardown. The frame order stays the same, and a second script run on the base gives the same tree.
+    2. **Boundary Checks with Baseline Lists.** Each layer folder gets a `DEPS` file, and `checkdeps`, `import-linter`, the ESLint rule and the line count run in CI. Each check starts with a baseline list of the present violations by exact path and fails on a new one. Each later pull request shortens a list and never adds to one. A baseline list is migration state, and it ends with this entry.
+    3. **Upward Include Removal.** `core` gets an interface for the Luau checks that `runtime` implements, and the copy counters of Caliper Py go through the embed C interface. One pull request holds one fix.
+    4. **Mutual Module Pairs.** The module pairs that include each other in `app` and in `runtime` get one direction. One pull request holds one layer.
+    5. **Narrow Targets and Module Test Targets.** Each layer target links only the layers below it, and each module gets its own test target. The work goes from the lowest layer up, with one pull request per layer. A CI job builds and tests `protocol`, `compute` and `sdk/` with no other layer. The last pull request removes `caliper_tests`.
+    6. **File Splits.** Each product file and test file over 2,000 lines splits along its current boundaries, with one file per pull request. A split moves code and changes no behavior. These pull requests touch separate files and run side by side.
+    7. **Python and Web Boundaries.** The import cycle between `caliper` and `caliper.interp` goes. `web/src` splits, and `sdk/js` holds the public part.
+    8. **Tools Folders.** `tools/` splits into folders by purpose.
+    9. **Sanitizers on Linux.** The unit suites of the headless layers run under ASan and TSan on Linux runners and become required checks. The Mac sanitizer job keeps the Mac platform files and the Metal backend.
+    10. **Unused Code.** Vulture, knip and the CMake membership check run in CI. A coverage run over the full suite and the real-model acceptance, on the Mac and on Linux, lists the functions that never run. A function goes only when the run of each platform that compiles it shows it unused. Each other function on the list gets a named reason to stay.
+    11. **Empty Baseline Lists.** The last pull request removes the empty lists, and the checks then have no exceptions. The Migration State section states the result.
 
 ### One Command Path
 
@@ -74,6 +89,19 @@ When a behavior gets a command-level test, the same pull request removes its old
 - **A Person Can.** A person detaches, pauses or opens an instrument from any client, and every client shows the result.
 - **Source.** Architecture properties 4, 6 and 7.
 - **Done When.** The project owner detaches, pauses and opens an instrument from the browser window, and the app window follows. The time scan, the retry scan, the interface driver check and the skip check of [Testing](../development/testing.md#design-checks) run in CI and pass. Each old test that fails on and off under the sanitizers has a replacement or a rewrite under the test design. This page reports the new counts against those of today.
+- **Pull Requests.** Each pull request that changes a behavior adds its command-level test and removes the old test of that behavior.
+    1. **Test Scans with Baseline Lists.** The time scan, the retry scan, the interface driver check and the skip check run in CI. Each scan starts with a baseline list of the present cases by file and fails on a new one.
+    2. **Job and App Events.** The event stream gets the `job` and `app` kinds, and the job system reports on it.
+    3. **Approval Answers.** A command that needs approval returns its approval id at once, and the `approval` event carries the decision. The countdown of the approval card goes, and the tool descriptions state the new form.
+    4. **Slow Commands as Jobs.** Each command that runs on a worker thread becomes a job with the same JSON result, with one command per pull request and `data.query` first.
+    5. **One Drain Thread.** The second route into the session goes. The queue checks its sequence, and `capture.frame` is a barrier.
+    6. **Controls as Commands.** The Luau run controls, the run bar and the viewer controls submit commands, and the journal shows each click.
+    7. **App Actions as Commands.** Launch, open, Run Again, file drops, attach, Home and Detach become commands, in groups of one action kind per pull request.
+    8. **Teardown.** Teardown becomes commands with job cancellation, and the GPU release waits for the frame boundary.
+    9. **Frame Snapshot.** The frame thread publishes one snapshot, and `page.snapshot` reads it. The draw then moves to the snapshot, with one page or panel kind per pull request.
+    10. **Generated Command Surfaces.** The command table generates the Caliper API reference, the Caliper MCP tools, the Caliper CLI verbs and the bindings of Caliper Py and Caliper JS. Each generated file has a `--check` step in CI.
+    11. **Old Test Conversion.** Each test that the earlier pull requests did not reach takes its form under the test design, with one module per pull request. The scripted drivers wait for events. Each pull request shortens the baseline lists of the scans.
+    12. **Empty Baseline Lists and Counts.** The last pull request removes the empty lists and reports the new counts on this page.
 
 ### One Name per Concept
 
@@ -84,6 +112,17 @@ Each MNIST piece keeps one version in the tree, and the demo blueprints pin that
 - **A Person Can.** A person meets the same word for workspace, instrument and run in Caliper App, Caliper Web, Caliper CLI and the docs.
 - **Source.** Architecture properties 5 and 9.
 - **Done When.** Workspace, instrument and run have one meaning in the app, the browser, the CLI help and the docs. The scan for retired words passes in CI and covers tests. Each piece folder holds one version. jscpd runs over product code and tests in CI, with its threshold at the measured level.
+- **Pull Requests.**
+    1. **Vocabulary in the Registry.** `registry/names.toml` gets each decided term and each retired phrase, and `registry.py` generates the Terms table of the [Glossary](../reference/glossary.md). Each retired phrase starts with the list of files that still use it, and the scan covers tests.
+    2. **Command Names.** The command table takes the new names, and the generated surfaces follow in the same pull request.
+    3. **Blueprint Format 5.** The format, its schema and the reader for format 4 arrive. A script converts the blueprints of the repository. Every format 4 file of the repository and a copy of a real saved workspace open with no hash error.
+    4. **One Version per Piece.** Each MNIST piece keeps its newest version, and the demo blueprints pin that version. A search first shows that no blueprint, test or document binds an older version.
+    5. **Wire Names.** The wire version steps once for the renamed messages, and the codec tests pass in C++, Python and TypeScript.
+    6. **Public Call Names.** Caliper Py, Caliper C++, the C headers and Caliper JS take the new names. A CI check compares the public names of each public Python module with its `__all__`.
+    7. **User Data.** The recent list, the manifest kind, the permission rules and the environment variables take the new names. An app-data folder of the current release opens with its recent list and its rules.
+    8. **Code Identifiers.** A script renames the types and functions. Merges stop from the last script run to the merge, and a second script run on the base gives the same tree.
+    9. **Interface Text, Docs and Test Names.** The interface strings, the docs and the test names take the words of the Glossary, and the file lists of the retired phrases become empty.
+    10. **Repeated-Code Scan.** jscpd runs in CI over product code and tests, with its threshold at the measured level.
 
 ### Watch
 

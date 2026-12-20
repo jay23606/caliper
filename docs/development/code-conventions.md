@@ -67,7 +67,7 @@ Product code and tests stay small, as property 9 of [System Architecture](system
 - **Unused code.** Vulture checks Python and knip checks TypeScript for the unused code of property 9. A check confirms that every source file under `src/` belongs to a CMake target.
 - **Repeated code.** jscpd scans product code and tests. Its failure threshold stays at the measured level, thus repeated code cannot grow.
 
-No check for these rules runs in CI. The Plan entries for these checks are [Ordered Layers](../roadmap/plan.md#ordered-layers) for unused code, [Enforced Boundaries](../roadmap/plan.md#enforced-boundaries) for the line count and [One Name per Concept](../roadmap/plan.md#one-name-per-concept) for jscpd. A change makes no file pass the size limit, adds no unused file and copies no existing code.
+No check for these rules runs in CI. The Plan entries for these checks are [Enforced Boundaries](../roadmap/plan.md#enforced-boundaries) for unused code and the line count, and [One Name per Concept](../roadmap/plan.md#one-name-per-concept) for jscpd. A change makes no file pass the size limit, adds no unused file and copies no existing code.
 
 ## State Changes and Threads
 
