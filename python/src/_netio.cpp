@@ -100,7 +100,7 @@ NB_MODULE(_netio, m) {
                  return d;
              })
         .def("attached", &NetSender::attached)
-        .def("close", &NetSender::close, R())
+        .def("close", &NetSender::close, nb::arg("finished") = false, R())
         .def("wake", &NetSender::wake, R())
         .def("control",
              [](NetSender& self, int timeout_ms) {

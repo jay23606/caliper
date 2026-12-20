@@ -29,6 +29,7 @@ import collections
 import json
 import math
 import os
+import sys
 import threading
 import time
 import weakref
@@ -532,15 +533,17 @@ class NativeServer(NetServer):
 
         The replies and the run state that the controls stored go out before
         BYE: the pump thread ends after it hands over what it took, and this
-        thread hands over the rest. ``nio.close()`` then sends what is queued,
-        BYE and the close 1001, and waits at most 2 seconds for each peer's
-        close, so a peer that reads nothing does not keep the process alive."""
+        thread hands over the rest. ``nio.close()`` sends the queued data, BYE
+        and the matching WebSocket close. Only a complete direct stream can
+        end with BYE normal."""
         if self.closed:
             return
         if self._stream_file is not None:
             self._stream_file.remove()          # the app stops listing it before it goes
         from ._net import _unroute
         pump = threading.current_thread() is self._thread
+        # Cleanup on the pump cannot join it. An exception also means shutdown.
+        finished = self._finished and not pump and sys.exception() is None
         if not pump:
             try:
                 self.ring.flush(timeout=1.0)
@@ -548,7 +551,7 @@ class NativeServer(NetServer):
                 while self.producer.busy() and time.monotonic() < end:
                     time.sleep(0.002)
             except Exception:
-                pass
+                finished = False
         self.closed = True
         _SERVERS.discard(self)
         self.ring.close()
@@ -564,8 +567,10 @@ class NativeServer(NetServer):
             try:
                 ctl.flush(final=True)
             except Exception:
-                pass
-        self.nio.close()                              # BYE, close 1001, joins the native threads
+                finished = False
+        # A live pump or pending data makes the handoff incomplete.
+        self.nio.close(finished and not self._thread.is_alive()
+                       and not self.counters["pump_errors"] and not self.producer.busy())
         if self._thread.is_alive() and threading.current_thread() is not self._thread:
             self._thread.join(5)
         q = self.producer._event_q

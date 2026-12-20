@@ -211,9 +211,10 @@ NetSender::UpState NetSender::upstream() {
     return u;
 }
 
-void NetSender::close() {
+void NetSender::close(bool finished) {
     disconnect_upstream();
     std::lock_guard<std::mutex> j(join_mu_);
+    finished_ = finished;
     stop_ = true;
     server_->wake();
     if (thread_.joinable()) thread_.join();
@@ -863,14 +864,18 @@ void NetSender::loop() {
     }
     {
         std::lock_guard<std::mutex> g(mu_);
-        wire::Bye bye;
-        bye.reason = CALIPER_NET_BYE_SHUTDOWN;
-        bye.message = "the producer is closing";
-        SharedBytes b = encode_message(bye);
+        const auto shutdown = encode_message(wire::Bye{CALIPER_NET_BYE_SHUTDOWN, "the producer is closing"});
+        const auto normal = encode_message(wire::Bye{CALIPER_NET_BYE_NORMAL, "the run finished"});
         for (auto& [id, l] : links_) {
             if (l.upstream) continue;
             pump(l, /*final=*/true);
-            if (b && server_->is_open(id)) server_->send(id, b);
+            if (!server_->is_open(id)) continue;  // Preserve an earlier error close.
+            // Caliper Net pairs BYE normal with 1000. Queue both behind the final data
+            // only for viewers that took part in the completed run.
+            if (finished_ && l.attached && !l.delivery_failed && normal && server_->send(id, normal))
+                server_->close(id, CALIPER_NET_CLOSE_NORMAL, CALIPER_NET_BYE_NORMAL);
+            else if (shutdown)
+                server_->send(id, shutdown);
         }
     }
     server_->shutdown(CALIPER_NET_CLOSE_GOING_AWAY);
@@ -1559,11 +1564,13 @@ void NetSender::pump(Link& l, bool final) {
             f = next_data(l, now, final, terminal, eval_id);
         }
         if (!f) {
+            if (sending_views) l.delivery_failed = true;
             if (terminal) xclose(l, CALIPER_NET_CLOSE_PROTOCOL_ERROR, "cannot encode required outcome");
             break;
         }
         const auto start = caliper_load::file && !eval_id.empty() ? caliper_load::now() : 0;
         if (!xsend(l, f, receipt)) {
+            l.delivery_failed = true;
             if (receipt) l.heartbeat.discard_ping();
             if (terminal) xclose(l, kCloseOverflow, "cannot send required outcome");
             break;
@@ -1600,7 +1607,9 @@ SharedBytes NetSender::next_data(Link& l, uint64_t now, bool final, bool& requir
         s.next = stop;
         s.last_sent_ns = now;
         ++l.series_sent;
-        return encode_message(m);
+        auto frame = encode_message(m);
+        if (!frame) l.delivery_failed = true;
+        return frame;
     }
     for (;;) {
         Sub* best = nullptr;
@@ -1647,6 +1656,7 @@ SharedBytes NetSender::next_data(Link& l, uint64_t now, bool final, bool& requir
             return f;
         }
         --l.snapshots_sent;
+        l.delivery_failed = true;
         if (required) {
             wire::Error e;
             e.code = CALIPER_NET_ERR_INTERNAL;

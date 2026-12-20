@@ -84,7 +84,9 @@ ATTACH names a session id. The server answers with VIEWS for that session, which
 
 `caliper.serve()` counts a viewer as attached before it sends the VIEWS that confirms the attachment. Thus a view call that the script makes after the viewer receives that VIEWS finds the viewer attached.
 
-When an attached session ends, the hub keeps it in the list with the state `ended`, and the viewer keeps the last frames it drew. When the producer of `caliper.serve()` ends, it closes every connection with BYE `shutdown` and close code 1001.
+When an attached session ends, the hub keeps it in the list with the state `ended`. The viewer keeps the last frames it drew.
+
+For a direct stream, a standalone script calls `caliper.finish()` after its last update. This call marks the run complete because cleanup alone can also follow an error. At close, `caliper.serve()` sends the final data to each attached viewer, then BYE `normal` and WebSocket close code 1000. Without that signal or with an incomplete transfer, the server uses BYE `shutdown` and code 1001. A protocol error keeps its own [close code](#close-codes).
 
 ### Producer Connection
 
