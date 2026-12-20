@@ -264,6 +264,7 @@ jobs:
       # Both lanes need native interpretation fixtures for their browser cases.
       - if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         name: Build Agent or Parity Targets
+        id: agent-parity
         run: |
           if [ "${{ inputs.nightly }}" = true ]; then
             cmake --build cmake-build-release --parallel --target caliper_draw_parity_app caliper_scene_parity_app caliper_dashboard_parity_app caliper_ui_parity_app caliper_interp_piece_gpu
@@ -334,6 +335,21 @@ jobs:
             cp "$built" python/caliper/
           done
           PYTHONPATH=python "$RUNNER_TEMP/acceptance-py/bin/python" -c "import caliper._producer, caliper._native, caliper._live; print('Python modules ready')"
+      # The Python modules add the last objects. The nightly lane ends compilation with the parity targets.
+      # Test failures do not invalidate objects. Check cancellation to avoid the implicit success() check.
+      # Only trusted pushes and schedules may write the default branch cache that other branches read.
+      # Restore returns no save key on an exact hit because Actions cannot replace an archive.
+      - name: Save the compiler cache
+        if: >-
+          ${{ !cancelled() && steps.build.outcome == 'success' &&
+              ((inputs.nightly && steps.agent-parity.outcome == 'success') ||
+               (!inputs.nightly && steps.pymods.outcome == 'success')) &&
+              github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule') &&
+              steps.sccache.outputs.save-key != '' }}
+        uses: actions/cache/save@v6
+        with: &compiler-archive
+          path: ${{ runner.temp }}/sccache
+          key: ${{ steps.sccache.outputs.save-key }}
       # Cache the torchvision MNIST dataset across runs before the example and acceptance suites so CI
       # does not depend on a live mirror more than once.
       - if: ${{ !cancelled() && steps.build.outcome == 'success' && !inputs.nightly && steps.pymods.outcome == 'success' }}
@@ -1037,15 +1053,6 @@ jobs:
         uses: ./.github/actions/submodule-cache
         with:
           mode: save
-      - &save-compiler
-        name: Save the compiler cache
-        if: >-
-          ${{ success() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule') &&
-              steps.sccache.outputs.save-key != '' }}
-        uses: actions/cache/save@v6
-        with:
-          path: ${{ runner.temp }}/sccache
-          key: ${{ steps.sccache.outputs.save-key }}
       - name: Save the test Python cache
         if: >-
           ${{ success() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule') &&
@@ -1128,6 +1135,7 @@ jobs:
       - name: Build WebAssembly views
         run: python3 scripts/build_wasm.py
       - name: Package macOS release artifacts
+        id: build
         env:
           CMAKE_C_COMPILER_LAUNCHER: sccache
           CMAKE_CXX_COMPILER_LAUNCHER: sccache
@@ -1140,6 +1148,14 @@ jobs:
           python3 scripts/package_macos.py \
             --out-dir "$RUNNER_TEMP/dist" \
             --work-dir "$RUNNER_TEMP/pkg-build"
+      # The package build produces the objects. The install check only tests the package.
+      # Only a trusted run can share a new archive from the default branch. A cancellation stops the save.
+      - name: Save the compiler cache
+        if: >-
+          ${{ !cancelled() && steps.build.outcome == 'success' && github.ref == 'refs/heads/main' &&
+              (github.event_name == 'push' || github.event_name == 'schedule') && steps.sccache.outputs.save-key != '' }}
+        uses: actions/cache/save@v6
+        with: *compiler-archive
       - name: Clean-prefix packaged acceptance check
         run: |
           python3 scripts/acceptance_packaged_install.py \
@@ -1156,7 +1172,6 @@ jobs:
         uses: ./.github/actions/submodule-cache
         with:
           mode: save
-      - *save-compiler
 
   windows:
     needs: scope
@@ -1232,6 +1247,7 @@ jobs:
           -DCALIPER_EMBED_PROBE_DIR="$(cygpath -m "$RUNNER_TEMP")/embed-probe"
           -DCALIPER_CPP_PROBE_DIR="$(cygpath -m "$RUNNER_TEMP")/cpp-probe"
       - run: cmake --build cmake-build-release --parallel
+        id: build
         if: ${{ runner.os == 'Windows' }}
       - if: ${{ runner.os == 'Windows' }}
         run: sccache --show-stats
@@ -1262,6 +1278,7 @@ jobs:
       # Generate a starter instrument with `caliper new`, configure and build it
       # against the installed SDK, and run its fixture test.
       - name: Starter project build against installed SDK
+        id: starter
         if: ${{ !inputs.nightly && runner.os == 'Windows' }}
         env:
           CMAKE_GENERATOR: Ninja
@@ -1278,6 +1295,16 @@ jobs:
             -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$sdk_prefix"
           cmake --build "$starter_build" --parallel
           ctest --test-dir "$starter_build" --output-on-failure -V
+      # The starter project adds the last objects. The nightly lane builds only the release targets.
+      # Check cancellation explicitly because a nightly test failure leaves the release objects valid.
+      # Only trusted runs can share new archives from the default branch. Exact hits have no save key.
+      - name: Save the compiler cache
+        if: >-
+          ${{ !cancelled() && steps.build.outcome == 'success' && (inputs.nightly || steps.starter.outcome == 'success') &&
+              github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule') &&
+              steps.sccache.outputs.save-key != '' }}
+        uses: actions/cache/save@v6
+        with: *compiler-archive
       - if: ${{ always() && runner.os == 'Windows' }}
         name: CTest summary
         run: python scripts/ctest_summary.py "$(cygpath -m "$RUNNER_TEMP")/ctest-junit"
@@ -1291,7 +1318,6 @@ jobs:
         uses: ./.github/actions/submodule-cache
         with:
           mode: save
-      - *save-compiler
 
   macos:
     # Report the native result or the reason the build is unnecessary.

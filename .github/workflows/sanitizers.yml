@@ -169,6 +169,18 @@ jobs:
           -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
           -DCMAKE_OBJC_COMPILER_LAUNCHER=sccache -DCMAKE_OBJCXX_COMPILER_LAUNCHER=sccache
           -DCALIPER_ACCEPTANCE_PYTHON="$RUNNER_TEMP/acceptance-py/bin/python"
+      # Later sanitizer findings do not invalidate the compiler outputs.
+      # Check cancellation explicitly to avoid the implicit success() check on all prior steps.
+      # Only trusted pushes and schedules may write the default branch cache that other branches read.
+      # Restore returns no save key on an exact hit because Actions cannot replace an archive.
+      - name: Save the compiler cache
+        if: >-
+          ${{ !cancelled() && steps.build.outcome == 'success' && github.ref == 'refs/heads/main' &&
+              (github.event_name == 'push' || github.event_name == 'schedule') && steps.sccache.outputs.save-key != '' }}
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/sccache
+          key: ${{ steps.sccache.outputs.save-key }}
       # The sccache counters of this build. The server stops after ten idle minutes, thus the stats step at the end
       # of the job shows only the later compiles.
       - if: ${{ always() && steps.sccache.outcome == 'success' }}
@@ -277,14 +289,6 @@ jobs:
         uses: ./.github/actions/submodule-cache
         with:
           mode: save
-      - name: Save the compiler cache
-        if: >-
-          ${{ success() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule') &&
-              steps.sccache.outputs.save-key != '' }}
-        uses: actions/cache/save@v6
-        with:
-          path: ${{ runner.temp }}/sccache
-          key: ${{ steps.sccache.outputs.save-key }}
       - name: Save the test Python cache
         if: >-
           ${{ success() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule') &&
