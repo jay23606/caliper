@@ -92,6 +92,8 @@ if(BUILD_TESTS AND TARGET doctest::doctest)
         caliper_blueprint_runtime_fonts(caliper_builder_pane_tests)
     endif()
     if(TARGET caliper AND NOT WIN32)
+        # The hidden app test uses the shared child process fixture.
+        target_include_directories(caliper_builder_pane_tests PRIVATE ${CMAKE_SOURCE_DIR}/tests)
         target_sources(caliper_builder_pane_tests PRIVATE ${_pane_dir}/tests/test_builder_app.cpp
             ${CMAKE_SOURCE_DIR}/src/host/open_url.cpp)
         if(APPLE)

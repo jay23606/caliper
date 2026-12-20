@@ -1663,6 +1663,10 @@ BlueprintPage::Result BlueprintPage::draw(AppSession& session, const char* rende
     if (im.widget_open() || im.command_open || ImGui::GetIO().WantTextInput ||
         (prompt && prompt->waiting()) || clicked_command)
         caliper_ui::UiPieceInput::reserve_escape(display);
+    // The import can finish before its tray closes. Only this draw gives the
+    // hidden driver the work area with the tray's space back.
+    if (im.hidden && im.building() && (!tray || !tray->open()))
+        im.items["page:work-area-without-tray"] = work_area();
     im.draw_blueprint();
     if (caliper_ui::UiPieceInput::pen_cancelled(display)) escape = false;
     im.apply_pending_ollama(session);

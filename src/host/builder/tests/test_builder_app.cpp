@@ -15,6 +15,7 @@
 
 #include "../../env_gen.h"
 #include "blueprint_test_workspace.h"
+#include "test_proc.h"
 
 #include "metrics_store.h"
 #include "demo_workspace.h"
@@ -40,7 +41,6 @@
 #include <string>
 #include <thread>
 #include <vector>
-#include "../../../../tests/test_wait.h"
 
 #ifndef _WIN32
 #include <arpa/inet.h>
@@ -60,15 +60,17 @@ using nlohmann::json;
 
 namespace {
 
-// The acceptance by hand, as one input script.
+// The input script builds the dashboard with real clicks and keys.
 std::string acceptance_script(const std::string& data) {
     const std::string steps[] = {
-        "page landing",
+        // Each capture waits for readback and each action waits for its target.
+        "patience event", "page landing",
         "drop " + data + "/run42_metrics.parquet " + data + "/attn.safetensors",
         "page blueprint",
         "pane source table:run42_metrics",
         "pane source tensor:attn_weights",
-        "wait 20", "leave", "wait 5", "shot app-builder-1-dropped",
+        // The tray can still move the Series row after both sources appear.
+        "item page:work-area-without-tray present", "leave", "shot app-builder-1-dropped",
         // The blueprint's title and description, with nothing focused.
         "key escape",
         "click prop:blueprint.title", "key cmd+a", "type Run 42", "key enter",
@@ -83,7 +85,7 @@ std::string acceptance_script(const std::string& data) {
         "click prop:title", "type Loss and accuracy", "key enter",
         "click option:x_label", "type Step", "key enter",
         "click option:y_log",
-        "wait 10", "leave", "wait 10", "shot app-builder-2-series",
+        "leave", "shot app-builder-2-series",
         // The attention: its source and three transforms, the heatmap beside the curves.
         "click source:tensor:attn_weights 0.6 0.5",
         "click prop:source.id", "type attn", "key enter",
@@ -101,10 +103,12 @@ std::string acceptance_script(const std::string& data) {
         "click prop:id", "type rows", "key enter", "pane focus rows",
         "click option:columns:accuracy",
         "drag divider: 0.5 0.0 to canvas 0.5 0.65",
-        "wait 10", "leave", "wait 10", "shot app-builder-3-three-panels",
+        "leave", "shot app-builder-3-three-panels",
         // The blueprint text, then the side chat under Properties.
-        "click bar:text", "click panel:curves 0.5 0.6", "wait 10", "leave", "wait 10", "shot app-builder-4-text",
-        "chat open", "wait 40", "leave", "wait 10", "shot app-builder-5-with-chat", "chat close",
+        "click bar:text", "item text:body present",
+        "click panel:curves 0.5 0.6",
+        "leave", "shot app-builder-4-text",
+        "chat open", "item chat present", "leave", "shot app-builder-5-with-chat", "chat close",
         // Saved (the first save asks for the name, prefilled with the title),
         // Home, and the project opened again from the landing's command line,
         // whose Enter shows the open instrument without a second read of its
@@ -274,27 +278,29 @@ TEST_CASE("builder app: the dashboard built by hand in the hidden app, saved and
             for (int q = 0; q < 8; ++q) w[((l * 3 + h) * 8 + q) * 8 + q] = 1.0f + (float)h;
     write_safetensors_f32(data + "/attn.safetensors", "weights", {2, 3, 8, 8}, w);
 
-    caliper_builder::acp::SpawnOptions o;
-    o.argv = {exe, "--hidden", "--workspace", ws};
-    o.env = {{caliper_env::kDataDir, root + "/data"},
-             {caliper_env::kUserInstrumentsDir, root + "/apps"},
-             {caliper_env::kWindowSize, "1440x900"},
-             {caliper_env::kAgentOffline, "1"},
-             {caliper_env::kTestBlueprintUi, acceptance_script(data)},
-             {caliper_env::kTestBlueprintUiShots, shots},
-             {caliper_env::kExitAfter, "200"}};
-    caliper_builder::acp::RunLimits lim;
-    lim.timeout_ms = 300000;
-    lim.max_output_bytes = 64u << 20;
-    const auto run = caliper_builder::acp::run_process(o, lim);
-    INFO("stderr tail: " << run.err.substr(run.err.size() > 8000 ? run.err.size() - 8000 : 0));
-    REQUIRE(run.error.ok());
-    if (run.err.find("[renderer] metal") == std::string::npos) {
+    Proc app;
+    // The capture checks below use this window size in points or Retina pixels.
+    REQUIRE(app.start(exe, {"--hidden", "--workspace", ws},
+                      {std::string(caliper_env::kDataDir) + "=" + root + "/data",
+                       std::string(caliper_env::kUserInstrumentsDir) + "=" + root + "/apps",
+                       std::string(caliper_env::kWindowSize) + "=1440x900",
+                       std::string(caliper_env::kTestBlueprintUi) + "=" + acceptance_script(data),
+                       std::string(caliper_env::kTestBlueprintUiShots) + "=" + shots}));
+    // Quit ends the child. A stopped script leaves the window open.
+    const bool stopped = app.read_until("[ui] stopped:");
+    if (stopped) app.stop();
+    const int status = app.wait();
+    INFO(app.text);
+    CHECK_FALSE(stopped);
+    if (app.text.find("[renderer] metal") == std::string::npos) {
+        const char* required = std::getenv(caliper_env::kRequireGpu);
+        // A required GPU makes a missing renderer a failure (Testing, GPU Tests).
+        REQUIRE_FALSE((required && std::string(required) == "1"));
         std::printf("caliper_builder_app skipped: no Metal device\n");
         return;
     }
-    CHECK(run.status.success());
-    CHECK(run.err.find("[ui] done") != std::string::npos);
+    CHECK(status == 0);
+    CHECK(app.text.find("[ui] done") != std::string::npos);
 
     // The saved instrument is the fixture.
     const std::string saved = ws + "/instruments/run-42/run-42.blueprint.toml";

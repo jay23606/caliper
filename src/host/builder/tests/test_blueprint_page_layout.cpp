@@ -4,6 +4,7 @@
 // host's strips leave, on whole pixels, none overlapping another; the canvas
 // the largest; the chat's column as wide in build mode as outside it, with
 // Properties above it; and outside build mode the chat's own column.
+#include "blueprint_test_workspace.h"
 #include "builder/app_session.h"
 #include "builder/blueprint_page.h"
 #include "builder/blueprint_page_layout.h"
@@ -592,6 +593,89 @@ TEST_CASE("click driver: Home requires a current draw and an idle worker only be
         CHECK(driver.released());
         CHECK(driver.error().empty());
         CHECK(driver.take_log() == std::vector<std::string>{"clicked page:home"});
+    }
+}
+
+TEST_CASE("click driver: Series uses the builder layout after the import tray closes") {
+    const auto root = blueprint_test::fresh_dir("driver-series");
+    const auto ws = std::filesystem::path(root) / "ws";
+    write_instrument(ws, "board", "Board");
+    const auto file = root + "/run42_metrics.parquet";
+    blueprint_test::write_parquet(file, "SELECT 1 AS step, 0.5 AS loss, 0.75 AS accuracy");
+
+    HeadlessPageUi ui;
+    PageSession fixture(ws);
+    fixture.open("board");
+    auto& page = fixture.page;
+    auto& app = fixture.app;
+    page.set_hidden(true);
+    JobsTray tray;
+    JobSystem::JobView job;
+    job.label = "data.import";
+    job.running = true;
+    tray.begin_frame({job}, 0);
+    const auto draw = [&] {
+        app.frame();
+        ui.frame([&] { page.draw(app, "headless", &tray); });
+    };
+    draw();
+    std::string why;
+    REQUIRE_MESSAGE(page.drop_files(app, {file}, &why), why);
+    tray.begin_frame({job}, JobsTrayPresence::kOpenDelay);
+    draw();
+    job.running = false;
+    tray.begin_frame({job}, JobsTrayPresence::kOpenDelay);
+    draw();
+    REQUIRE(tray.open());
+    auto* pane = page.builder();
+    REQUIRE(pane);
+    BlueprintUiDriver driver("pane source table:run42_metrics;click source:table:run42_metrics;"
+                             "click prop:source.id;type metrics;key enter", "");
+    const auto feed = [&] {
+        driver.set_page("blueprint");
+        driver.feed(page, app);
+        driver.clear_page_items();
+    };
+    while (!driver.done() || !driver.released()) {
+        feed();
+        draw();
+    }
+    REQUIRE_MESSAGE(driver.error().empty(), driver.error());
+    REQUIRE_FALSE(app.worker_busy());
+    REQUIRE(pane->source_id() == "metrics");
+    REQUIRE_FALSE(pane->primitive_plan(caliper_builder::blueprint::Primitive::series).refusal);
+
+    // Close the tray between input and layout, as in the app's frame loop.
+    const auto close_tray = [&] {
+        tray.begin_frame({job}, JobsTrayPresence::kOpenDelay + JobsTrayPresence::kCloseDelay);
+        draw();
+        REQUIRE_FALSE(tray.open());
+    };
+    SUBCASE("The tray returns its space before the first pointer move") {
+        driver = BlueprintUiDriver("item page:work-area-without-tray present;click primitive:series", "");
+        feed();
+        CHECK(driver.take_log().empty());
+        close_tray();
+        CHECK_FALSE(ImGui::GetIO().MouseClicked[0]);
+        while (!driver.done() || !driver.released()) {
+            feed();
+            draw();
+        }
+        REQUIRE_MESSAGE(driver.error().empty(), driver.error());
+        CHECK(pane->focused_panel() == "series");
+        CHECK(pane->selected() == "blueprint:metrics");
+    }
+    SUBCASE("A move to the old row still fails before the press") {
+        driver = BlueprintUiDriver("click primitive:series", "");
+        driver.set_page("blueprint");
+        driver.clear_page_items();
+        feed();
+        close_tray();
+        feed();
+        CHECK(driver.error() == "click primitive:series: disabled or wrong target");
+        CHECK(driver.released());
+        CHECK(driver.take_log().empty());
+        CHECK(pane->focused_panel().empty());
     }
 }
 
