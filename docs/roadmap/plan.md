@@ -21,7 +21,7 @@ The table gives the entries in the order of the work, with the state of each ent
 
 | # | Entry | Status | Needs First | Runs Beside | Estimate |
 |---|---|---|---|---|---|
-| 1 | [One Reference](#one-reference) | In progress | Nothing | | 1 week |
+| 1 | [One Reference](#one-reference) | Done, 20 December 2026 | Nothing | | 1 week |
 | 2 | [Ordered Layers](#ordered-layers) | Not started | One Reference | | 2 weeks |
 | 3 | [Enforced Boundaries](#enforced-boundaries) | Not started | Ordered Layers | One Command Path | 4 weeks |
 | 4 | [One Command Path](#one-command-path) | Not started | Enforced Boundaries. The work starts after the split of the main application file. | The rest of Enforced Boundaries, Remote Run | 5 weeks |

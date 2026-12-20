@@ -124,7 +124,7 @@ Most properties do not hold. The table states the state of each property.
 
 | Property | State Today |
 |---|---|
-| One reference | Partly holds. Code Conventions and Compatibility and Epochs both state the Instrument ABI hygiene and growth rules. The Registries index repeats the generator commands of Code Conventions. |
+| One reference | Holds. The last scan gave one home to each rule copy and plan copy that it found, and the other pages link to that home. |
 | Ordered layers | Does not hold. The layer folders do not exist, and [Module Map](module-map.md) lists the current folders. |
 | Enforced boundaries | Does not hold. CMake targets keep the headless builder free of windows and graphics backends, and `caliper_sdk_install` keeps instruments away from `caliper/embed.h`. No tool checks include direction. The headless builder includes generated tables, base utilities and the Luau interface engine from `src/host/`. |
 | One command path | Partly holds. Caliper API, Caliper MCP, Caliper AI and Caliper Web submit commands to `CommandQueue`. Deferred actions in `src/main.cpp`, the Luau run controls and the live run bar still change state outside the queue. Slow commands drain on a job thread while the frame skips the session, and approval cards close after a wait. |
