@@ -22,4 +22,14 @@ caliper_declare_archive(apache_arrow
     DOWNLOAD_EXTRACT_TIMESTAMP TRUE
     SOURCE_SUBDIR cpp
     ${_arrow_exclude})
-FetchContent_MakeAvailable(apache_arrow)
+
+function(caliper_add_arrow)
+    # Arrow's CHECKIN default adds -Werror in Debug. New Apple Clang warnings
+    # in the pinned sources must not stop the build. Keep -Wall for Arrow.
+    set(BUILD_WARNING_LEVEL PRODUCTION)
+    FetchContent_MakeAvailable(apache_arrow)
+endfunction()
+
+caliper_add_arrow()
+# The service targets need both the source headers and the generated headers.
+FetchContent_GetProperties(apache_arrow)

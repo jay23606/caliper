@@ -69,8 +69,8 @@ jobs:
             *) echo "::error::Invalid result from the pull request path check."; exit 1 ;;
           esac
 
-  # One macOS job compiles the C++ once and runs all the checks on that build. Before, three jobs
-  # configured and compiled the same tree. The merge lane keeps behavior checks, and the nightly lane runs
+  # One macOS job builds both presets and runs the checks on the release build.
+  # The merge lane keeps behavior checks, and the nightly lane runs
   # pixel comparisons and packaged install checks. The checks run in this order:
   #   - C++ group:          parallel CTest, SDK/embed/starter install checks, macOS deployment target
   #                         checks, and boundary checks.
@@ -188,6 +188,14 @@ jobs:
       # as it did when the checks were separate jobs. A failed build skips them all.
       - id: build
         run: cmake --build cmake-build-release --parallel
+      # Arrow adds -Werror by default only in Debug. CMake needs a separate
+      # cache launcher for each language, including Objective-C++ for Metal.
+      - name: Build Debug Preset
+        run: |
+          cmake --preset debug \
+            -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache \
+            -DCMAKE_OBJC_COMPILER_LAUNCHER=sccache -DCMAKE_OBJCXX_COMPILER_LAUNCHER=sccache
+          cmake --build --preset debug
       # The sccache counters of this build. The server stops after ten idle minutes, thus the stats step at the end
       # of the job shows only the later compiles.
       - if: ${{ always() && steps.sccache.outcome == 'success' }}
