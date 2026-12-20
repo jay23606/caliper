@@ -1,6 +1,7 @@
 // The product page follows the app session through complete replacement frames.
 import { expect, test, type Page } from '@playwright/test';
 import { mockApp, openBlueprint, pageState, panelData, snapshot, type Json, type MockApp } from './blueprint-mock.js';
+import { attachUiPiece } from './ui-snapshot.js';
 import { shotPath } from './util.js';
 
 const instrument = 'class_separation';
@@ -117,6 +118,50 @@ test.describe('Browser Display Transitions', () => {
     await waitForDraw(page, 'replacement', false);
     expect((await pageState(page)).page.run).toBe('new');
     expect(await element?.evaluate((canvas) => canvas === document.querySelector('#canvas'))).toBe(true);
+  });
+
+  test('Run Again keeps input disabled until the first complete UI draw', async ({ page }) => {
+    const view = { ...blueprint, panel: [{ id: 'first', primitive: 'ui', title: 'First' }, blueprint.panel[1]] };
+    // A loop forces Luau to suspend before publication, independent of the browser's speed.
+    attachUiPiece(view, 'first', `--!strict
+return { draw = function(ctx: UiContext): ()
+    if ctx.run_state == "running" then while true do end end
+    ui.text("Ready")
+end }`);
+    const reply = (version: string, run: string, state: string) => snapshot(instrument, view, {
+      frame_version: version,
+      frame: { run, workspace_generation: 'a', load: { state, shaders: null },
+        run_state: { state, attached: true, control: false, params: [], actions: [] },
+        panels: [panelData('first', 'ui'), panels[1]] },
+    });
+    let answer = reply('original', 'old', 'finished');
+    await mockApp(page, { session: true, snapshots: { '': () => answer }, requests: [] });
+    await openBlueprint(page, instrument);
+    await waitForDraw(page, 'original', false);
+    answer = reply('starting', 'old', 'starting');
+    await waitForDraw(page, 'original', true);
+
+    // Sample input with the UI event. Waiting for the cover to change could miss an early release.
+    const observe = async (phase: 'running' | 'published') => (await page.waitForFunction((phase) => {
+      const state = (window as any).caliperBlueprint.debugState().page;
+      if (state.run !== 'new') return false;
+      const piece = state.uiPieces.first;
+      if (piece?.errorCard) throw new Error(piece.message);
+      if (!piece?.published && !(phase === 'running' && piece?.running)) return false;
+      return { covered: state.covered, inert: document.querySelector<HTMLElement>('#drawing')!.inert,
+        published: piece.published };
+    }, phase)).jsonValue();
+    const suspended = observe('running');
+    answer = reply('replacement', 'new', 'running');
+    expect(await suspended).toEqual({ covered: true, inert: true, published: false });
+
+    // A fresh pin retires the suspended draw. Check input on the first publication.
+    attachUiPiece(view, 'first', `--!strict
+return { draw = function(_ctx: UiContext): () ui.text("Ready") end }`);
+    const published = observe('published');
+    answer = reply('complete', 'new', 'running');
+    answer.result.blueprint_version = 'updated';
+    expect(await published).toEqual({ covered: false, inert: false, published: true });
   });
 
   test('a pinned viewer stays dim without input until a valid draw, then ends on refusal', async ({ page }, info) => {
