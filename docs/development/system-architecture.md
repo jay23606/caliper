@@ -80,7 +80,7 @@ A device adapter is one folder, `src/compute/device/<name>/`. It implements one 
 | Probe | Lists the devices of its kind with name, memory and the unified memory flag |
 | Segment | Creates and opens the memory that a producer process and a viewer process share |
 | Tensor memory | Wraps the memory of a framework tensor in place, from its DLPack description, with no copy |
-| Synchronization | Reports when a write of the producer is complete, so that a reader never sees a partial snapshot |
+| Synchronization | Reports when a write of the producer is complete. A reader thus never sees a partial snapshot |
 | Kernels | Runs the compute kernels of the vendor on device memory, as an optional part |
 | Capabilities | States which of these parts work in place and which need a copy |
 
@@ -88,7 +88,7 @@ Three adapters exist in the design: `metal`, `cuda` and `host`. The `host` adapt
 
 The public seam of the instrument side stays as it is. An instrument fills a `CaliperTensor`, whose `device` field is a `CaliperDeviceKind`, and passes it to the tensor bridge service ([Zero-Copy Tensors](../python/zero-copy-tensors.md)). The tensor bridge in `runtime` selects the adapter by that kind, and the live client and the producer select it in the same way. Thus each path of that page is one adapter with one graphics backend, and no condition in shared code selects a path.
 
-Shared code reaches an adapter only through the interface and the registry. `registry/devices.toml` lists the device kinds with the values of `CaliperDeviceKind`, which do not change, and it generates the kind tables of C++, Caliper Py and Caliper JS. CMake compiles an adapter folder only on a platform that has its device. Caliper Py finds the device of a tensor through the DLPack protocol in one module, and no other Python module names a device kind. One conformance suite runs against every registered adapter, and an adapter is complete when it passes that suite.
+Shared code reaches an adapter only through the interface and the registry. A registry file, registry/devices.toml, lists the device kinds with the values of `CaliperDeviceKind`, which do not change, and it generates the kind tables of C++, Caliper Py and Caliper JS. CMake compiles an adapter folder only on a platform that has its device. Caliper Py finds the device of a tensor through the DLPack protocol in one module, and no other Python module names a device kind. One conformance suite runs against every registered adapter, and an adapter is complete when it passes that suite.
 
 ## Command Path
 
@@ -110,7 +110,7 @@ Data flows one way, from tensors to pixels. A Python run computes on its run thr
 
 The layers tell a contributor where new work goes. A new module or file goes into the lowest layer whose allowed dependencies cover all of its includes. A new generated table goes to the root of the lowest layer that uses it, and `registry/` is its only source.
 
-A file for one OS carries the OS in its name, such as `_mac`, `_win`, `_linux` or `_posix`. A new platform adds such files to the platform folder of `core` or `app`. A new graphics backend adds one file to the graphics layer in `compute`, named after its graphics interface, such as `metal_backend.mm`. A new GPU adds one device adapter folder, `src/compute/device/<name>/`, one row in `registry/devices.toml`, and a runner or a machine with that GPU for the conformance suite. It edits no shared file. When no graphics backend imports the external memory of the new adapter in place, the views still work through a copy, and the in-place import is one method in one backend file. No folder on the include path takes the name of a graphics interface, because a folder named `vulkan` hides the system header `<vulkan/vulkan.h>`.
+A file for one OS carries the OS in its name, such as `_mac`, `_win`, `_linux` or `_posix`. A new platform adds such files to the platform folder of `core` or `app`. A new graphics backend adds one file to the graphics layer in `compute`, named after its graphics interface, such as `metal_backend.mm`. A new GPU adds one device adapter folder, `src/compute/device/<name>/`, one row in the registry file, and a runner or a machine with that GPU for the conformance suite. It edits no shared file. When no graphics backend imports the external memory of the new adapter in place, the views still work through a copy, and the in-place import is one method in one backend file. No folder on the include path takes the name of a graphics interface, because a folder named `vulkan` hides the system header `<vulkan/vulkan.h>`.
 
 A new interface for other code, such as a language binding, goes to `sdk/<language>/`. It uses only `protocol`, `compute` and the public headers. It reaches a running app through Caliper API and Caliper Net, never through app internals.
 
