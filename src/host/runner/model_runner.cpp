@@ -5,10 +5,12 @@
 #include "../../caliper_codes.gen.h"
 #include "../env_gen.h"
 #include "run_connection.h"
+#include "builder/workspace_files.h"
 
 #include <caliper/live_net.h>
 #include <caliper_builder/catalog/catalog_entry.h>
 #include <caliper_builder/catalog/tensor_sample.h>
+#include <caliper_builder/loaders/paths.h>
 #include <caliper_builder/loaders/python_loader.h>
 #include <caliper_builder/loaders/tensor.h>
 
@@ -16,6 +18,7 @@
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
@@ -120,24 +123,53 @@ std::vector<std::string> tail_lines(const std::string& path) {
     return all;
 }
 
-// Keeps a run's output.log near `limit` bytes: once it passed the limit, its
-// content moves to output.log.1, which replaces the one before, and
-// output.log starts again with a line that says so. The child appends to the
-// file, so its next write lands at the new end. What it writes between the
-// copy and the cut is lost. Both files have the mode 0600 on POSIX.
+// The child keeps one pipe for its whole run. Only the runner writes the
+// current path, so a rename cannot strand later stdout or stderr writes.
+std::unique_ptr<ChildProcess> start_run(const ChildSpec& spec, std::string* error) {
+    const fs::path path = fs::u8path(spec.output);
+    if (cb::touches_protected_file(spec.output) ||
+        caliper_workspace::write_regular(path.parent_path(), path.filename(), {}, caliper_workspace::FileAccess::owner)) {
+        *error = "The program " + spec.program + " could not start: the output file could not be opened.";
+        return {};
+    }
+    return start_child(spec, error);
+}
+
+bool append_output(ChildProcess& child, const std::string& path) {
+    const auto data = child.read_output();
+    if (data.empty()) return true;
+    const fs::path p = fs::u8path(path);
+    return !cb::touches_protected_file(path) && !caliper_workspace::append_private(p.parent_path(), p.filename(), data);
+}
+
+// Copy the size observed at open. A large log need not fit in memory, and a
+// short read or write must leave the current file in place.
+bool copy_output(std::FILE* in, std::FILE* out, std::uintmax_t size) {
+    char buffer[BUFSIZ];   // the C library's stream buffer size
+    while (size) {
+        const auto n = static_cast<std::size_t>(std::min<std::uintmax_t>(size, sizeof buffer));
+        if (std::fread(buffer, 1, n, in) != n || std::fwrite(buffer, 1, n, out) != n) return false;
+        size -= n;
+    }
+    return true;
+}
+
+// The runner is the only writer. Publish the complete backup first. Both
+// renames keep old readers intact and expose only owner-private files.
 void rotate_output(const std::string& path, std::uint64_t limit) {
     std::error_code ec;
     const fs::path p = fs::u8path(path);
-    const std::uint64_t size = fs::file_size(p, ec);
-    if (ec || size <= limit) return;
+    if (fs::file_size(p, ec) <= limit || ec) return;
+    const fs::path dir = p.parent_path();
     const fs::path older = fs::u8path(path + ".1");
-    fs::remove(older, ec);
-    fs::copy_file(p, older, ec);
-    fs::permissions(older, fs::perms::owner_read | fs::perms::owner_write, ec);
-    fs::resize_file(p, 0, ec);
-    std::ofstream f(p, std::ios::binary | std::ios::app);
-    f << "caliper: output.log reached " << limit << " bytes, so the runner moved its lines to output.log.1, which "
-      << "keeps only the latest such part, and output.log starts again here\n";
+    constexpr auto access = caliper_workspace::FileAccess::owner;
+    if (cb::touches_protected_file(path) || cb::touches_protected_file(older.u8string()) ||
+        caliper_workspace::copy_regular(dir, p.filename(), dir, older.filename(), copy_output, access)) return;
+    const std::string marker = "caliper: output.log reached " + std::to_string(limit) +
+        " bytes, so the runner moved its lines to output.log.1, which keeps only the latest such part, "
+        "and output.log starts again here\n";
+    // If publication fails, the oversized current file remains the append target.
+    caliper_workspace::write_regular(dir, p.filename(), marker, access);
 }
 
 }  // namespace
@@ -897,6 +929,7 @@ if finish is not None:
     spec.env.emplace_back("PYTHONUNBUFFERED", "1");
     spec.cwd = o.workspace;
     spec.output = r.output;
+    spec.pipe_output = true;
     return spec;
 }
 
@@ -1105,7 +1138,7 @@ cb::Error ModelRunner::start(const cb::RunStartRequest& request, cb::RunEntry* o
                 return !changed;
             };
         }
-        run->proc = start_child(spec, &err);
+        run->proc = start_run(spec, &err);
         if (!run->proc) {
             fs::remove_all(dir, ec);
             if (changed) return conflict();
@@ -1257,7 +1290,7 @@ cb::Error ModelRunner::fork(const cb::RunForkRequest& request, cb::RunEntry* out
                 }
                 python = shipped_python;
             }
-            run->proc = start_child(
+            run->proc = start_run(
                 run_spec(s.options, python, *run, {{caliper_env::kRunResume, resume.u8string()}, {caliper_env::kRunParent, request.parent}}),
                 &err);
             if (!run->proc) {
@@ -1387,6 +1420,9 @@ void ModelRunner::shutdown() {
             r->proc->terminate();
             alive.push_back(r.get());
         }
+        // The runner thread has stopped. Collect bytes from a child that
+        // already exited and free pipe space before a live child's last writes.
+        if (r->proc) append_output(*r->proc, r->output);
         if (r->conn) r->conn->close();
     }
     const int grace_ms = static_cast<int>(s.options.kill_grace_s * 1000);
@@ -1398,6 +1434,7 @@ void ModelRunner::shutdown() {
             r->proc->kill();
             r->proc->wait(2000, &code);
         }
+        append_output(*r->proc, r->output);
         r->entry.exit_code = code;
         r->entry.state = "exited";
     }
@@ -1495,7 +1532,7 @@ void ModelRunner::loop() {
                         if (k > 11) f.offset = std::min<std::uint64_t>(step, s.options.max_series_values);
                     }
                     std::string err = py_error;
-                    if (!python.empty()) f.proc = start_child(spec, &err);
+                    if (!python.empty()) f.proc = start_run(spec, &err);
                     if (!f.proc) {
                         fail_run(f, err);
                     } else {
@@ -1547,6 +1584,9 @@ void ModelRunner::loop() {
             // 1. The process's end ends the run.
             std::int64_t code = 0;
             if (r.proc && r.proc->poll(&code)) {
+                // Exit precedes the final read. Otherwise a write between
+                // the read and the exit could miss the terminal event.
+                append_output(*r.proc, r.output);
                 r.entry.exit_code = code;
                 if (r.conn) {
                     // The last values and replies that the process sent
@@ -1623,7 +1663,8 @@ void ModelRunner::loop() {
                 sync_sources(r);
             }
             // 5. The output's size limit.
-            if (r.proc) rotate_output(r.output, s.options.output_limit_bytes);
+            // Never replace the log after an incomplete append.
+            if (r.proc && append_output(*r.proc, r.output)) rotate_output(r.output, s.options.output_limit_bytes);
             // 6. A stop: ask the process to end at its limit, then end it.
             if (r.proc && r.end_at && now >= *r.end_at) {
                 if (!r.terminated_at) {

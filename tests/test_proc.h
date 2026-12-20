@@ -17,6 +17,14 @@
 #include <unistd.h>
 extern char** environ;
 
+// SIGSTOP follows a child's flush. Exit also ends the wait, and WNOWAIT
+// leaves the exit status for the process owner.
+inline bool wait_for_child_stop(pid_t pid) {
+    siginfo_t info{};
+    return ::waitid(P_PID, pid, &info, WSTOPPED | WEXITED | WNOWAIT) == 0 &&
+           info.si_code == CLD_STOPPED && info.si_status == SIGSTOP;
+}
+
 struct Proc {
     pid_t pid = -1;
     int out = -1;

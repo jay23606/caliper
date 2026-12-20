@@ -1,5 +1,5 @@
 // The child process on POSIX (child_process.h): posix_spawn with the output
-// file as stdout and stderr (mode 0600, never through a link), /dev/null as
+// file (mode 0600, never through a link) or pipe as stdout and stderr, /dev/null as
 // stdin, a process group of its own and the default handlers of the common
 // signals. A signal goes to the child's whole process group.
 #include "child_process.h"
@@ -12,6 +12,8 @@
 
 #include <fcntl.h>
 #include <spawn.h>
+#include <sys/ioctl.h>
+#include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -48,7 +50,24 @@ bool add_chdir(posix_spawn_file_actions_t* actions, const std::string& dir) {
 
 class PosixChild final : public ChildProcess {
 public:
-    explicit PosixChild(pid_t pid) : pid_(pid) {}
+    PosixChild(pid_t pid, int reader) : pid_(pid), reader_(reader) {}
+    ~PosixChild() override { if (reader_ >= 0) ::close(reader_); }
+
+    std::string read_output() override {
+        // Only this reader consumes the snapshot. A continuous writer cannot
+        // keep the runner in a drain loop or delay the other runs.
+        if (reader_ < 0) return {};
+        std::string data;
+        int available = 0;
+        if (::ioctl(reader_, FIONREAD, &available) == 0 && available > 0) {
+            data.resize(static_cast<std::size_t>(available));
+            const auto n = ::read(reader_, data.data(), data.size());
+            data.resize(n > 0 ? static_cast<std::size_t>(n) : 0);
+        }
+        // The run table retains ended runs. Release the pipe at the final read.
+        if (ended_) ::close(std::exchange(reader_, -1));
+        return data;
+    }
 
     std::int64_t pid() const override { return pid_; }
 
@@ -94,6 +113,7 @@ private:
     }
 
     pid_t pid_;
+    int reader_;
     bool ended_ = false;
     std::int64_t code_ = 0;
 };
@@ -120,6 +140,16 @@ std::unique_ptr<ChildProcess> start_child(const ChildSpec& spec, std::string* er
     };
     if (spec.program.empty()) return failed("no program was named.");
 
+    int output[2] = {-1, -1};   // POSIX pipe read and write ends
+    if (spec.pipe_output) {
+        if (::pipe(output) != 0) return failed(std::strerror(errno));
+        // Other children must not keep a writer alive.
+        if (::fcntl(output[0], F_SETFD, FD_CLOEXEC) || ::fcntl(output[1], F_SETFD, FD_CLOEXEC)) {
+            ::close(output[0]);
+            ::close(output[1]);
+            return failed("the output pipe could not be isolated.");
+        }
+    }
     posix_spawn_file_actions_t actions;
     posix_spawnattr_t attr;
     posix_spawn_file_actions_init(&actions);
@@ -127,9 +157,13 @@ std::unique_ptr<ChildProcess> start_child(const ChildSpec& spec, std::string* er
     const int input_rc = spec.input_fd < 0
         ? posix_spawn_file_actions_addopen(&actions, STDIN_FILENO, "/dev/null", O_RDONLY, 0)
         : posix_spawn_file_actions_adddup2(&actions, spec.input_fd, STDIN_FILENO);
-    posix_spawn_file_actions_addopen(&actions, STDOUT_FILENO, spec.output.empty() ? "/dev/null" : spec.output.c_str(),
-                                     O_WRONLY | O_CREAT | O_APPEND | O_NOFOLLOW, 0600);
-    posix_spawn_file_actions_adddup2(&actions, spec.inherit_stderr ? STDERR_FILENO : STDOUT_FILENO, STDERR_FILENO);
+    // Direct output is private to the owner and must never follow a link.
+    const int output_rc = spec.pipe_output
+        ? posix_spawn_file_actions_adddup2(&actions, output[1], STDOUT_FILENO)
+        : posix_spawn_file_actions_addopen(&actions, STDOUT_FILENO, spec.output.empty() ? "/dev/null" : spec.output.c_str(),
+                                           O_WRONLY | O_CREAT | O_APPEND | O_NOFOLLOW, S_IRUSR | S_IWUSR);
+    const int error_rc = posix_spawn_file_actions_adddup2(
+        &actions, spec.inherit_stderr ? STDERR_FILENO : STDOUT_FILENO, STDERR_FILENO);
     const bool chdir_ok = spec.cwd.empty() || add_chdir(&actions, spec.cwd);
 
     short flags = POSIX_SPAWN_SETSIGMASK | POSIX_SPAWN_SETSIGDEF | POSIX_SPAWN_SETPGROUP;
@@ -158,16 +192,20 @@ std::unique_ptr<ChildProcess> start_child(const ChildSpec& spec, std::string* er
     envp.push_back(nullptr);
 
     pid_t pid = -1;
-    int rc = input_rc;
+    int rc = input_rc ? input_rc : output_rc ? output_rc : error_rc;
     const bool refused = chdir_ok && rc == 0 && spec.check_program && !spec.check_program();
     if (chdir_ok && rc == 0 && !refused)
         rc = ::posix_spawn(&pid, spec.program.c_str(), &actions, &attr, argv.data(), envp.data());
     posix_spawn_file_actions_destroy(&actions);
     posix_spawnattr_destroy(&attr);
+    if (spec.pipe_output) {
+        ::close(output[1]);
+        if (!chdir_ok || refused || rc != 0) ::close(output[0]);
+    }
     if (!chdir_ok) return failed("this platform cannot start a child in another working folder.");
     if (refused) return failed("the reviewed program changed.");
     if (rc != 0) return failed(std::string(std::strerror(rc)) + ".");
-    return std::make_unique<PosixChild>(pid);
+    return std::make_unique<PosixChild>(pid, output[0]);
 }
 
 }  // namespace caliper_runner

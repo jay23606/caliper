@@ -56,9 +56,9 @@
 #include <signal.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
-#include <sys/wait.h>
 #include <unistd.h>
-#include "../../../../tests/test_wait.h"
+#include "test_proc.h"
+#include "test_wait.h"
 
 namespace cb = caliper_builder;
 namespace cr = caliper_runner;
@@ -486,7 +486,8 @@ TEST_CASE("runner: demo environment overrides inherited caches and preserves the
 
 TEST_CASE("runner: a start that writes no link fails at the start limit, and its process ends") {
     Workspace w("runner_no_link");
-    std::ofstream(w.ws + "/scripts/silent.py") << "import time\nprint('silent', flush=True)\ntime.sleep(120)\n";
+    std::ofstream(w.ws + "/scripts/silent.py")
+        << "import signal\nprint('silent', flush=True)\nsignal.raise_signal(signal.SIGSTOP)\nsignal.pause()\n";
     // The runner's passes wait until the script has printed its line, so that
     // a slow start of the interpreter cannot meet the short start limit first.
     PassGate gate;
@@ -513,13 +514,12 @@ TEST_CASE("runner: a start that writes no link fails at the start limit, and its
     bool awaiting_attachment = false;
     CHECK(runner.frame(false, "", &awaiting_attachment).empty());
     CHECK(awaiting_attachment);
-    bool printed = false;
-    // Hang guard: polls up to 60 s for the child to flush its first line.
-    for (int i = 0; i < 3000 && !printed; ++i) {
-        printed = read_file(w.ws + "/runs/silent-1/output.log").find("silent\n") != std::string::npos;
-        if (!printed) std::this_thread::sleep_for(std::chrono::milliseconds(20));
-    }
-    REQUIRE(printed);
+    // The held runner cannot drain stdout. Wait for the flush in the child,
+    // then resume it so that it can receive the runner's termination signal.
+    const auto pids = runner.running_pids();
+    REQUIRE(pids.size() == 1);
+    REQUIRE(wait_for_child_stop(pids.front()));
+    REQUIRE(::kill(pids.front(), SIGCONT) == 0);
     gate.open();
     REQUIRE(runner.wait_for(state_is("silent-1", "failed"), 20000));   // hang guard
     CHECK(runner.frame(false, "", &awaiting_attachment).empty());
@@ -916,85 +916,134 @@ TEST_CASE("runner: a fork starts when its parent exits in the pass of its checkp
 
 TEST_CASE("runner: output.log moves to output.log.1 at its size limit, and run.logs reads both") {
     Workspace w("runner_output_limit");
-    // Match the macOS release failure at 64 KiB. The isolated run measured
-    // 306,005 bytes for 3,000 rows with 90 padding bytes and "done". This
-    // forces run.logs to cut the copy at its 256 KiB tail limit.
+    // The release fault used 64 KiB. The measured 3,000 rows with 90 padding
+    // bytes and "done" give 306,005 bytes, past the 256 KiB run.logs tail.
+    // Seed the real log directly because the held runner cannot drain a full
+    // pipe. Both inherited streams must still work after the rename.
     std::ofstream(w.ws + "/scripts/noisy.py")
-        << "import signal\nfor i in range(3000):\n    print('line %05d ' % i + 'x' * 90)\nprint('done', flush=True)\n"
-           "signal.raise_signal(signal.SIGSTOP)\nsignal.pause()\n";
-    // Hold the first pass until the last write. A write between the copy
-    // and truncation would reach neither file.
-    PassGate gate;
-    gate.close_at = 1;
-    cr::ModelRunner::Options o;
-    o.workspace = w.ws;
-    o.python = w.python.empty() ? "python3" : w.python;
-    o.output_limit_bytes = 64 * 1024;
-    o.before_pass = [&] { gate.before_pass(); };
-    // This runner owns one child. Its terminal event also wakes us on failure.
+        << R"py(import os, signal, sys
+with open(os.path.join(os.environ['CALIPER_RUN_DIR'], 'output.log'), 'a') as log:
+    for i in range(3000):
+        print('line %05d ' % i + 'x' * 90, file=log)
+    print('done', file=log)
+signal.raise_signal(signal.SIGSTOP)
+print('later stdout', flush=True)
+print('later stderr', file=sys.stderr, flush=True)
+signal.raise_signal(signal.SIGSTOP)
+print('at exit', flush=True)
+)py";
+    // One pass sees the oversized log. The next sees the resumed child's
+    // writes. Observe each result before the runner can take another pass.
+    PassGate rotate, append;
+    rotate.close_at = append.close_at = 1;
+    std::string out;
     struct RunEnd final : cb::EventSink {
+        caliper_test::PublishedLine marker, appended;
         std::promise<cb::Event> end;
         std::uint64_t seq = 0;
         std::uint64_t push(cb::Event event) override {
             const auto& state = event.fields.at("state");
-            if (state == "exited" || state == "failed") end.set_value(std::move(event));
+            if (state == "exited" || state == "failed") {
+                marker.failed();
+                appended.failed();
+                end.set_value(std::move(event));
+            }
             return ++seq;
         }
     } events;
+    cr::ModelRunner::Options o;
+    o.workspace = w.ws;
+    o.python = w.python.empty() ? "python3" : w.python;
+    o.output_limit_bytes = 64 * 1024;
+    std::streamoff next_line = 0;
+    o.before_pass = [&, first = true, rotating = true]() mutable {
+        if (std::exchange(first, false)) return rotate.before_pass();
+        if (std::exchange(rotating, false)) {
+            events.marker.published(out);
+            return append.before_pass();
+        }
+        events.appended.published(out, next_line);
+    };
     cr::ModelRunner runner(o);
     runner.set_event_sink(&events);
     struct Opener {
-        PassGate& g;
-        ~Opener() { g.open(); }   // shutdown must join the runner even if a check fails
-    } opener{gate};
+        PassGate& rotate;
+        PassGate& append;
+        ~Opener() { rotate.open(); append.open(); }   // shutdown joins the runner even on failure
+    } opener{rotate, append};
     cb::RunStartRequest r;
     r.script_path = w.ws + "/scripts/noisy.py";
     r.script = "scripts/noisy.py";
     cb::RunEntry e;
     REQUIRE(!runner.start(r, &e));
-    const std::string out = w.ws + "/runs/" + e.id + "/output.log";
-    // SIGSTOP follows the flush. WEXITED also wakes on script failure,
-    // and WNOWAIT leaves the exit status for the runner.
+    out = w.ws + "/runs/" + e.id + "/output.log";
     const auto pids = runner.running_pids();
     REQUIRE(pids.size() == 1);
-    siginfo_t info{};
-    REQUIRE(::waitid(P_PID, pids.front(), &info, WSTOPPED | WEXITED | WNOWAIT) == 0);
-    REQUIRE(info.si_code == CLD_STOPPED);
-    REQUIRE(info.si_status == SIGSTOP);
+    REQUIRE(wait_for_child_stop(pids.front()));
     const auto original = read_file(out);
     REQUIRE(original.size() > o.output_limit_bytes);
     const auto last = "line 02999 " + std::string(90, 'x');
     REQUIRE(original.find(last + "\ndone\n") != std::string::npos);
-
-    // This script has no control connection. The runner rotates before
-    // it sends the immediate stop and reports the exit on a later pass.
-    // The file can already be empty before the marker reaches it.
-    cb::RunEntry stopped;
-    REQUIRE(!runner.stop(e.id, 0, &stopped));
+    // An open reader pins the old file across publication. In-place
+    // truncation destroys its contents even if a later marker write succeeds.
+    std::ifstream before(out, std::ios::binary);
+    REQUIRE(before.is_open());
+    std::string prefix;
+    SUBCASE("a failed backup leaves the current log intact") {
+        // A nonempty directory cannot be replaced by a file, even as root.
+        REQUIRE(fs::create_directory(out + ".1"));
+        std::ofstream(out + ".1/keep") << "keep";
+        prefix = original;
+        rotate.open();
+        CHECK(events.marker.wait() == original.substr(0, original.find('\n')));
+        CHECK((read_file(out) == original));
+        CHECK(read_file(out + ".1/keep") == "keep");
+    }
+    SUBCASE("live readers see the old file or the complete marker") {
+        const std::string marker = "caliper: output.log reached " + std::to_string(o.output_limit_bytes) +
+            " bytes, so the runner moved its lines to output.log.1, which keeps only the latest such part, "
+            "and output.log starts again here";
+        prefix = marker + "\n";
+        rotate.open();
+        REQUIRE(events.marker.wait() == marker);
+        REQUIRE(runner.running_pids() == pids);
+        std::ostringstream held;
+        held << before.rdbuf();
+        CHECK(held.str().size() == original.size());
+        CHECK((held.str() == original));
+        CHECK((read_file(out + ".1") == original));
+        // Child output and its copy are private to the owner on POSIX.
+        const auto owner_only = fs::perms::owner_read | fs::perms::owner_write;
+        CHECK((fs::status(out).permissions() & fs::perms::all) == owner_only);
+        CHECK((fs::status(out + ".1").permissions() & fs::perms::all) == owner_only);
+        CHECK(read_file(out) == prefix);
+        CHECK(fs::file_size(out) <= o.output_limit_bytes);
+        // At the documented run.logs maximum the final rows of the copy
+        // must precede the marker, before the child sends its next lines.
+        constexpr int count = 200;
+        std::vector<std::string> lines;
+        REQUIRE(!runner.logs(e.id, count, &lines));
+        REQUIRE(lines.size() == count);
+        CHECK(lines[count - 3] == last);
+        CHECK(lines[count - 2] == "done");
+        CHECK(lines.back() == marker);
+    }
     REQUIRE(::kill(pids.front(), SIGCONT) == 0);
-    gate.open();
+    REQUIRE(wait_for_child_stop(pids.front()));
+    next_line = static_cast<std::streamoff>(prefix.size());
+    append.open();
+    REQUIRE(events.appended.wait() == "later stdout");
+    CHECK(runner.running_pids() == pids);
+    const std::string later = "later stdout\nlater stderr\n";
+    CHECK((read_file(out) == prefix + later));
+    // Release the child only after both streams reached the current path.
+    REQUIRE(::kill(pids.front(), SIGCONT) == 0);
     const auto end = events.end.get_future().get();
     REQUIRE(end.fields.at("state") == "exited");
     CHECK(runner.running_pids().empty());
-
-    REQUIRE(fs::exists(out + ".1"));
-    CHECK((read_file(out + ".1") == original));
-    // Child output and its copy are private to the owner on POSIX.
-    const auto owner_only = fs::perms::owner_read | fs::perms::owner_write;
-    CHECK((fs::status(out).permissions() & fs::perms::all) == owner_only);
-    CHECK((fs::status(out + ".1").permissions() & fs::perms::all) == owner_only);
-    const auto current = read_file(out);
-    CHECK(current.size() <= o.output_limit_bytes);
-    CHECK(current.find("caliper: output.log reached 65536 bytes") == 0);
-    // At the run.logs maximum (Managed Runs, Logs and Files), the marker
-    // must follow the last numbered line and the final line from the copy.
-    constexpr int count = 200;
-    std::vector<std::string> lines;
-    REQUIRE(!runner.logs(e.id, count, &lines));
-    REQUIRE(lines.size() == count);
-    CHECK(lines[count - 3] == last);
-    CHECK(lines[count - 2] == "done");
-    CHECK(lines.back() + "\n" == current);
+    // The terminal event must include the child's last write.
+    CHECK((read_file(out) == prefix + later + "at exit\n"));
+    if (prefix != original) CHECK((read_file(out + ".1") == original));
 }
 
 namespace {

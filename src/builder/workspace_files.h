@@ -42,9 +42,12 @@ private:
 
 std::error_code ensure_directory(const std::filesystem::path& root, const std::filesystem::path& relative);
 using StreamCopy = std::function<bool(std::FILE*, std::FILE*, std::uintmax_t)>;
+// Workspace documents follow the caller's mask. Private output must exclude
+// other users even while the temporary file is visible.
+enum class FileAccess { workspace, owner };
 std::error_code copy_regular(const std::filesystem::path& source_root, const std::filesystem::path& from,
                              const std::filesystem::path& dest_root, const std::filesystem::path& to,
-                             const StreamCopy& copy);
+                             const StreamCopy& copy, FileAccess access = FileAccess::workspace);
 std::error_code move_directory(const std::filesystem::path& root, const std::filesystem::path& from,
                                const std::filesystem::path& to);
 // Deletes one regular file, or one empty directory, below root. Each directory of the path stays pinned, and a link
@@ -64,6 +67,11 @@ std::error_code read_regular(const std::filesystem::path& root, const std::files
                              std::size_t limit, std::string& text);
 
 std::error_code write_regular(const std::filesystem::path& root, const std::filesystem::path& relative,
-                              const std::string& text);
+                              const std::string& text, FileAccess access = FileAccess::workspace);
+
+// Append only to an existing private file. A missing name must not lead
+// to a new, unmarked file.
+std::error_code append_private(const std::filesystem::path& root, const std::filesystem::path& relative,
+                               const std::string& text);
 
 }  // namespace caliper_workspace
