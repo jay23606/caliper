@@ -2187,8 +2187,8 @@ const Row kRows[] = {
         "run": {"$use": "run_entry", "description": "The run as run.list gives it."}}})json",
      R"json({"script": "train.py", "args": ["--epochs", "5"], "params": [{"name": "lr", "value": 0.01}]})json"},
     {"run.fork", false, false, true,
-     "Refuses until the Training Debugger arrives.",
-     "Refuses until the Training Debugger arrives.",
+     "Refuses with run.fork_unavailable.",
+     "Refuses with run.fork_unavailable before any approval card, and starts no run.",
      R"json({"type": "object", "additionalProperties": false, "required": ["run"], "properties": {"run": {"$use": "run_id", "description": "The parent: a managed run in the running, paused, or finished state."}, "params": {"$use": "run_params", "description": "The parameters that change in the fork; the checkpoint holds the others."}, "id": {"$use": "run_id", "description": "The fork's id, unique in the workspace; the parent's script name and a number when absent."}, "step": {"type": "integer", "minimum": 0, "description": "Start from the parent's newest kept checkpoint at or before this step, in place of its next checkpoint."}, "interventions": {"type": "array", "maxItems": 16, "description": "Interventions that the fork applies before its first step, each as intervene.set takes it.", "items": {"$use": "intervention_spec"}}}})json",
      R"json({"type": "object", "additionalProperties": false, "required": ["run"],
       "properties": {

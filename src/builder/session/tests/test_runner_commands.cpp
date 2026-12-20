@@ -430,7 +430,7 @@ TEST_CASE("runner commands: the browser page's approval.decide decides only its 
     const CommandResult own = browser("run.start", start, "8");
     const CommandResult fork = browser("run.fork", {{"run", "train-1"}}, "8");
     CHECK(fork.error.code == kRunForkUnavailable);
-    CHECK(fork.error.message == "Forking a run arrives with the Training Debugger. This version cannot fork a run.");
+    CHECK(fork.error.message == "Caliper cannot fork a run.");
     for (const CommandResult* r : {&agents, &apps, &others, &own}) REQUIRE(r->error.code == "command.needs_approval");
     // A review of its own edit asks too when the person reviews the UI's edits.
     REQUIRE(browser("blueprint.new", {{"title", "Dash"}}, "8").ok);
@@ -479,7 +479,7 @@ TEST_CASE("runner commands: run.fork, run.stop and run.logs need a managed run a
                                     CommandOrigin::ui, "");
     CHECK_FALSE(fork.ok);
     CHECK(fork.error.code == kRunForkUnavailable);
-    CHECK(fork.error.message == "Forking a run arrives with the Training Debugger. This version cannot fork a run.");
+    CHECK(fork.error.message == "Caliper cannot fork a run.");
     CHECK(f.s->registry().pending_approvals().empty());
     CHECK(f.runner.forks.empty());
 
@@ -673,14 +673,14 @@ TEST_CASE("runner commands: run.fork refuses step and intervention requests in t
     CHECK_FALSE(with_step.ok);
     CHECK(with_step.error.code == kRunForkUnavailable);
     CHECK(with_step.error.message ==
-          "Forking a run arrives with the Training Debugger. This version cannot fork a run.");
+          "Caliper cannot fork a run.");
     CHECK(f.s->registry().pending_approvals().empty());
     CHECK(f.runner.forks.empty());
 
     const CommandResult plain = send(*f.s, "run.fork", {{"run", "train-1"}}, CommandOrigin::ui, "");
     CHECK_FALSE(plain.ok);
     CHECK(plain.error.code == kRunForkUnavailable);
-    CHECK(plain.error.message == "Forking a run arrives with the Training Debugger. This version cannot fork a run.");
+    CHECK(plain.error.message == "Caliper cannot fork a run.");
     CHECK(f.s->registry().pending_approvals().empty());
     CHECK(f.runner.forks.empty());
 }
@@ -763,7 +763,7 @@ TEST_CASE("runner commands: a fork retains structured intervention card text whi
         send(*f.s, "run.fork", {{"run", "train-1"}, {"interventions", json::array({spec})}}, CommandOrigin::ui, "");
     CHECK_FALSE(refused.ok);
     CHECK(refused.error.code == kRunForkUnavailable);
-    CHECK(refused.error.message == "Forking a run arrives with the Training Debugger. This version cannot fork a run.");
+    CHECK(refused.error.message == "Caliper cannot fork a run.");
     CHECK(f.s->registry().pending_approvals().empty());
     CHECK(f.runner.forks.empty());
     CommandInvocation invocation;
@@ -845,7 +845,7 @@ TEST_CASE("runner commands: run.fork refuses in the beta from builder, mcp, api,
     constexpr const char* kExpectedCode = kRunForkUnavailable;
     CHECK(std::string(kExpectedCode) == "run.fork_unavailable");
     constexpr const char* kExpectedMessage =
-        "Forking a run arrives with the Training Debugger. This version cannot fork a run.";
+        "Caliper cannot fork a run.";
 
     Fixture f("runner_fork_beta_refusal");
     f.runner.runs.push_back(running("train-1"));
