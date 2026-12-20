@@ -247,7 +247,11 @@ class OfferingsRegistryTest(unittest.TestCase):
         self.assertEqual(entries[0]["status_label"], "")
         self.assertEqual(entries[0]["doc"], "docs/introduction/installation.md")
         self.assertTrue((REPO_ROOT / entries[0]["doc"]).is_file())
-        self.assertTrue(entries[0]["install_command"].startswith("curl -fsSL "))
+        self.assertEqual(
+            entries[0]["install_command"],
+            "./init-submodules.sh && cmake --preset release && "
+            "cmake --build --preset release && ./cmake-build-release/caliper",
+        )
         self.assertEqual(
             entries[0]["facts"],
             ["Apple Silicon with macOS 14 Sonoma or later", "Apache 2.0 license"],
