@@ -2355,7 +2355,9 @@ async def _overflow_with_sessions_held(server, show, attach, ping, monkeypatch):
                 with pytest.raises(ConnectionClosed) as ended:
                     while True:
                         show()
-                        await ws.send(attach)
+                        # send() can complete inline. Give the viewer loop a turn
+                        # to process the close frame even without backpressure.
+                        await asyncio.create_task(ws.send(attach))
                 assert ended.value.rcvd is not None and ended.value.rcvd.code == _net.CLOSE_OVERFLOW, ended.value
             finally:
                 blocked.cancel()
