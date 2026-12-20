@@ -4,24 +4,25 @@ kind: procedure
 
 # Installation
 
-This page covers packaged installation on Apple Silicon macOS and the CUDA producer on Linux aarch64. It also covers optional Python features, demo setup, removal, and source builds. Caliper includes two main parts:
+Build Caliper from a local source checkout. This page gives the steps for Caliper App, Caliper Py and the Linux CUDA producer. Caliper includes two main parts.
 
 1. **Caliper App** provides the native desktop application and **Caliper CLI**, which also serves **Caliper Web** through `caliper serve`.
 2. User scripts import **Caliper Py** (`caliper`) to publish live tensors. When Caliper Py prepares a CUDA snapshot, the training thread can wait for copies to the CPU.
 
 Every `caliper` subcommand runs through the app executable. The Caliper Py wheel installs the `caliper` Python package and **Caliper AI** (`caliper-agent`). The macOS wheel also includes **Caliper Viewer** (`caliper-viewer`). The Linux aarch64 training wheel includes the native network module `caliper._netio`.
 
-## Packaged Install
+## Local Package
 
-Packaged releases target Apple Silicon Macs (macOS 14 Sonoma or later on `arm64`). Choose the disk image for most Macs, or use the install script for developers and CI.
+On Apple Silicon with macOS 14 or later, build a local package when you need the private Python environment. Install the [build requirements](#requirements), including `uv`. Use a fresh clone for `init-submodules.sh` because it removes existing submodules and build folders. Build the [WebAssembly views](../development/setup-and-build.md#webassembly-views) before you package the app.
 
-### Disk Image
+```sh
+./init-submodules.sh
+python3 scripts/build_wasm.py
+python3 scripts/package_macos.py --out-dir dist/macos --work-dir build/macos-package
+sh scripts/install.sh --from dist/macos
+```
 
-Install Caliper App from the Apple Silicon disk image:
-
-1. Download `Caliper-macos-arm64.dmg` for Apple Silicon macOS (macOS 14 Sonoma or later on `arm64`) from the GitHub Releases page.
-2. Open `Caliper-macos-arm64.dmg` and drag `Caliper.app` to `Applications`.
-3. Open `Caliper.app` from `Applications`, and see [First Open Without Signing](#first-open-without-signing) if macOS shows a Gatekeeper notice.
+The `caliper-bundle` target builds `Caliper.app` with the native executable and installer. The packaging script also builds the Caliper Py wheel and adds it and the Python dependency locks to the bundle. The installer uses those files for the private runtime. Keep the package folder for local upgrades.
 
 ### First-Launch Setup
 
@@ -30,33 +31,20 @@ On first open, Caliper App checks for the `caliper` command and the private Pyth
 - **`caliper` Command:** Links `~/.local/bin/caliper` to `Caliper.app/Contents/MacOS/caliper` and adds `~/.local/bin` to `PATH` in `~/.zprofile`. Plain text states each change before you confirm it.
 - **Private Python Environment:** Creates a managed virtual environment for Python 3.12 in `~/Library/Application Support/Caliper/venv/` with `uv`, Caliper Py, and Caliper AI. It then offers optional Python features (**PyTorch**, **Examples**, **Interpretability**, and **Notebook Widgets**).
 
-You can skip either step on first open and run it later in **Settings** (**⌘,**). Both steps run the bundled installer at `Caliper.app/Contents/Resources/install.sh` with `--cli-only` or `--runtime-only`, thus the disk image and the install script share one setup layout.
+You can skip either step on first open and run it later in **Settings** (**⌘,**). Both steps run the bundled installer at `Caliper.app/Contents/Resources/install.sh` with `--cli-only` or `--runtime-only`, and use the wheel and dependency locks from the local package.
 
 ### Install Script
 
-For developers and CI on Apple Silicon Macs, install the latest release with one command:
+Pass `--from` with the local package folder, its archive or its `Caliper.app` bundle. Pass `--prefix <dir>` to install into one folder. For a plain `caliper-bundle` build, use the bundled installer with `--cli-only --from` to link its executable. Use the package from [Local Package](#local-package) for `--runtime-only`.
 
 ```sh
-curl -fsSL https://github.com/sternbild-org/caliper/releases/latest/download/install.sh | sh
-```
-
-Pass `--from <path>` to install from a local release folder, a `.tar.gz` archive, or a `Caliper.app` bundle. Pass `--prefix <dir>` to place all installed files inside one folder. Pass `--cli-only` to link only `caliper` and update `PATH`. Pass `--runtime-only` to set up only the private Python environment.
-
-```sh
-sh install.sh --from <path>
-sh install.sh --from <path> --prefix <dir>
-sh /Applications/Caliper.app/Contents/Resources/install.sh --cli-only
+sh scripts/install.sh --from dist/macos --prefix "$HOME/.local/caliper"
+sh cmake-build-release/Caliper.app/Contents/Resources/install.sh \
+  --cli-only --from cmake-build-release/Caliper.app
 sh /Applications/Caliper.app/Contents/Resources/install.sh --runtime-only
 ```
 
-Run the install script again to upgrade in place with the same result. An upgrade keeps your workspace, databases, and settings in the [app-data folder](../reference/folders-and-environment.md#app-data-folder). Pass `--features <list>` (such as `--features torch,interp`) to add optional Python stacks after base setup. Pass `--no-modify-path` to leave `~/.zprofile` unchanged.
-
-Pass `--demos <list>` (such as `--demos mnist,circuit-trace,stable-diffusion`) to install demos after base setup. When you pass `mnist`, the script installs the `examples` Python feature, while external demo IDs run `caliper demo install`. Add `--accept-license` to confirm external demo licenses without a prompt in scripts or CI. Add `--no-models` to skip model downloads for external demos.
-
-```sh
-sh install.sh --demos mnist,circuit-trace --accept-license
-sh /Applications/Caliper.app/Contents/Resources/install.sh --runtime-only --demos circuit-trace --accept-license --no-models
-```
+Run the same install command to upgrade in place. An upgrade keeps workspace files, databases and settings in the [app-data folder](../reference/folders-and-environment.md#app-data-folder). Pass `--features <list>` to add Python features during setup. Pass `--no-modify-path` to keep `~/.zprofile` as it is.
 
 | Component | Default Location | Prefix Location (`--prefix <dir>`) | Contents |
 |---|---|---|---|
@@ -166,7 +154,7 @@ caliper demo remove circuit-trace
 
 External demos and their model weights carry separate licenses. In an interactive terminal, `caliper demo install` and `caliper demo update` print the license terms and ask for confirmation before downloads start. Pass `--accept-license` to confirm those terms in scripts or CI without a prompt. Pass `--no-models` to stop after repository checkout and environment setup, before model downloads start. Run `caliper demo update` to move an installed demo to the commit that the active Caliper version pins. Pass `<id>` to update one demo, or omit `<id>` to update every installed external demo.
 
-You can also select demos at install time with `install.sh --demos <list>`. Pass `--accept-license` and `--no-models` with `--demos` for non-interactive setup in scripts or CI. Built-in `mnist` installs the `examples` Python feature, while external demo IDs install into `<app_data>/demos/<id>/`.
+You can also select demos at install time with `sh scripts/install.sh --from dist/macos --demos <list>`. For an installed bundle, use its installer with `--runtime-only --demos <list>`. Pass `--accept-license` and `--no-models` with `--demos` for non-interactive setup in scripts or CI. Built-in `mnist` installs the `examples` Python feature, while external demo IDs install into `<app_data>/demos/<id>/`.
 
 On macOS, each external demo installs into its own folder at `~/Library/Application Support/Caliper/demos/<id>/`. That path maps to `<app_data>/demos/<id>/` and follows `CALIPER_DATA_DIR` ([App-Data Folder](../reference/folders-and-environment.md#app-data-folder)). Each demo folder holds three isolated subdirectories:
 
@@ -178,55 +166,28 @@ Because every demo file stays inside `<app_data>/demos/<id>/`, `caliper demo rem
 
 ## First Open Without Signing
 
-Caliper App and `Caliper-macos-arm64.dmg` carry ad-hoc code signatures (`codesign --sign -`). The build is not notarized and has no Developer ID signature.
-
-**Browser download (`.dmg` or `.tar.gz`):** Web browsers such as Safari and Chrome attach the `com.apple.quarantine` extended attribute to `Caliper-macos-arm64.dmg` and `Caliper-macos-arm64.tar.gz`. When you mount the quarantined disk image and copy `Caliper.app`, macOS preserves `com.apple.quarantine` on `Caliper.app`. The Apple policy scanner (`gktool scan`, exit code `70`) and `spctl` (`rejected`, exit code `3`) block the first launch. They reject the bundle because it lacks a Developer ID signature. On macOS 15 (Sequoia) and later, Finder Control-click -> Open no longer bypasses that check.
-
-To open `Caliper.app` after you verify its `SHA256SUMS` digest:
-
-1. Open `Caliper-macos-arm64.dmg` and drag `Caliper.app` to `Applications`.
-2. Open `Caliper.app` from `Applications` once, then choose **Done** on the verification dialog.
-3. Open **System Settings** and select **Privacy & Security**.
-4. Scroll to **Security** and choose **Open Anyway** next to the `Caliper.app` message.
-5. Choose **Open Anyway** in the confirmation sheet and authenticate with Touch ID or your macOS password.
-
-**Script install (`curl`):** When `install.sh` downloads the release archive with `curl`, `curl` attaches no `com.apple.quarantine` attribute. On macOS, `gktool scan` allows the unquarantined ad-hoc `Caliper.app` to open directly from Finder, Spotlight, or the Dock.
+The package script applies an ad-hoc signature to the local app. Open the app from its installation folder. If macOS blocks the first open, use **System Settings**, **Privacy & Security**, and **Open Anyway** for the app you built.
 
 ## Uninstall
 
-Disk-image and script installs share one uninstall rule. Both routes keep your user data unless you pass `--purge`.
-
-**Without the original download (disk-image or script install):** Run the installer bundled inside `Caliper.app`:
+Run the installer from the source checkout or from the installed `Caliper.app` bundle.
 
 ```sh
+sh scripts/install.sh --uninstall
 sh /Applications/Caliper.app/Contents/Resources/install.sh --uninstall
 ```
 
-If `Caliper.app` lives in `~/Applications`, run `sh ~/Applications/Caliper.app/Contents/Resources/install.sh --uninstall` instead.
+Use the path to your app if it is in a different folder. Pass the same `--prefix <dir>` that you used at install time.
 
-**From the release script:** Run `--uninstall` directly from the release URL, or add `--prefix <dir>` for a prefix install:
-
-```sh
-curl -fsSL https://github.com/sternbild-org/caliper/releases/latest/download/install.sh | sh -s -- --uninstall
-```
-
-`--uninstall` removes `Caliper.app`, `~/.local/bin/caliper`, `~/Library/Caches/Caliper`, and the `# >>> caliper initialize >>>` block in `~/.zprofile`. It also removes the private runtime files (`bin/uv`, `python/`, `venv/`, and `wheels/`). It keeps every user file in the [app-data folder](../reference/folders-and-environment.md#app-data-folder), such as `workspace/`, `data/`, `demos/`, DuckDB databases, `artifacts/`, `imgui.ini`, and settings. When user files remain, the script prints the kept entries, the folder path, and the removal command.
-
-To also delete the verified app-data folder and all user data inside it, add `--purge` to either route:
+The uninstall removes the app, command link, caches, profile entry and private Python runtime. It keeps your files in the [app-data folder](../reference/folders-and-environment.md#app-data-folder). To delete that folder and its contents, add `--purge`.
 
 ```sh
-# From the bundled installer inside Caliper.app:
-sh /Applications/Caliper.app/Contents/Resources/install.sh --uninstall --purge
-
-# Or from the release script:
-curl -fsSL https://github.com/sternbild-org/caliper/releases/latest/download/install.sh | sh -s -- --uninstall --purge
+sh scripts/install.sh --uninstall --purge
 ```
-
-`--purge` requires `--uninstall` and deletes only folders that the script identifies as Caliper folders.
 
 ## Source Build
 
-Contributors and Windows users build Caliper App and Caliper Py from a source checkout.
+Use these steps to build the native executable and wheel separately.
 
 ### Requirements
 
@@ -244,7 +205,7 @@ macOS requires macOS 14 (Sonoma) or later on Apple Silicon, Xcode Command Line T
 
 ### Caliper App
 
-Initialize all third-party Git submodules from the repository root before the first configure. Run `./init-submodules.sh` on macOS or Git Bash, or run `init-submodules.bat` on Windows Command Prompt. Then configure and compile the `release` preset.
+Initialize all third-party Git submodules from the repository root before the first configure. Use a fresh clone for `init-submodules.sh` because it removes existing submodules and build folders. Run it on macOS or Git Bash. On Windows Command Prompt, run `init-submodules.bat`. Then configure and compile the `release` preset.
 
 ```sh
 ./init-submodules.sh
@@ -269,10 +230,10 @@ cmake --install cmake-build-release --prefix "$HOME/caliper-sdk" --component sdk
 
 Caliper Py builds from the repository root through `scikit-build-core` and `nanobind`. Activate a Python 3.12 or later virtual environment before you build or install. The macOS wheel builds `libcaliper` and DuckDB. The Linux wheel builds the native network sender. Both builds reuse the build directory at `build/<wheel-tag>`. For CUDA training on DGX Spark, see [Linux Training Build](../development/setup-and-build.md#linux-training-build).
 
-To include prebuilt WebAssembly views for Caliper JS without Emscripten, run `scripts/fetch_wasm.py` before you build the wheel. That script uses only the Python standard library and copies three WebAssembly files into `python/caliper/_web/`.
+To include the WebAssembly views in the wheel, build them before you build the wheel. See [WebAssembly Views](../development/setup-and-build.md#webassembly-views).
 
 ```sh
-python scripts/fetch_wasm.py
+python scripts/build_wasm.py
 ```
 
 Build a wheel with `uv` or install the package directly with `pip` from the repository root.
@@ -307,7 +268,7 @@ The root `pyproject.toml` file splits optional Python dependencies by workflow, 
 
 ## Installation Check
 
-Verify a packaged install from a terminal:
+Verify an install from a local package in a terminal.
 
 ```sh
 caliper info
