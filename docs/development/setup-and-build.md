@@ -292,7 +292,7 @@ Pass `--check` to verify byte-exact agreement with committed files, or `--driver
 
 ## Reference Generation and Documentation Preview
 
-Two scripts generate committed reference pages from repository sources. Run each script with `--write` after its upstream source changes, or with `--check` to verify zero drift.
+Two scripts generate committed reference pages from repository sources. [Generated Files and Manual Mirrors](code-conventions.md#generated-files-and-manual-mirrors) gives the rule for these pages.
 
 | Command | Generated File | Canonical Source |
 |---|---|---|

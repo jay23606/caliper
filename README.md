@@ -249,7 +249,7 @@ Caliper has one interface for each way to use it. Each name links to its documen
 
 ## Offerings
 
-Caliper Local is free and open source, and it runs on your own machine and GPU. All of this README describes Caliper Local. Caliper Cloud, Bench, Lab, Fab, Quant, Cyber, Hub and Node are other offerings, and none of them is available.
+Caliper Local runs on your own machine and GPU at no cost, under the Apache 2.0 license. All of this README describes Caliper Local.
 
 ## Roadmap
 

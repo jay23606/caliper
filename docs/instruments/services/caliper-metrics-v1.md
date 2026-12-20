@@ -54,7 +54,7 @@ Metrics is an optional service, thus probe for it and stream only when it is pre
 
 A consumer could open the metrics database file read-only with DuckDB `ATTACH`. That second instance sees only checkpointed state, so it misses rows that an instrument logged a moment ago. `query` runs on the writer connection and sees fresh rows immediately. It also keeps DuckDB types on the Caliper App side of the contract.
 
-The header is immutable once published. A future read entry would arrive as `caliper.metrics.v1_2`.
+The header is immutable once published. [Growth Rules](../../development/compatibility-and-epochs.md#growth-rules) give the service ID of a new revision.
 
 ## Instrument Process
 

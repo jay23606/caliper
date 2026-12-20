@@ -65,7 +65,7 @@ class McpGeneratorTest(unittest.TestCase):
         self.assertIn("| MCP Tool | Command | Effect | Flags | Arguments | Brief | Summary |", rendered)
         self.assertIn("| Command | Effect | Flags | Arguments | Brief | Summary |", rendered)
         self.assertIn("Return Caliper App version and runtime details.", rendered)
-        self.assertIn("caliper-builder-command-table --write", rendered)
+        self.assertIn("code-conventions.md#generated-files-and-manual-mirrors", rendered)
         self.assertIn("[Caliper MCP](../agents/mcp-server.md)", rendered)
         self.assertIn("[Caliper API](../agents/http-api.md)", rendered)
         self.assertNotIn("the host", gen_mcp.GROUP_INFO["events"][1])

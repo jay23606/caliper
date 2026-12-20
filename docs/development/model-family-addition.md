@@ -23,7 +23,7 @@ Follow these steps to add a model family or dictionary adapter:
 2. Wrap the new dictionary in `DictionaryView` with `metadata`, `encode()`, `encoder_matrix()`, and lazy `decoder_vectors()`.
 3. Register semantic probe names and intervention delta paths in `python/caliper/_ablate.py` and `Backend.intervene_logits()`.
 4. Add an offline CPU fixture beside `make_tiny_backend()` and `make_tiny_sae_backend()` in `python/caliper/interp/_backend.py`.
-5. Add deterministic CPU tests under `tests/interp/` with zero network downloads.
+5. Add CPU tests under `tests/interp/` that follow the [Test Rules](testing.md#test-rules).
 
 ## Memory Admission and Guards
 
@@ -75,7 +75,7 @@ The service answers `trace.status` synchronously and queues up to 32 deferred re
 
 Hosted local inference runs span `python/caliper/interp/_hosted.py` (`HostedInference`), `_hosted_resources.py` (`load_resources()`, `fixture_resources()`, `checkpoint_metadata()`), `_hosted_service.py` (`HostedService`), and `_entry.py`. `HostedInference.start()` registers `HostedService` and enables early program capabilities before deferred weight setup so viewers receive progress via `output.status` and `output.progress`. It registers interactive parameters (`prompt`, `selected_node`, `clamp`, `retrace`, `show_more`) and actions (`run`, `generate`, `reset`, `apply_clamp`). It persists `.json` checkpoints (`CHECKPOINT_FORMAT = "caliper.inference"`, max 4 MiB) and refreshes traces, output bars, examples, and 24-token generations at each step boundary.
 
-Run the deterministic CPU fixture test suite in `tests/interp/` (19 test files, zero network downloads) after any model family or interpretability change:
+The deterministic CPU fixture suite in `tests/interp/` (19 test files, zero network downloads) covers model families and interpretability. This command runs it:
 
 ```bash
 pytest -q tests/interp -m "not local_model and not gpu" --strict-markers

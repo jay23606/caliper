@@ -196,7 +196,7 @@ Prints the usage to standard output and exits with 0. `-h` and `help` do the sam
 
 ## Windows Limits
 
-The Windows build refuses `caliper serve`, `caliper build`, `caliper setup`, `caliper demo`, `--api`, and `--url` before anything starts. That refusal applies to `--api` when you start the app and with `dev` or `shot`. Caliper prints one error line, such as `caliper: caliper demo is not available on Windows yet`, and exits with 1. A wrong command line is still a usage error with exit code 2. `CALIPER_API=1` is ignored on Windows, and a line on standard error says so. Every other subcommand behaves as this page describes.
+The Windows build refuses `caliper serve`, `caliper build`, `caliper setup`, `caliper demo`, `--api`, and `--url` before anything starts. That refusal applies to `--api` when you start the app and with `dev` or `shot`. Caliper prints one error line, such as `caliper: caliper demo is not available on Windows`, and exits with 1. A wrong command line is still a usage error with exit code 2. `CALIPER_API=1` is ignored on Windows, and a line on standard error says so. Every other subcommand behaves as this page describes.
 
 ## Environment Variables
 

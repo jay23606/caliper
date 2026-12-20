@@ -20,7 +20,7 @@ do nothing there. Caliper App, Caliper Viewer (`caliper-viewer`),
 notebook widgets, and Caliper JS draw a scene on the GPU
 ([Caliper Viewer](viewer.md#scene-windows)). In a browser it needs WebGPU and Caliper's WebAssembly views, and
 without them the scene's plate shows a notice in its place. The scene view
-draws points, lines (segments and strips), and meshes so far. For the other
+draws points, lines (segments and strips), and meshes. For the other
 parts and arguments it says what it does not draw
 ([Versioning](../reference/wire-protocol-3-2.md#versioning)).
 
@@ -75,8 +75,8 @@ they run on every call, attached or not. An argument of the wrong type raises
 reaches host memory, on the network thread: a batch whose lengths do not add
 up to V, or hold a length below 1, is dropped there with a warning, and the
 call has already returned `True`. `items=`, `blend=` and the instance arrays of
-a mesh are not built and raise `NotImplementedError`, for example
-`items= is not built yet (picking and linked selection)`.
+a mesh are not supported and raise `NotImplementedError`, for example
+`items= is not supported (picking and linked selection)`.
 
 ### Call Cost
 

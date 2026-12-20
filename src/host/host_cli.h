@@ -219,7 +219,7 @@ inline const char* windows_unavailable(const CommandLine& cl) {
 }
 
 inline std::string windows_unavailable_message(const char* what) {
-    return std::string(what) + " is not available on Windows yet";
+    return std::string(what) + " is not available on Windows";
 }
 
 inline CommandLine parse_command_line(int argc, const char* const* argv) {

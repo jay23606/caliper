@@ -237,39 +237,23 @@ class OfferingsRegistryTest(unittest.TestCase):
 
     def test_live_repository_offerings_registry_loads_and_matches_spec(self):
         data = registry.load_registry(REPO_ROOT, "offerings")
-        self.assertEqual(len(data["entries"]), 9)
+        self.assertEqual(len(data["entries"]), 1)
 
         loaded = registry_offerings.load_offerings(REPO_ROOT)
-        self.assertTrue(loaded["intro"].startswith("Caliper Local is free and open source"))
+        self.assertEqual(loaded["intro"], "Caliper Local runs on your own machine and GPU at no cost.")
         entries = loaded["entries"]
-        self.assertEqual(
-            [item["id"] for item in entries],
-            [
-                "caliper-local",
-                "caliper-cloud",
-                "caliper-bench",
-                "caliper-lab",
-                "caliper-fab",
-                "caliper-quant",
-                "caliper-cyber",
-                "caliper-hub",
-                "caliper-node",
-            ],
-        )
-        self.assertEqual([item["order"] for item in entries], [1, 2, 3, 4, 5, 6, 7, 8, 9])
+        self.assertEqual([item["id"] for item in entries], ["caliper-local"])
+        self.assertEqual([item["order"] for item in entries], [1])
         self.assertEqual(entries[0]["status"], "available")
         self.assertEqual(entries[0]["status_label"], "")
         self.assertEqual(entries[0]["doc"], "docs/introduction/installation.md")
         self.assertTrue((REPO_ROOT / entries[0]["doc"]).is_file())
         self.assertTrue(entries[0]["install_command"].startswith("curl -fsSL "))
-        self.assertEqual(len(entries[0]["facts"]), 4)
-        for planned in entries[1:]:
-            self.assertEqual(planned["status"], "planned")
-            self.assertEqual(planned["status_label"], "Planned")
-            self.assertEqual(planned["doc"], "")
-            self.assertNotIn("install_command", planned)
-            self.assertNotIn("facts", planned)
-            self.assertLessEqual(len(planned["menu_summary"]), 60)
+        self.assertEqual(
+            entries[0]["facts"],
+            ["Apple Silicon with macOS 14 Sonoma or later", "Apache 2.0 license"],
+        )
+        self.assertLessEqual(len(entries[0]["menu_summary"]), 60)
 
     def test_missing_required_and_top_level_errors(self):
         bad_docs: list[tuple[str, Any]] = [
