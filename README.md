@@ -72,23 +72,7 @@ Caliper App runs on Apple Silicon Macs, and Caliper Web runs in a browser. Linux
 
 ## Installation
 
-Packaged releases run on Apple Silicon Macs with macOS 14 Sonoma or later. [Installation](docs/introduction/installation.md) covers every option.
-
-### Install Script
-
-Run this command in a terminal to install the latest release.
-
-```sh
-curl -fsSL https://github.com/sternbild-org/caliper/releases/latest/download/install.sh | sh
-```
-
-The script installs Caliper App and creates a private Python 3.12 environment for Caliper Py. It links the `caliper` command in `~/.local/bin` and adds that directory to `PATH` in `~/.zprofile`. Open Caliper App after the script finishes. If `caliper` is unavailable in the current shell, open a new zsh login shell or run `~/.local/bin/caliper`. Run the script again to upgrade in place.
-
-### Disk Image
-
-Download `Caliper-macos-arm64.dmg` from the [latest release](https://github.com/sternbild-org/caliper/releases/latest). Open the disk image and drag `Caliper.app` to Applications. Open Caliper App. For a fresh install, use **Install** for **caliper Command** and **Set Up** for **Private Python Environment** in **First-Launch Setup**. If you skip a step, complete it later in **Settings** (`⌘,`).
-
-`Caliper.app` and `Caliper-macos-arm64.dmg` carry ad-hoc code signatures. If macOS blocks the first open after a browser download, follow [First Open Without Signing](docs/introduction/installation.md#first-open-without-signing).
+Build Caliper App from a local source checkout. See [Source Build](#source-build) for the commands and [Installation](docs/introduction/installation.md) for the Caliper Py wheel and bundled installer.
 
 ## Quickstart
 
@@ -122,14 +106,15 @@ for epoch in range(10):
 caliper.spin()
 ```
 
-Save the script as `quickstart.py`. If `caliper` is unavailable in this shell, run `export PATH="$HOME/.local/bin:$PATH"` first. The first command below installs PyTorch and torchvision in the private Python environment. The second runs the script in that environment.
+Save the script as `quickstart.py` in the source checkout. After the [native build](#source-build), install Caliper Py with the example dependencies and run the script.
 
 ```sh
-caliper setup examples
-"$(caliper setup --python)" quickstart.py
+uv venv --python 3.12 .venv
+uv pip install --python .venv/bin/python ".[examples]"
+.venv/bin/python quickstart.py
 ```
 
-Open Caliper App and go to Home. Press `F4`, select `quickstart.py` from the list, and press Enter to attach.
+Start `./cmake-build-release/caliper` in a second terminal. On Home, press `F4`, select `quickstart.py`, and press Enter to attach.
 
 The script allows two minutes to attach, the same wait as the [MNIST script in app mode](python/caliper/examples/mnist.py#L452). Training starts when you attach or when the wait ends. On Linux with CUDA or on a CPU-only machine, replace `"mps"` with `"cuda"` or `"cpu"` and call `caliper.serve()`. The views update when Caliper Py publishes new snapshots. See [Script Attachment](docs/python/script-attachment.md) and [Network Streaming](docs/python/network-streaming.md).
 
