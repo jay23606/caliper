@@ -10,6 +10,7 @@ These rules give the plan one fixed form:
 - **Source.** An entry exists only if the user walk in [Product Direction](direction.md#user-walk) or the [architecture properties](../development/system-architecture.md#architecture-properties) have a line for it. Product Direction and the architecture properties change only on the word of the project owner, and agents do not add entries.
 - **Fields.** Every entry section has the same three fields: A Person Can, Source and Done When. The table of [Current Trajectory](#current-trajectory) holds the status, Needs First, Runs Beside and estimate of each entry. Each estimate is labeled as an estimate, and the status is Done, In progress or Not started. An entry that is next or in progress also has a Pull Requests list.
 - **Pull requests.** The Pull Requests list of an entry gives its pull requests in the order of the work, and each item states one result. One item can be a series of pull requests with one module, one file or one command each. A pull request that proves its item wrong changes the list in the same pull request.
+- **Reasons.** An item of this page states its result and the check that proves it. A number on this page is a measurement with its date or an estimate with that label. [Limits, Behaviors and Permissions](../development/code-conventions.md#limits-behaviors-and-permissions) gives the rule for every limit and rule of the repository.
 - **Other work.** Pull requests, tasks and ideas are not plan entries. A pull request or a task links to the entry that it serves, and an idea goes to a GitHub issue.
 - **Done.** Done When is a demo that the project owner judges on the real model, or a check that fails visibly when the result is missing.
 - **Gate and demo.** [Testing](../development/testing.md#local-real-model-gate) gives the real-model gate for each pull request of an entry. Each entry ends with a demo that the project owner judges.
@@ -58,8 +59,9 @@ The source tree moves into the eight layer folders of [System Architecture](../d
 - **Done When.** The folder list on `main` equals the layer table, and the MNIST demo runs as before on the Mac and on the DGX Spark. No test file sits outside a module tests folder, the test folders of Caliper Py and Caliper JS, or the named `tests/` folders.
 - **Pull Requests.**
     1. **Move Preparation.** The move script, its rules file and the path map go to `tools/`. The workflows read the base-commit scripts from the new path first and then from the old path. This page gets the Pull Requests lists.
-    2. **Mechanical Move.** The first commit is the output of the script and nothing else. The second commit holds the code that builds a path from folder names or from its own depth, and the install rules. Merges stop from the last script run to the merge. The proof has four parts: a second script run on the base gives the first commit byte for byte, each preset builds, the list of tests and their results stay the same, and an install into a temporary folder gives the same files.
-    3. **Move Completion.** The path fallback goes. The move script stays for the moves of Enforced Boundaries. A CI check compares the folder list with the layer table, and a second check fails on a test file outside the named folders. [Module Map](../development/module-map.md) and the Migration State section state the new tree.
+    2. **Workflow Time Limits.** Every `timeout-minutes` of a job or a step leaves the workflows, as [Time Limits](../development/ci.md#time-limits) states. The compiler cache saves directly after the build step, so that a later test failure does not discard it. This item comes before the move, because the move changes every source path. Its pull request run, its merge queue run and the next build of `main` thus compile with an empty cache.
+    3. **Mechanical Move.** The first commit is the output of the script and nothing else. The second commit holds the code that builds a path from folder names or from its own depth, and the install rules. Merges stop from the last script run to the merge. The proof has four parts: a second script run on the base gives the first commit byte for byte, each preset builds, the list of tests and their results stay the same, and an install into a temporary folder gives the same files.
+    4. **Move Completion.** The path fallback goes. The move script stays for the moves of Enforced Boundaries. A CI check compares the folder list with the layer table, and a second check fails on a test file outside the named folders. [Module Map](../development/module-map.md) and the Migration State section state the new tree.
 
 ### Enforced Boundaries
 
@@ -85,9 +87,10 @@ Each module gets one test target, and the shared test executable `caliper_tests`
     10. **File Splits.** Each product file and test file over 2,000 lines splits along its current boundaries, with one file per pull request. A split moves code and changes no behavior. These pull requests touch separate files and run side by side.
     11. **Python and Web Boundaries.** The import cycle between `caliper` and `caliper.interp` goes. `web/src` splits, and its public part, Caliper JS, moves into `sdk/`.
     12. **Tools Folders.** `tools/` splits into folders by purpose.
-    13. **Sanitizers on Linux.** The unit suites of the headless layers run under ASan and TSan on Linux runners and become required checks. The Mac sanitizer job keeps the Mac platform files and the Metal backend.
-    14. **Unused Code.** Vulture, knip and the CMake membership check run in CI. A coverage run over the full suite and the real-model acceptance, on the Mac and on Linux, lists the functions that never run. A function goes only when the run of each platform that compiles it shows it unused. Each other function on the list gets a named reason to stay.
-    15. **Empty Baseline Lists.** The last pull request removes the empty lists and the move script, and the checks then have no exceptions. The Migration State section states the result.
+    13. **Workflow and Build Values.** Each number, condition and option in the workflows, the composite actions, the CMake presets and the tools gets its reason beside it, or it goes. Examples are cache sizes, worker counts, path filters and runner versions. One pull request holds one workflow or one tool folder, and each pull request lists the removed values and the reasons of the kept values.
+    14. **Sanitizers on Linux.** The unit suites of the headless layers run under ASan and TSan on Linux runners and become required checks. The Mac sanitizer job keeps the Mac platform files and the Metal backend.
+    15. **Unused Code.** Vulture, knip and the CMake membership check run in CI. A coverage run over the full suite and the real-model acceptance, on the Mac and on Linux, lists the functions that never run. A function goes only when the run of each platform that compiles it shows it unused. Each other function on the list gets a named reason to stay.
+    16. **Empty Baseline Lists.** The last pull request removes the empty lists and the move script, and the checks then have no exceptions. The Migration State section states the result.
 
 ### One Command Path
 
@@ -111,8 +114,9 @@ When a behavior gets a command-level test, the same pull request removes its old
     8. **Teardown.** Teardown becomes commands with job cancellation, and the GPU release waits for the frame boundary.
     9. **Frame Snapshot.** The frame thread publishes one snapshot, and `page.snapshot` reads it. The draw then moves to the snapshot, with one page or panel kind per pull request.
     10. **Generated Command Surfaces.** The command table generates the Caliper API reference, the Caliper MCP tools, the Caliper CLI verbs and the bindings of Caliper Py and Caliper JS. Each generated file has a `--check` step in CI.
-    11. **Old Test Conversion.** Each test that the earlier pull requests did not reach takes its form under the test design, with one module per pull request. The scripted drivers wait for events. Each pull request shortens the baseline lists of the scans.
-    12. **Empty Baseline Lists and Counts.** The last pull request removes the empty lists and reports the new counts on this page.
+    11. **Registered Limits.** Each duration and each size limit in product code moves to `registry/limits.toml` with its source, or it goes. A pattern count on 20 December 2026 found 48 lines with a literal duration in 34 product files. A CI check then fails on a literal duration outside the generated tables.
+    12. **Old Test Conversion.** Each test that the earlier pull requests did not reach takes its form under the test design, with one module per pull request. The scripted drivers wait for events. The limit option of the acceptance drivers, the test limit of the Playwright configuration and the wait factor `CALIPER_TEST_TIMEOUT_SCALE` go. Each pull request shortens the baseline lists of the scans.
+    13. **Empty Baseline Lists and Counts.** The last pull request removes the empty lists and reports the new counts on this page.
 
 ### One Name per Concept
 

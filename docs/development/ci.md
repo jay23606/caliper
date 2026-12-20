@@ -27,19 +27,29 @@ GitHub selects most workflows of a pull request from the changed files. Those wo
 
 Sanitizers runs its scope job on every pull request, and Build on every pull request that is not a draft. Neither runs a native job on draft, docs-only, or site-only pull requests.
 
-Branch protection on `main` requires four checks: `macos`, `asan`, `tsan`, and `windows`. Each of these jobs reports on every pull request that is not a draft. When a scope job finds no native work, the job still reports a result, thus a docs-only pull request is not blocked. A pull request merges through the merge queue only after every other check that ran on it passes. Branch protection does not apply to administrators. [Commits and Pull Requests](code-conventions.md#commits-and-pull-requests) gives the merge rule.
+Branch protection on `main` requires five checks: `macos`, `asan`, `tsan`, `windows`, and `linux`. Each of these jobs reports on every pull request that is not a draft. When a scope job finds no native work, the job still reports a result, thus a docs-only pull request is not blocked. A pull request merges through the merge queue only after every other check that ran on it passes. Branch protection does not apply to administrators. [Commits and Pull Requests](code-conventions.md#commits-and-pull-requests) gives the merge rule.
 
 ## Lane Workflows
 
 [Test Lanes](testing.md#test-lanes) in Testing gives what the merge lane and the nightly lane run. Pull requests and pushes use the merge lane. The nightly workflow, which runs daily at 09:23 UTC and by hand (`workflow_dispatch`), calls the same native and browser workflows with `nightly: true`, and Sanitizers with `stress: true`. Thus both lanes use the same platforms, build options, and dependencies. The nightly workflow selects the nightly tests and the packaged install job.
 
-Steps that run CTest use the job limit, because the CTest entries set `TIMEOUT 0`. The `macos-build` job has a 120-minute limit. The `windows` job has a 150-minute limit.
+[Time Limits](#time-limits) gives the rule for the time limits of jobs and steps.
 
 Hosted macOS runners expose no GPU for PyTorch MPS, thus GPU and MPS acceptance suites can skip for lack of a device. At the end of each native job, `CTest summary` reads the JUnit files of every `ctest` step with `scripts/ctest_summary.py`. The script writes the passed, failed, and `NOT RUN ON THIS RUNNER` table to the CI log and the job summary. It lists each skipped test with its reason and emits one `notice` annotation with those names and reasons. A skipped test never counts as passed there, because the `ctest` line counts skipped tests as passed.
 
 The [local real-model gate](testing.md#local-real-model-gate) of Testing runs outside hosted CI, and Testing gives its rules.
 
 The nightly job uploads parity metrics and failure captures. An owner must inspect each nightly failure before the next merge.
+
+## Time Limits
+
+A time limit in a workflow has one purpose: it ends a job that never ends. It is not a bar for speed, because the time of a job depends on the load of its runner and on the state of the compiler cache. For example, the macOS build with an empty cache took 31 minutes in one run and more than 45 minutes in another run on 20 December 2026. A limit near the usual time thus fails correct changes.
+
+The CI service ends a hosted job after 360 minutes, and the merge queue waits 360 minutes for the required checks. These two values are constraints of the service, and they are the only time limits. A workflow sets no `timeout-minutes` on a job or on a step, and the CTest entries set `TIMEOUT 0`. A job that costs money for each minute can set a limit, with the cost and the measured longest run in a comment beside it. No such job exists today.
+
+A person or an agent can cancel a run whose log shows no progress. A cancellation is a decision with that evidence, and the test that did not end is a defect with its own pull request, as [Limits, Behaviors and Permissions](code-conventions.md#limits-behaviors-and-permissions) states.
+
+The workflows still set limits today: 45 minutes on most steps of the native jobs, and 5 to 150 minutes on jobs. None of these values has a recorded source. [Ordered Layers](../roadmap/plan.md#ordered-layers) is the Plan entry that removes them.
 
 ## Platforms
 
@@ -97,7 +107,7 @@ The account runs five macOS jobs at once. A commit that changes `src/` uses them
 
 [Sanitizers and Thread Safety](testing.md#sanitizers-and-thread-safety) gives the wait factor that `tools/sanitize.sh` sets for sanitizer builds.
 
-The `asan-all` job has a 150-minute limit. Each TSan job has a 120-minute limit. The CPU, GPU, and stress suite steps use the job limit. Some setup, build, and report steps have 45-minute limits. `tools/sanitize.sh` sets sanitizer flags and options, selects suites by label, and limits the worker count.
+`tools/sanitize.sh` sets sanitizer flags and options, selects suites by label, and limits the worker count.
 
 [Sanitizers and Thread Safety](testing.md#sanitizers-and-thread-safety) gives what `tools/sanitizer-suppressions/` can suppress. The `evidence/` folder of `tools/sanitizer-suppressions/` holds programs that reproduce the two causes of a false ThreadSanitizer report on macOS without Caliper. `source-cache` saves only after archive restore, submodule setup, and the build succeed, and `submodule-cache` saves only when the job succeeds.
 
