@@ -263,7 +263,7 @@ class Subscriber(threading.Thread):
 
 
 class App:
-    def __init__(self, url, data, ui):
+    def __init__(self, url, data, ui, *, api_port=0):
         env = {
             **os.environ,
             CALIPER_DATA_DIR: os.path.join(data, "data"),
@@ -274,7 +274,8 @@ class App:
         os.makedirs(env[CALIPER_DATA_DIR])
         os.makedirs(env[CALIPER_USER_INSTRUMENTS_DIR])
         self.data = env[CALIPER_DATA_DIR]
-        self.p = subprocess.Popen([EXE, "--hidden", "--url", url, "--api", "--api-port", "0"], env=env,
+        self.api_port = api_port  # With --api-port 0 the OS selects a free port.
+        self.p = subprocess.Popen([EXE, "--hidden", "--url", url, "--api", "--api-port", str(api_port)], env=env,
                                   stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
         self.lines: list[str] = []
         self.reader = threading.Thread(target=self._read, daemon=True)
@@ -298,6 +299,11 @@ class App:
     def capture(self) -> bytes:
         with open(os.path.join(self.data, "api.json")) as f:
             api = json.load(f)
+        # Caliper App reports its actual listener after bind. Check it before the request.
+        pid, port = api["pid"], api["port"]
+        assert pid == self.p.pid
+        assert port > 0 and self.api_port in (0, port)
+        self.api_port = port
         url = f"http://127.0.0.1:{api['port']}/v0/capture.png?token={api['token']}"
         with urllib.request.urlopen(url, timeout=20) as r:  # hang guard
             assert r.status == 200
@@ -306,11 +312,7 @@ class App:
     def close(self):
         if self.p.poll() is None:
             self.p.terminate()
-            try:
-                self.p.wait(20)  # hang guard
-            except subprocess.TimeoutExpired:
-                self.p.kill()
-        return self.p.returncode
+        return self.p.wait()  # The next app can bind the same port only after this process exits.
 
 
 def keep(name, png):
