@@ -66,6 +66,7 @@ Product code and tests stay small, as property 9 of [System Architecture](system
 - **Size limit.** No product file or test file has more than 2,000 lines. Generated files and third-party files are outside the rule. The rule has no exception list.
 - **Unused code.** Vulture checks Python and knip checks TypeScript for the unused code of property 9. A check confirms that every source file under `src/` belongs to a CMake target.
 - **Repeated code.** jscpd scans product code and tests. Its failure threshold stays at the measured level, thus repeated code cannot grow.
+- **Reach of checks.** A check builds or runs each part that the repository declares. Each CMake preset builds in a CI job. Each test belongs to a lane of [Test Lanes](testing.md#test-lanes) or to the local real-model gate. Each build output names every input file that it copies or reads, thus a changed input builds it again. Each link of the site and the docs resolves in a check. A part that no check reaches gets a check or goes, because nobody knows whether it works.
 
 No check for these rules runs in CI. The Plan entries for these checks are [Enforced Boundaries](../roadmap/plan.md#enforced-boundaries) for unused code and the line count, and [One Name per Concept](../roadmap/plan.md#one-name-per-concept) for jscpd. A change makes no file pass the size limit, adds no unused file and copies no existing code.
 
@@ -74,6 +75,14 @@ No check for these rules runs in CI. The Plan entries for these checks are [Enfo
 Every state change of a workspace or of the app goes through a command, as [Command Path](system-architecture.md#command-path) describes. New code adds no other path. A button, a Luau control, a Caliper API route and an agent tool all submit a command.
 
 New code keeps the thread rules of [Threads and Data Flow](system-architecture.md#threads-and-data-flow). A new background result reaches the frame thread through the command queue or the event stream. Work that the frame thread does not do runs in a job, and the interface shows the progress of the job. [Data Flow and Threads](data-flow-and-threads.md) gives the owner of each thread.
+
+These rules hold for each thing that a second thread, process or test can see:
+
+- **Whole publication.** An object, a file or a state becomes visible in one step, after it is complete. A constructor finishes before its object enters a shared list. A file that a second process reads appears through a write to a new file and a rename, which POSIX defines as one atomic step. A control accepts input only after the draw that shows it complete. The reason is that a reader cannot tell a partial state from a final one.
+- **Completion signal.** A reader waits for the event, the version or the line that marks the state complete. It does not act when the object first appears.
+- **One stated end.** Each run, stream, connection, worker and job has one owner. The owner ends it with one explicit message or state that carries the reason, such as a normal end, a shutdown or an error. The other side never concludes an end from silence, a lost connection or an empty queue. The reason is that a lost connection and a finished run need different reactions. [Wire Protocol](../reference/wire-protocol.md#close-codes) gives the reasons and the close codes of a stream.
+- **Bounded lifetime.** A worker ends when its owner ends it or when its work is complete, and it keeps no owner alive after that.
+- **One mechanism.** One shared helper serves each of these rules in each language. A change that needs such a step uses the helper, or it adds the helper and moves the existing cases to it.
 
 ## Error Handling and Refusal Codes
 

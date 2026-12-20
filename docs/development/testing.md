@@ -27,6 +27,8 @@ These rules apply to every test of the design, and a new or changed test keeps t
 
 - **One behavior.** A test proves one behavior that a person or a format relies on, and its name states that behavior. It survives a refactor. A numeric bound in a test cites its source in a comment.
 - **Events, not time.** A test is deterministic. It waits for the event, output line or published state that proves the behavior. It has no time limit, sleep, retry, frame count or speed check, and it never fails because a computer is slow.
+- **Values from the product.** A test reads each value of its environment from the product: the port that the product reports, the scale of the framebuffer, the path of a created file. It assumes no free port, no display scale, no order of threads and no speed.
+- **Shared waits.** One helper in the support library serves each kind of wait, such as a complete draw at a given version. A test adds no private copy of such a wait.
 - **No timed waits.** The support library offers no wait that takes a time. The only time guard is the job limit of CI.
 - **Shared fixtures.** Shared fixtures live only in `support/` under `tests/`.
 - **No repeats.** No test repeats another test. A new check extends the existing test of its behavior.
