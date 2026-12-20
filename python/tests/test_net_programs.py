@@ -347,21 +347,25 @@ class _Controls:
 
 
 @pytest.fixture
-def port(monkeypatch):
-    # A refusal traceback can keep this port alive after the test. Only servers
-    # belong in the registry, so exclude just this fixture's controls at creation.
-    controls = _Controls()
-    register = NP._ports.add
-
-    def register_server(port):
-        if port.controls is not controls:
-            register(port)
-
-    with monkeypatch.context() as setup:
-        setup.setattr(NP._ports, "add", register_server)
-        port = NP.ProgramsPort(controls)
+def port():
+    port = NP.ProgramsPort(_Controls())
     yield port
     port.close()
+
+
+def test_only_server_program_ports_are_live(port, server):
+    from caliper import _programs
+
+    # A refusal traceback can keep a standalone port alive when a server starts.
+    controls = server.producer.controls
+    live = _programs._controls_ports()
+    assert controls in live
+    assert all(ctl.server.producer.controls is ctl for ctl in live)
+    # The program thread reads the registry directly, without a check for closed ports.
+    assert port not in NP._ports
+    server.close()
+    assert controls.programs not in NP._ports
+    assert controls not in _programs._controls_ports()
 
 
 def test_an_instance_reaches_install_piece_with_its_fields(monkeypatch, port):
