@@ -48,8 +48,9 @@ def log_scene(scene) -> int:
     return 5
 
 
-def attach(url, tmp, name, log):
-    app = App(url, os.path.join(tmp, name), f"where {SCENE}; wait 60; where {SCENE}; wait 400")
+def attach(url, tmp, name, api_port):
+    app = App(url, os.path.join(tmp, name), f"where {SCENE}; wait 60; where {SCENE}; wait 400",
+              api_port=api_port)
     renderer = app.wait_for(lambda l: l.startswith("[renderer] "), 60)  # hang guard
     if renderer is None or "metal" not in renderer:
         app.close()
@@ -104,6 +105,8 @@ def test_the_piece_form_draws_as_the_per_shape_parts(monkeypatch):
             time.sleep(0.05)
 
         frames = {}
+        # The start screen draws the port digits, which affect how ImGui packs the scene labels.
+        api_port = 0  # Let the OS choose once for both captures.
         for name in ("form", "parts"):
             if name == "parts":
                 import legacy_scene_encoder
@@ -113,8 +116,7 @@ def test_the_piece_form_draws_as_the_per_shape_parts(monkeypatch):
                                               batch.path, batch.part, batch.arrays, batch.params,
                                               static=batch.static, state=state, axes=batch.axes)]
                 monkeypatch.setattr(_net_scene.SubQueue, "frames", recorded_frames)
-            log = os.path.join(tmp, f"{name}.log")
-            app, where = attach(s.stream_url, tmp, name, log)
+            app, where = attach(s.stream_url, tmp, name, api_port)
             try:
                 png, area = stable(app, where)
                 keep(f"scene-pieces-{name}.png", png)
@@ -122,6 +124,7 @@ def test_the_piece_form_draws_as_the_per_shape_parts(monkeypatch):
             finally:
                 code = app.close()
             assert code == 0, "\n".join(app.lines[-40:])
+            api_port = app.api_port
         (a, wa), (b, wb) = frames["form"], frames["parts"]
         assert (wa.target_px, wa.distance, wa.azimuth, wa.elevation) == (wb.target_px, wb.distance, wb.azimuth,
                                                                          wb.elevation)
