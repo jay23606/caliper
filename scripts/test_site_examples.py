@@ -60,14 +60,30 @@ class PublicOutputTest(unittest.TestCase):
                 self.assertTrue(has_home_path(value))
                 self.assertTrue(has_home_path(value.replace("\\", "\\\\")))
 
+    def test_prose_after_a_placeholder(self) -> None:
+        examples = {
+            "macOS": "Replace /" + "Users/you with your folder.",
+            "Linux": "see /" + "home/me now",
+            "Windows": "C:" + "\\Users\\you then",
+        }
+        for platform, text in examples.items():
+            with self.subTest(platform=platform):
+                self.assertFalse(has_home_path(text))
+
+    def test_placeholder_does_not_hide_a_later_home_path(self) -> None:
+        prose = "Replace /" + "Users/you with "
+        for root in ("/" + "Users/", "/" + "home/", "C:" + "\\Users\\"):
+            self.assertFalse(has_home_path(prose + root + "you"))
+            self.assertTrue(has_home_path(prose + root + "fixture" + root[-1] + "file"))
+
     def test_generated_text_outside_the_index_has_a_redacted_error(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "index.html").write_text("Page", encoding="utf-8")
-            (root / "data.json").write_text('"/' + 'home/fixture/file"', encoding="utf-8")
+            (root / "private.json").write_text('[\n  "/' + 'home/fixture/file"\n]', encoding="utf-8")
             with self.assertRaises(SystemExit) as error:
                 check_output(root, ("",), "the built site")
-            self.assertTrue(str(error.exception) == "::error::A home path occurs in the built site.")
+            self.assertEqual(str(error.exception), "::error::A home path occurs in the built site, file 2, line 2.")
 
     def test_missing_page_fails_even_if_other_files_exist(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

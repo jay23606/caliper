@@ -1,6 +1,6 @@
 """Check public text before and after the Pages generators run.
 
-Read NUL-terminated commit messages from Git. Report only the input class,
+Read NUL-terminated commit messages from Git. Report positions only,
 because a path, a file name or a generator error can contain private text.
 """
 
@@ -14,11 +14,17 @@ import sys
 
 # A root starts a path, not a component of another path or a variable expansion.
 # Windows also accepts forward slashes. Source and JSON strings double backslashes.
+DRIVE_HOME = r"[a-zA-Z]:[\\/]+(?i:users)[\\/]+"
+ACCOUNT_WORD = r"""[^/\\\s"'<>\x60]+"""
 HOME_PATH = re.compile(
     r"(?<![\w./\\}$~-])(?:file://)?"
-    r"(?:/?[a-zA-Z]:[\\/]+(?i:users)[\\/]+|/(?P<root>Users|home)/)"
-    # A space inside a Windows account must not end a placeholder match.
-    r"""(?P<account>[^/\\\s"'<>\x60]+(?:[ \t]+[^/\\\s"'<>\x60]+)*)"""
+    rf"(?:/?{DRIVE_HOME}|/(?P<root>Users|home)/)"
+    rf"(?P<account>{ACCOUNT_WORD})"
+)
+# Spaces can occur in account names. A separator after more words puts them
+# in the same component. A new drive path starts a separate match.
+ACCOUNT_CONTINUATION = re.compile(
+    rf"(?:[ \t]+(?!{DRIVE_HOME}){ACCOUNT_WORD})+[/\\]"
 )
 
 # Match whole account components. A standalone $HOME has no absolute root.
@@ -59,7 +65,7 @@ def site_text_error(content: str) -> str | None:
 def has_home_path(text: str, path: Path | None = None) -> bool:
     for match in HOME_PATH.finditer(text):
         placeholder = PLACEHOLDERS.get(match["account"])
-        if placeholder is None:
+        if placeholder is None or ACCOUNT_CONTINUATION.match(text, match.end()):
             return True
         root, example = placeholder
         if root is not None and root != match["root"]:
@@ -77,21 +83,23 @@ def check_text(data: bytes, source: str, path: Path | None = None) -> None:
         return
     else:
         text = data.decode("utf-8", errors="replace")
-    if has_home_path(text, path):
-        sys.exit(f"::error::A home path occurs in {source}.")
+    # One-based positions let the author find the line without disclosure in CI.
+    for number, line in enumerate(text.splitlines(), 1):
+        if has_home_path(line, path):
+            sys.exit(f"::error::A home path occurs in {source}, line {number}.")
 
 
 def check_inputs(messages: bytes) -> None:
     if not messages or not messages.endswith(b"\0"):
         raise ValueError
-    for message in messages.removesuffix(b"\0").split(b"\0"):
-        check_text(message, "a commit message")
+    for number, message in enumerate(messages.removesuffix(b"\0").split(b"\0"), 1):
+        check_text(message, f"commit message {number}")
 
     # The index excludes local caches. Only regular files have public file contents.
     records = subprocess.check_output(["git", "ls-files", "--stage", "-z"], stderr=subprocess.DEVNULL)
     if not records.endswith(b"\0"):
         raise ValueError
-    for record in records.removesuffix(b"\0").split(b"\0"):
+    for number, record in enumerate(records.removesuffix(b"\0").split(b"\0"), 1):
         metadata, name = record.split(b"\t", 1)
         mode, _, stage = metadata.split()
         if stage != b"0":
@@ -101,7 +109,7 @@ def check_inputs(messages: bytes) -> None:
         path = Path(os.fsdecode(name))
         if not stat.S_ISREG(path.lstat().st_mode):
             raise ValueError
-        check_text(path.read_bytes(), "a tracked file", path)
+        check_text(path.read_bytes(), f"tracked file {number}", path)
 
 
 def check_output(root: Path, pages: tuple[str, ...], source: str) -> None:
@@ -109,12 +117,15 @@ def check_output(root: Path, pages: tuple[str, ...], source: str) -> None:
     if root.parent.is_symlink() or not stat.S_ISDIR(root.lstat().st_mode):
         raise ValueError
     required = {root / page / "index.html" for page in pages}
+    number = 0
     for folder, dirs, files in root.walk(on_error=raise_error):
         if root == Path("site") and folder == root:
             # Deploy Pages excludes generator inputs and Python bytecode from the site.
             dirs[:] = [d for d in dirs if d not in ("templates", "__pycache__")]
             files = [f for f in files if f not in ("build_lists.py", "build_examples.py")]
-        for name in files:
+        # Directory order varies by file system. Sort both lists for reproducible positions.
+        dirs.sort()
+        for name in sorted(files):
             path = folder / name
             mode = path.lstat().st_mode
             if stat.S_ISLNK(mode):
@@ -124,7 +135,8 @@ def check_output(root: Path, pages: tuple[str, ...], source: str) -> None:
             data = path.read_bytes()
             if data and b"\0" not in data:
                 required.discard(path)
-            check_text(data, source, path)
+            number += 1
+            check_text(data, f"{source}, file {number}", path)
     if required:
         raise ValueError
 

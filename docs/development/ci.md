@@ -32,7 +32,9 @@ Build, Linux, Sanitizers and the web workflow read the scope checker from the ev
 
 The read-only `identity` job uses full history to check each commit between the event base and head. It applies the [identity rule](code-conventions.md#commits-and-pull-requests) to the original author and committer addresses without mailmap aliases. It rejects addresses outside its allow list.
 
-The job rejects absolute contributor home paths in commit messages, tracked text, the built site and the built docs. It accepts exact placeholders in examples. It fails if it cannot read the range, build the pages or check the output. Its errors omit addresses, paths and file contents.
+The job rejects absolute contributor home paths in commit messages, tracked text, the built site and the built docs. It accepts exact placeholders in examples. A space ends a placeholder unless more words form part of the account before a path separator. The job fails if it cannot read the range, build the pages or check the output.
+
+A home path error gives the input, the file or message number and the line number. All counts start at one. For tracked files, use the order of `git ls-files --stage`. For commit messages, use the order of `git log` for the event range. For each build, the check counts regular output files in name order before it visits subfolders in name order. Errors omit addresses, paths and file contents.
 
 Branch protection on `main` requires the six checks `macos`, `asan`, `tsan`, `windows`, `linux` and `identity`. Each of these jobs reports on every pull request that is not a draft. When a scope job finds no native work, the job still reports a result, thus a docs-only pull request is not blocked. A pull request merges through the merge queue only after every other check that ran on it passes. Branch protection does not apply to administrators. [Commits and Pull Requests](code-conventions.md#commits-and-pull-requests) gives the merge rule.
 
