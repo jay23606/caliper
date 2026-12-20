@@ -4,7 +4,7 @@ import path from 'node:path';
 import {
   ORIGIN, PAGE_CANVAS, TOKEN, VIEWS_FILES, canvasPixels, clickCanvas, columnSlot, countColor, f32,
   mockApp, openBlueprint, pageState, panelData, rng, settled, shownPanels, snapshot, tableSlot, tensorSlot,
-  type Json, type MockApp,
+  waitForBlueprintDraw, type Json, type MockApp,
 } from './blueprint-mock.js';
 import { REPO, shotPath } from './util.js';
 import { HOUSE_PIGMENTS, TOKENS } from '../src/render/palette.gen.js';
@@ -448,22 +448,13 @@ test.describe('WebGPU Instrument Page', () => {
     await openBlueprint(page, instrument);
 
     const expectNotices = async (digitCanvas: string, evidence: string) => {
-      const draw = await page.waitForFunction(([blueprintVersion, frameVersion]) => {
-        const stats = (window as unknown as { caliperStats?: { page?: string; error?: string } }).caliperStats;
-        if (stats?.error) throw new Error(stats.error);
-        if (!stats?.page) return false;
-        const state = JSON.parse(stats.page) as Json;
-        // A transition cover has the new snapshot versions but keeps the notices from the last panel draw.
-        if (state.terminalCover) throw new Error(`The instrument cannot draw (${state.loadState}).`);
-        if (state.covered) return false;
-        if (state.blueprintVersion !== blueprintVersion || state.frameVersion !== frameVersion) return false;
-        return [state.panels.draw_pad.notice, state.panels.evidence.notice];
-      }, [answer.result.blueprint_version, answer.result.frame_version], { timeout: 0 });
-      try {
-        expect(await draw.jsonValue()).toEqual([digitCanvas, evidence]);
-      } finally {
-        await draw.dispose();
-      }
+      // An edit can replace the blueprint without a frame payload. Match both versions.
+      const draw = await waitForBlueprintDraw(page, {
+        versions: { blueprint: answer.result.blueprint_version, frame: answer.result.frame_version },
+      });
+      const { draw_pad, evidence: strip } = draw.page.panels;
+      expect([draw_pad.notice, strip.notice]).toEqual([digitCanvas, evidence]);
+      return draw;
     };
     const penNotice = 'run.eval was refused  Reply unavailable.';
     const siblingNotice = 'run.pause was refused  Pause unavailable.';
@@ -493,8 +484,8 @@ test.describe('WebGPU Instrument Page', () => {
     answer = snapshot(instrument, edited, { blueprint_version: 'b3', frame_version: 'f5',
       open_in_app: false, frame: { panels: frame.panels },
     });
-    await expectNotices('', '');
-    expect((await pageState(page)).notOpen).toBe(true);
+    const saved = await expectNotices('', '');
+    expect(saved.notOpen).toBe(true);
   });
 
   test('panel progress draws a determinate bar, shows an error, and clears', async ({ page }) => {
