@@ -29,7 +29,7 @@ The table gives the entries in the order of the work, with the state of each ent
 |---|---|---|---|---|---|
 | 1 | [One Reference](#one-reference) | Done, 20 December 2026 | Nothing | | 1 week |
 | 2 | [Ordered Layers](#ordered-layers) | Not started | One Reference | | 2 weeks |
-| 3 | [Enforced Boundaries](#enforced-boundaries) | Not started | Ordered Layers | One Command Path | 4 weeks |
+| 3 | [Enforced Boundaries](#enforced-boundaries) | Not started | Ordered Layers | One Command Path | 7 weeks |
 | 4 | [One Command Path](#one-command-path) | Not started | Enforced Boundaries. The work starts after the split of the main application file. | The rest of Enforced Boundaries, Remote Run | 5 weeks |
 | 5 | [One Name per Concept](#one-name-per-concept) | Not started | One Command Path | Remote Run | 3 weeks |
 | 6 | [Watch](#watch) | Not started | One Name per Concept | Control from Any Window | 2 weeks |
@@ -39,7 +39,7 @@ The table gives the entries in the order of the work, with the state of each ent
 | 10 | [Remote Run](#remote-run) | Not started | Enforced Boundaries. The final check also needs Control from Any Window. | One Command Path, One Name per Concept | 2 weeks |
 | 11 | [Open a Running Model](#open-a-running-model) | Not started | All other entries | | 1 week |
 
-Each value in the Estimate column is an estimate, not a date. Ordered Layers, Enforced Boundaries, One Command Path and One Name per Concept take 14 weeks in sequence, and about 13 weeks with the overlap (estimate). Thus the trajectory takes about 19 to 20 weeks from the start (estimate).
+Each value in the Estimate column is an estimate, not a date. Ordered Layers, Enforced Boundaries, One Command Path and One Name per Concept take 17 weeks in sequence, and about 16 weeks with the overlap (estimate). Thus the trajectory takes about 22 to 23 weeks from the start (estimate).
 
 ### One Reference
 
@@ -59,29 +59,35 @@ The source tree moves into the eight layer folders of [System Architecture](../d
 - **Pull Requests.**
     1. **Move Preparation.** The move script, its rules file and the path map go to `tools/`. The workflows read the base-commit scripts from the new path first and then from the old path. This page gets the Pull Requests lists.
     2. **Mechanical Move.** The first commit is the output of the script and nothing else. The second commit holds the code that builds a path from folder names or from its own depth, and the install rules. Merges stop from the last script run to the merge. The proof has four parts: a second script run on the base gives the first commit byte for byte, each preset builds, the list of tests and their results stay the same, and an install into a temporary folder gives the same files.
-    3. **Move Completion.** The path fallback and the move script go. A CI check compares the folder list with the layer table, and a second check fails on a test file outside the named folders. [Module Map](../development/module-map.md) and the Migration State section state the new tree.
+    3. **Move Completion.** The path fallback goes. The move script stays for the moves of Enforced Boundaries. A CI check compares the folder list with the layer table, and a second check fails on a test file outside the named folders. [Module Map](../development/module-map.md) and the Migration State section state the new tree.
 
 ### Enforced Boundaries
 
 The tools that [System Architecture](../development/system-architecture.md#layers) names check every include, import and link, and they replace the boundary check scripts of the project. The build fails on a dependency against the layer order. A count on 19 December 2026 found 28 product files and 23 test files with more than 2,000 lines. Parallel work conflicts most often in these files. All of these files split along their current boundaries, and the main application file goes first. Today CMake targets keep the headless builder free of windows and graphics backends, but no tool checks the direction of an include.
 
+GPU code for one vendor moves behind the device adapter interface of [System Architecture](../development/system-architecture.md#device-adapters). Today the graphics layer has one backend for each graphics interface, but the Metal and CUDA memory code sits in the live client, the producer, the renderer and the SDK sources. A count on 20 December 2026 found 854 conditions on an OS or a GPU in 178 shared files. Each condition moves into a platform file, a backend file or an adapter folder.
+
 Each module gets one test target, and the shared test executable `caliper_tests` goes. A coverage run over the full suite and the real-model acceptance lists the functions that never run. Each of these functions goes, or it gets a named reason to stay.
 
-- **A Person Can.** A contributor sees a change with a wrong include, import or link fail in CI before a review.
-- **Source.** Architecture properties 3 and 9.
-- **Done When.** A change with a wrong include fails CI, and the boundary checks pass on every test target. A CI check counts lines and fails on a product or test file over 2,000 lines, and the count on `main` is 0. The headless builder builds and passes its tests with no window. The unit suites run under the sanitizers on Linux, and the Mac sanitizer job covers the Mac platform files and the Metal backend. The three unused-code checks of [Code Conventions](../development/code-conventions.md#file-size-unused-code-and-repeated-code) run in CI and pass.
+- **A Person Can.** A contributor sees a change with a wrong include, import or link fail in CI before a review. A contributor adds a GPU with one adapter folder and one registry row, and edits no shared file.
+- **Source.** Architecture properties 3, 8 and 9.
+- **Done When.** A change with a wrong include fails CI, and the boundary checks pass on every test target. A CI check counts lines and fails on a product or test file over 2,000 lines, and the count on `main` is 0. The headless builder builds and passes its tests with no window. The unit suites run under the sanitizers on Linux, and the Mac sanitizer job covers the Mac platform files and the Metal backend. The three unused-code checks of [Code Conventions](../development/code-conventions.md#file-size-unused-code-and-repeated-code) run in CI and pass. The platform condition check runs in CI, and its count on `main` is 0. The device adapter suite passes for the `metal` and `host` adapters in CI and for the `cuda` adapter on the DGX Spark. A test adapter that exists only in the tests folder registers and passes the suite with no edit to a shared file.
 - **Pull Requests.**
     1. **Application File Split.** A script moves the methods of the main application class into files by task: frame loop, page draw, open, live attachment, API calls and teardown. The frame order stays the same, and a second script run on the base gives the same tree.
-    2. **Boundary Checks with Baseline Lists.** Each layer folder gets a `DEPS` file, and `checkdeps`, `import-linter`, the ESLint rule and the line count run in CI. Each check starts with a baseline list of the present violations by exact path and fails on a new one. Each later pull request shortens a list and never adds to one. A baseline list is migration state, and it ends with this entry.
+    2. **Boundary Checks with Baseline Lists.** Each layer folder gets a `DEPS` file, and `checkdeps`, `import-linter`, the ESLint rule, the line count and the platform condition check run in CI. The platform condition check fails on a preprocessor condition on an OS or a GPU outside the platform folders, the device adapter folders and the graphics backend files. Each check starts with a baseline list of the present violations by exact path and fails on a new one. Each later pull request shortens a list and never adds to one. A baseline list is migration state, and it ends with this entry.
     3. **Upward Include Removal.** `core` gets an interface for the Luau checks that `runtime` implements, and the copy counters of Caliper Py go through the embed C interface. One pull request holds one fix.
     4. **Mutual Module Pairs.** The module pairs that include each other in `app` and in `runtime` get one direction. One pull request holds one layer.
     5. **Narrow Targets and Module Test Targets.** Each layer target links only the layers below it, and each module gets its own test target. The work goes from the lowest layer up, with one pull request per layer. A CI job builds and tests `protocol`, `compute` and `sdk/` with no other layer. The last pull request removes `caliper_tests`.
-    6. **File Splits.** Each product file and test file over 2,000 lines splits along its current boundaries, with one file per pull request. A split moves code and changes no behavior. These pull requests touch separate files and run side by side.
-    7. **Python and Web Boundaries.** The import cycle between `caliper` and `caliper.interp` goes. `web/src` splits, and its public part, Caliper JS, moves into `sdk/`.
-    8. **Tools Folders.** `tools/` splits into folders by purpose.
-    9. **Sanitizers on Linux.** The unit suites of the headless layers run under ASan and TSan on Linux runners and become required checks. The Mac sanitizer job keeps the Mac platform files and the Metal backend.
-    10. **Unused Code.** Vulture, knip and the CMake membership check run in CI. A coverage run over the full suite and the real-model acceptance, on the Mac and on Linux, lists the functions that never run. A function goes only when the run of each platform that compiles it shows it unused. Each other function on the list gets a named reason to stay.
-    11. **Empty Baseline Lists.** The last pull request removes the empty lists, and the checks then have no exceptions. The Migration State section states the result.
+    6. **Device Adapter Interface.** `compute` gets the `DeviceAdapter` interface, the registry, `registry/devices.toml` with its generated kind tables, the `host` adapter and the conformance suite. The interface sits below the public `CaliperTensor` and its `CaliperDeviceKind`, which keep their form. The neutral description of external memory moves below the graphics layer, and the snapshot of a live view carries it in place of a Metal buffer. An inventory in this pull request lists each call that differs by vendor and the interface part that takes it.
+    7. **Metal and CUDA Adapters.** The Metal memory code and the CUDA memory code move into `src/compute/device/metal/` and `src/compute/device/cuda/`, with one adapter per pull request. The sources are the device queries, the live client, the tensor bridge, the producer, the CUDA driver table, the CUDA storage and pool, the CUDA kernels and the Vulkan slot import. The tensor bridge, the live client and the producer select an adapter by the device kind, with no condition. The memory budget of `protocol` takes its device figure as a value, so that `protocol` includes no GPU header. The live views draw the same pixels, and the copy counters of the real-model acceptance stay the same.
+    8. **Device Kinds in Caliper Py.** One Python module maps a tensor to its device kind through the DLPack protocol and asks the native registry for the capabilities. The other modules of Caliper Py and Caliper C++ name no device kind, and a lint rule holds this.
+    9. **Platform Conditions.** Each shared file loses its conditions on an OS. The code for one OS moves to a file with the OS in its name in a platform folder, and CMake selects the file. One pull request holds one module, and these pull requests run side by side.
+    10. **File Splits.** Each product file and test file over 2,000 lines splits along its current boundaries, with one file per pull request. A split moves code and changes no behavior. These pull requests touch separate files and run side by side.
+    11. **Python and Web Boundaries.** The import cycle between `caliper` and `caliper.interp` goes. `web/src` splits, and its public part, Caliper JS, moves into `sdk/`.
+    12. **Tools Folders.** `tools/` splits into folders by purpose.
+    13. **Sanitizers on Linux.** The unit suites of the headless layers run under ASan and TSan on Linux runners and become required checks. The Mac sanitizer job keeps the Mac platform files and the Metal backend.
+    14. **Unused Code.** Vulture, knip and the CMake membership check run in CI. A coverage run over the full suite and the real-model acceptance, on the Mac and on Linux, lists the functions that never run. A function goes only when the run of each platform that compiles it shows it unused. Each other function on the list gets a named reason to stay.
+    15. **Empty Baseline Lists.** The last pull request removes the empty lists and the move script, and the checks then have no exceptions. The Migration State section states the result.
 
 ### One Command Path
 
