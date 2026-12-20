@@ -148,8 +148,7 @@ void require_main_thread(const char* what) {
                                  " must be called from the main thread (AppKit/GLFW)");
 }
 
-// UI contexts use thread-local bindings. The core owns the contexts, and the
-// render thread borrows them until stop_render_thread() joins it.
+// The core owns the UI contexts. Each frame thread needs its own bindings.
 struct UiContexts {
     ImGuiContext* imgui = nullptr;
     ImPlotContext* implot = nullptr;
@@ -700,6 +699,7 @@ public:
         const double t0 = now_ms();
         on_render_thread([&] {
             @autoreleasepool {
+                ScopedUiContexts contexts(ui_contexts_);  // Offscreen hooks can run on an autograd worker.
                 caliper_core_frame(core_);
             }
             if (!rendering_.load()) settle_prev_claims();
@@ -919,6 +919,7 @@ public:
                 claims_[name].taking = slot;
             }
             @autoreleasepool {
+                ScopedUiContexts contexts(ui_contexts_);  // settle_sync can draw to retire a previous read.
                 settle_sync(name);
                 s.flags |= CALIPER_LIVE_APPLY_WAIT_GPU;   // the test mode: reads retired on return
                 const bool adopted = adopts(s), retired = earlier_reads_retired(s);

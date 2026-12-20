@@ -115,6 +115,29 @@ def test_watch_is_free_when_nothing_is_attached():
         caliper.offscreen(256, 256)
 
 
+@pytest.mark.gpu
+@pytest.mark.parametrize("device", DEVICES)
+def test_watch_draws_the_gradient_from_a_worker(device):
+    from concurrent.futures import ThreadPoolExecutor
+
+    # Only the gradient can draw on this fresh canvas. Its two values give
+    # the two ends of the color scale, independent of the initial weights.
+    layer = nn.Linear(2, 1, bias=False, device=device)
+    sample = torch.tensor([[-1., 1.]], device=device)
+    caliper.offscreen()
+    try:
+        with caliper.watch(layer, activations=False, gradients=True, groups=False):
+            loss = layer(sample).sum()
+            with ThreadPoolExecutor(max_workers=1) as worker:
+                worker.submit(loss.backward).result()
+        # Read the hook's frame without a redraw on the main thread.
+        pixels = caliper.read_pixels()
+        for color in caliper.view_readback("linear.weight.grad")[0]:
+            assert (pixels == color).all(axis=-1).any()
+    finally:
+        caliper.close()
+
+
 # ---------------------------------------------------------------------------
 # caliper.watch(model, optimizer)
 # ---------------------------------------------------------------------------
