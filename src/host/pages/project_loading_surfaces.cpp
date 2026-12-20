@@ -245,7 +245,17 @@ ProjectLoading::InstrumentDraw ProjectLoading::draw_instrument(BlueprintRuntime&
     runtime.draw(area, look);
     const bool waiting = loading.gate() && !loading.gate()->complete();
     if (waiting) runtime.collect_loading_sources();
-    if (runtime.page_covered() || (group_panel_loading && waiting)) {
+    // A browser slice can yield before publication, and a texture can still await upload
+    // with every source ready. Only visible panels take part in the replacement draw.
+    const auto pending_ui = [&] {
+        for (const auto& [id, rect] : runtime.last_draw_links().panel_content_rects) {
+            const auto ui = runtime.ui_panel_output(id);
+            // An unmarked retained frame is complete while newer data arrives.
+            if (ui && (ui->held_mark || (ui->loading && !ui->kept_last_good_frame))) return true;
+        }
+        return false;
+    };
+    if (runtime.page_covered() || (group_panel_loading && (waiting || pending_ui()))) {
         const caliper::LoadStage stage =
             loading.stage().value_or(caliper::LoadStage{caliper::LoadStageId::frame, "Waiting for the first frame"});
         const LoadSurface surface = report(stage, facts, status);
