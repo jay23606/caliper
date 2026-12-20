@@ -356,7 +356,8 @@ def test_managed_shutdown_without_a_complete_stop(tmp_path, runs, mode, end):
     script = TRAIN_SETUP + f"""
 from caliper import _managed as M
 
-opt.step()
+# The first checkpoint publishes 'running' before it serves actions. A stop there
+# would bypass the fault below. Queue the action before the only checkpoint.
 with caliper._CTL.cond:
     caliper._CTL.cond.wait_for(lambda: caliper._CTL.actions[{action!r}].queued)
 
@@ -378,7 +379,7 @@ M.current().exit()  # Only the checkpoint without a stop returns from opt.step()
     r = Run(tmp_path, script, end, mode)
     runs.append(r)
 
-    _, done = _act(r.link(), action, shutdown=True)
+    _, done = _act(r.link(), action, C.RUN_NONE, shutdown=True)
     assert done.status == "ok"
     assert r.proc.wait() == 0
 
