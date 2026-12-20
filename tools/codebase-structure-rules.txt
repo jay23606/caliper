@@ -38,6 +38,7 @@ file	tests/draw_parity/frustum_fixture.h	tests/support/draw_parity/frustum_fixtu
 file	tests/draw_parity/image_fixture.h	tests/support/draw_parity/image_fixture.h
 file	tests/draw_parity/line_fixtures.h	tests/support/draw_parity/line_fixtures.h
 file	tests/draw_parity/parity_fixture.h	tests/support/draw_parity/parity_fixture.h
+file	tests/draw_parity/serve_fixture.py	tests/support/draw_parity/serve_fixture.py
 file	tests/draw_parity/surface_fixture.h	tests/support/draw_parity/surface_fixture.h
 file	tests/embed_c_check.c	tests/install/embed_c_check.c
 file	tests/gfx/example_draw.h	tests/support/gfx/example_draw.h
@@ -52,6 +53,7 @@ file	tests/gfx/vulkan_slot.py	tests/acceptance/gfx/vulkan_slot.py
 file	tests/glfw_background.h	tests/support/glfw_background.h
 file	tests/gpu_skip.h	tests/support/gpu_skip.h
 file	tests/headless_landing_ui.h	tests/support/headless_landing_ui.h
+file	tests/headless/test_harness.py	tests/interface/headless/test_harness.py
 file	tests/interp_pieces/dense_cells.h	tests/support/interp_pieces/dense_cells.h
 file	tests/interp_pieces/exposure.h	tests/support/interp_pieces/exposure.h
 file	tests/interp_pieces/pieces.h	tests/support/interp_pieces/pieces.h
@@ -177,7 +179,6 @@ file	tools/shaders/test_generate.py	tests/commands/tools/test_generate.py
 
 # Test folders in order from specific to general.
 prefix	tests/gfx/references/	tests/support/gfx/references/
-prefix	tests/headless/mock_widget/	tests/support/headless/mock_widget/
 prefix	tests/acceptance/	tests/acceptance/
 prefix	tests/arrows_match/	tests/interface/arrows_match/
 prefix	tests/boxes_match/	tests/interface/boxes_match/
@@ -190,7 +191,7 @@ prefix	tests/frustum_match/	tests/interface/frustum_match/
 prefix	tests/gallery/	tests/support/gallery/
 prefix	tests/gfx/	tests/interface/gfx/
 prefix	tests/gpu_programs/	tests/acceptance/gpu_programs/
-prefix	tests/headless/	tests/interface/headless/
+prefix	tests/headless/	tests/support/headless/
 prefix	tests/hosted_runs/	tests/acceptance/hosted_runs/
 prefix	tests/hub/	tests/commands/hub/
 prefix	tests/image_match/	tests/interface/image_match/

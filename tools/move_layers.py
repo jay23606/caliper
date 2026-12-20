@@ -29,6 +29,10 @@ INCLUDE_ROOTS = (
 SOURCE_ROOTS = {"src/host", "src/builder/include", "src/builder/include/caliper_builder"}
 BASE_WORKFLOWS = {f".github/workflows/{name}.yml" for name in ("build", "linux", "sanitizers", "web")}
 SOURCE_SUFFIXES = {".c", ".cc", ".cpp", ".cxx", ".cu", ".h", ".hh", ".hpp", ".inc", ".m", ".mm"}
+BINARY_SUFFIXES = {
+    ".bin", ".calrec", ".jpg", ".mp4", ".npy", ".npz", ".png", ".safetensors",
+    ".ttf", ".webm", ".webp", ".woff", ".woff2",
+}
 INCLUDE = re.compile(r'(^[ \t]*#[ \t]*(?:include|import)[ \t]*)(?:"([^"\n]+)"|<([^>\n]+)>)', re.M)
 # Match paths without consuming URL schemes, variables or anchors.
 PATH = re.compile(r'(?<![\w./@%+~-])(?:/?[\w.@%+~*-]+/)*[\w.@%+~*-]+/?')
@@ -45,6 +49,7 @@ REPO_LINK = re.compile(r'(https://github\.com/sternbild-org/caliper/(?:blob|tree
 GENERATED_INCLUDE = re.compile(r'(\#include[ \t]+)"(gfx/[^"\n]+)"')
 PRIVATE_MODULE = re.compile(r'(?<![\w.])caliper\.(?:agent\.widget|_launch_stages|_controls_spec)\b')
 PYTHON_BINDING = re.compile(r'\b_(?:launch_stages|controls_spec)\b')
+TEST_MODULE = re.compile(r'(?<![\w.])(?:tests|scripts)(?:\.[a-zA-Z_]\w*)+')
 SDIST = re.compile(r'^sdist\.include[ \t]*=[ \t]*\[.*?^\]', re.M | re.S)
 WHEEL_PACKAGES = re.compile(r'^wheel\.packages[ \t]*=.*$', re.M)
 
@@ -471,6 +476,12 @@ class References:
         for match in REPO_LINK.finditer(text):
             special.append((match.start(), match.end(),
                             match[1] + self.literal(match[2], old)))
+        if old.endswith((".py", ".md", ".yml")):
+            for match in TEST_MODULE.finditer(text):
+                module = match[0].replace(".", "/")
+                if module + ".py" in self.files:
+                    target = self.files[module + ".py"][:-3].replace("/", ".")
+                    special.append((match.start(), match.end(), target))
         if old.endswith((".md", ".html", ".yml")):
             for match in MARKDOWN_LINK.finditer(text):
                 if ":" not in match[2]:
@@ -540,7 +551,8 @@ def apply(entries, mapping, rules):
     refs = References(mapping, rules)
     changes = {}
     for old, new in mapping.items():
-        if entries[old] not in {"100644", "100755"} or old in MOVE_FILES or old.startswith("third_party/"):
+        if (entries[old] not in {"100644", "100755"} or old in MOVE_FILES or
+                old.startswith("third_party/") or Path(old).suffix.lower() in BINARY_SUFFIXES):
             continue
         original = Path(old).read_bytes()
         if any(byte < 32 and byte not in b"\t\r\n\f" for byte in original):
