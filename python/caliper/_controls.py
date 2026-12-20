@@ -155,8 +155,11 @@ class _Timers:
     def _run(self) -> None:
         while True:
             with self._cond:
-                while not self._heap or self._heap[0][0] > time.monotonic():
-                    wait = None if not self._heap else self._heap[0][0] - time.monotonic()
+                if not self._heap:
+                    # Retire under the same lock as at() so a new timer cannot lose its worker.
+                    self._thread = None
+                    return
+                while (wait := self._heap[0][0] - time.monotonic()) > 0:
                     self._cond.wait(wait)
                 _, _, fn, args = heapq.heappop(self._heap)
             try:

@@ -589,6 +589,54 @@ def test_step_from_running_pauses_after_that_many_checkpoints(ctl, fast):
         assert loop.count - before_count == 3            # 3 returned; the 4th paused in step()
 
 
+def test_run_report_worker_retires_and_restarts(ctl, monkeypatch):
+    # Make each report due at its checkpoint without a wall clock wait.
+    monkeypatch.setattr(C, "RUN_REPORT_S", 0)
+    transport = Fake()
+    ctl.attach(transport)
+
+    def report_step():
+        # Hold the queue lock until we have the worker, even if it exits at once.
+        with ctl._timers._cond:
+            ctl.step()
+            worker = ctl._timers._thread
+        worker.join()
+        assert ctl._timers._thread is None
+        assert ctl._report_due
+        return worker
+
+    first = report_step()
+    second = report_step()
+    assert second is not first
+    assert [m["run"]["step"] for m in transport.controls()] == [1, 2]
+
+
+def test_timer_worker_keeps_work_added_during_the_last_callback(ctl):
+    started = threading.Event()
+    release = threading.Event()
+    calls = []
+
+    def first():
+        started.set()
+        release.wait()
+        calls.append("first")
+
+    ctl._timers.at(time.monotonic(), first)
+    started.wait()
+    worker = ctl._timers._thread
+    try:
+        # The queue is empty, but the first callback still owns the worker.
+        due = time.monotonic()
+        ctl._timers.at(due, calls.append, "second")
+        ctl._timers.at(due, calls.append, "third")
+        assert ctl._timers._thread is worker
+    finally:
+        release.set()
+    worker.join()
+    assert calls == ["first", "second", "third"]
+    assert ctl._timers._thread is None
+
+
 def test_a_running_run_reports_the_step_of_its_latest_checkpoint(ctl, timers, fast):
     # The run.step of an app attached to a watched script stayed at 1 while the script
     # was past step 50: CONTROLS went out only when the run state changed.
