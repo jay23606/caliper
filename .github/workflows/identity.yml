@@ -3,6 +3,9 @@ name: Identity
 on:
   pull_request:
   merge_group:
+  # Check the final commit range that reaches the public branch.
+  push:
+    branches: [main]
 
 permissions:
   contents: read
@@ -10,17 +13,19 @@ permissions:
 jobs:
   identity:
     runs-on: ubuntu-latest
+    # The merge ref can contain a synthetic commit. Use the event endpoints for history.
+    env:
+      BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || (github.event_name == 'push' && github.event.before) }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha || (github.event_name == 'push' && github.event.after) }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           persist-credentials: false
       - name: Verify commit identities
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
         run: |
-          python3 - <<'PY'
+          # Ignore checkout modules when Python imports the standard library.
+          python3 -I -B - <<'PY'
           import os
           import re
           import subprocess
@@ -66,3 +71,36 @@ jobs:
           if any(not allowed(email) for email in emails):
               sys.exit("::error::The event range contains a disallowed commit identity.")
           PY
+      # The check uses Path.walk and the docs toolchain uses Python 3.12.
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Install documentation dependencies
+        # Only the verified base can select packages for the build.
+        run: |
+          python -I -B - <<'PY'
+          import os
+          import subprocess
+          import sys
+          import tomllib
+
+          try:
+              manifest = subprocess.check_output(
+                  ["git", "--no-replace-objects", "show", os.environ["BASE_SHA"] + ":pyproject.toml"],
+                  stderr=subprocess.DEVNULL,
+              )
+              deps = tomllib.loads(manifest.decode())["project"]["optional-dependencies"]["docs"]
+              if not deps:
+                  raise ValueError
+              subprocess.run([sys.executable, "-I", "-m", "pip", "install", *deps], check=True,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+          except (KeyError, OSError, ValueError, TypeError, subprocess.CalledProcessError):
+              sys.exit("::error::Cannot install the documentation dependencies.")
+          PY
+      - name: Check public output
+        # Bash pipefail covers a failed history read. Pair each full ID with its raw message and
+        # keep the runner environment and workflow commands out of the build.
+        shell: bash
+        run: |
+          git --no-replace-objects log -z --format=%H%x00%B "$BASE_SHA..$HEAD_SHA" -- 2>/dev/null |
+            env -i PATH="$PATH" HOME="$RUNNER_TEMP" TMPDIR="$RUNNER_TEMP" python -I -B scripts/check_public_output.py

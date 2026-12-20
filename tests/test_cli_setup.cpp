@@ -339,8 +339,8 @@ TEST_CASE("cli setup: find_bundled_installer, install command builders, and chan
           "~/.zprofile.");
 
     SetupEnvironmentState win_st;
-    win_st.home_dir = "C:\\Users\\Alice";
-    win_st.runtime_dir = "C:\\Users\\Alice\\AppData\\Roaming\\Caliper";
+    win_st.home_dir = "C:\\Users\\you";
+    win_st.runtime_dir = win_st.home_dir + "\\AppData\\Roaming\\Caliper";
     CHECK(runtime_setup_change_summary(win_st) ==
           "Creates a Python 3.12 environment in ~\\AppData\\Roaming\\Caliper\\venv with Caliper Py and "
           "Caliper AI.");

@@ -4081,7 +4081,7 @@ private:
         if (path.compare(0, h.size(), h) != 0) return path;
         if (path.size() == h.size()) return "~";
         const char next = path[h.size()];
-        if (next != '/' && next != '\\') return path;   // "/Users/namex" is not home
+        if (next != '/' && next != '\\') return path;   // A sibling can share the home folder prefix.
         return "~" + path.substr(h.size());
     }
 

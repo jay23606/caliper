@@ -2,14 +2,15 @@
 
 from __future__ import annotations
 
+from contextlib import chdir
 import importlib.util
-import re
 import subprocess
 import sys
 import tempfile
 import unittest
 from html.parser import HTMLParser
 from pathlib import Path
+from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parent
 REPO_ROOT = HERE.parent
@@ -18,11 +19,7 @@ if str(HERE) not in sys.path:
 
 import registry_demos
 import registry_examples
-
-ALLOWED_ORG_TOKEN = "former-owner"
-OWNER_PREFIX = ALLOWED_ORG_TOKEN[:5]
-EMAIL_SCHEME_RE = re.compile(r"mail" + r"to:", re.IGNORECASE)
-EMAIL_ADDR_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
+from check_public_output import check_inputs, check_output, file_name, has_home_path, site_text_error
 
 COMMIT_A = "1111111111111111111111111111111111111111"
 COMMIT_B = "2222222222222222222222222222222222222222"
@@ -56,23 +53,137 @@ class _LinkAndImageCollector(HTMLParser):
             self.images.append(attr_map)
 
 
+class PublicOutputTest(unittest.TestCase):
+    def test_home_paths_in_public_text(self) -> None:
+        for root in ("/" + "Users/", "/" + "home/", "D:" + "\\Users\\", "c:" + "/users/"):
+            self.assertFalse(has_home_path(root + "you" + root[-1]))
+            for account in ("fixture", "you-extra", "you.name", "you2", "you.",
+                            "fixture extra", "you-extra two words"):
+                value = root + account + root[-1] + "file"
+                self.assertTrue(has_home_path(value))
+                self.assertTrue(has_home_path(value.replace("\\", "\\\\")))
+            # An exact placeholder can precede a relative path. On Windows
+            # the same text can also name a profile with spaces.
+            for words in ("you extra", "you two words"):
+                value = root + words + root[-1] + "file"
+                self.assertFalse(has_home_path(value))
+                self.assertFalse(has_home_path(value.replace("\\", "\\\\")))
+
+    def test_relative_paths_after_a_placeholder(self) -> None:
+        examples = (
+            "Clone into /" + "Users/you and open docs/index.md.",
+            "Put the file in /" + "home/me and run tools/setup.sh",
+            "Copy /" + "Users/you then edit src/app.cpp",
+            "C:" + r"\Users\you then edit src\app.cpp",
+            "C:/" + "Users/you and open docs/index.md.",
+            "See /" + "home/me docs/index.md",
+        )
+        for text in examples:
+            with self.subTest(text=text):
+                self.assertFalse(has_home_path(text))
+                self.assertTrue(has_home_path(text + " See /" + "home/fixture/file"))
+
+    def test_home_paths_in_link_labels_and_destinations(self) -> None:
+        label = "Use [/" + "Users/you]"
+        for target in ("docs/index.md", "https://example.org/"):
+            with self.subTest(target=target):
+                link = f"{label}({target})"
+                self.assertFalse(has_home_path(link))
+                self.assertTrue(has_home_path(link + " then /" + "home/fixture/file"))
+        self.assertTrue(has_home_path("Use [/" + "Users/you-extra](docs/index.md)"))
+        self.assertTrue(has_home_path(label + "(/" + "home/fixture/file)"))
+        self.assertTrue(has_home_path(label + "(C:" + r"\Users\fixture\file)"))
+        self.assertTrue(has_home_path("Use /" + "Users/you](longer/file"))
+
+    def test_prose_after_a_placeholder(self) -> None:
+        examples = {
+            "macOS": "Replace /" + "Users/you with your folder.",
+            "Linux": "see /" + "home/me now",
+            "Windows": "C:" + "\\Users\\you then",
+            "punctuation": "Use (/" + "Users/you), then /" + "home/me.",
+            "adjacent": "See /" + "home/me,/" + "Users/you!",
+            "drive": "See /" + "home/me;C:" + "\\Users\\you.",
+            "relative": "After /" + "home/me, see docs/guide.",
+            "link": "See /" + "home/me and [the guide](https://example.org/).",
+        }
+        for platform, text in examples.items():
+            with self.subTest(platform=platform):
+                self.assertFalse(has_home_path(text))
+
+    def test_placeholder_does_not_hide_a_later_home_path(self) -> None:
+        prose = "Replace /" + "Users/you with "
+        for root in ("/" + "Users/", "/" + "home/", "C:" + "\\Users\\"):
+            self.assertFalse(has_home_path(prose + root + "you"))
+            self.assertTrue(has_home_path(prose + root + "fixture" + root[-1] + "file"))
+            self.assertFalse(has_home_path(root + "you, " + root + "you extra" + root[-1] + "file"))
+            self.assertTrue(has_home_path(root + "you, " + root + "fixture extra" + root[-1] + "file"))
+
+    def test_virtual_home_only_in_the_published_wasm_loader(self) -> None:
+        loader = Path("build/wiki-site/assets/caliper-replay/wasm/caliper-views.js")
+        value = "/" + "home/web_user"
+        self.assertFalse(has_home_path(value, loader))
+        self.assertTrue(has_home_path(value))
+        self.assertTrue(has_home_path(value, loader.with_name("other.js")))
+        self.assertTrue(has_home_path(value, Path("site") / loader.name))
+        self.assertTrue(has_home_path(value + "2", loader))
+        self.assertTrue(has_home_path("/" + "Users/web_user", loader))
+
+    def test_tracked_file_error_names_the_relative_path_and_line(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp, chdir(tmp):
+            Path("notes").mkdir()
+            Path("notes/example file").write_bytes(b"first\r\n\r\n/" + b"home/fixture/file")
+            record = b"100644 " + COMMIT_A.encode() + b" 0\tnotes/example file\0"
+            with patch.object(subprocess, "check_output", return_value=record), self.assertRaises(SystemExit) as error:
+                check_inputs(COMMIT_B.encode() + b"\0subject\n\0")
+            self.assertEqual(str(error.exception),
+                             '::error::A home path occurs in tracked file "notes/example file", line 3.')
+
+    def test_generated_file_errors_use_the_output_folder_as_the_root(self) -> None:
+        for source in ("the built site", "the built docs"):
+            with self.subTest(source=source), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                (root / "index.html").write_text("Page", encoding="utf-8")
+                (root / "assets").mkdir()
+                (root / "assets/data.json").write_bytes(b'[\n  "/' + b'home/fixture/file"\n]')
+                with self.assertRaises(SystemExit) as error:
+                    check_output(root, ("",), source)
+                self.assertEqual(str(error.exception),
+                                 f'::error::A home path occurs in {source}, file "assets/data.json", line 2.')
+
+    def test_message_error_names_the_earlier_commit_and_body_line(self) -> None:
+        messages = (COMMIT_B.encode() + b"\0clean tip\n\0" +
+                    COMMIT_A.encode() + b"\0subject\n\nbody\n/" + b"home/fixture/file\n\0")
+        with self.assertRaises(SystemExit) as error:
+            check_inputs(messages)
+        self.assertEqual(str(error.exception), f"::error::A home path occurs in commit {COMMIT_A}, line 4.")
+
+    def test_untrusted_names_cannot_issue_runner_commands(self) -> None:
+        name = Path("notes/line\r\n::notice::%0A##[warning]file")
+        self.assertEqual(file_name(name),
+                         r'"notes/line\r\n\u003a\u003anotice\u003a\u003a\u00250A\u0023\u0023[warning]file"')
+        self.assertEqual(file_name(Path("notes/Users") / "fixture/folder/file"), '"notes/<redacted>/file"')
+        self.assertEqual(file_name(Path("notes/id" + "@host/key=value")), '"notes/<redacted>/<redacted>"')
+
+    def test_incomplete_or_invalid_commit_records_fail(self) -> None:
+        for data in (b"", b"bad\0body\0", COMMIT_A.encode() + b"\0", COMMIT_A.encode() + b"\0body"):
+            with self.assertRaises(ValueError):
+                check_inputs(data)
+
+    def test_missing_page_fails_even_if_other_files_exist(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "index.html").write_text("Page", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                check_output(root, ("", "examples"), "the built site")
+
+    def test_relative_paths_and_variables(self) -> None:
+        for text in ("$HOME/file", "sample/home/file", "https://example.org/home/file"):
+            self.assertFalse(has_home_path(text))
+
+
 class SiteExamplesGeneratorTest(unittest.TestCase):
     def _assert_clean_public_text(self, content: str, label: str) -> None:
-        scrubbed = content.replace(ALLOWED_ORG_TOKEN, "")
-        self.assertNotIn(
-            OWNER_PREFIX.lower(),
-            scrubbed.lower(),
-            f"{label} contains disallowed owner name outside exact {ALLOWED_ORG_TOKEN}",
-        )
-        self.assertIsNone(
-            EMAIL_SCHEME_RE.search(content),
-            f"{label} must not contain email links",
-        )
-        self.assertIsNone(
-            EMAIL_ADDR_RE.search(content),
-            f"{label} must not contain email addresses",
-        )
-        self.assertNotIn("\u00a9", content, f"{label} must not contain personal copyright line")
+        self.assertIsNone(site_text_error(content), f"{label} has an unexpected owner or personal details.")
 
     def test_live_repo_build_and_rendered_fields(self) -> None:
         entries = registry_examples.load_examples(REPO_ROOT)
@@ -141,7 +252,7 @@ class SiteExamplesGeneratorTest(unittest.TestCase):
         self.assertIn("../docs/examples/circuit-trace/", collector.links)
         self.assertIn("../docs/examples/mnist/", collector.links)
 
-    def test_no_personal_contact_or_lowercase_org_in_template_and_output(self) -> None:
+    def test_public_links_and_contact_details_in_template_and_output(self) -> None:
         template_path = REPO_ROOT / "site" / "templates" / "examples.html"
         template_text = template_path.read_text(encoding="utf-8")
         self._assert_clean_public_text(template_text, "site/templates/examples.html")
@@ -164,6 +275,13 @@ class SiteExamplesGeneratorTest(unittest.TestCase):
             rendered = out_html.read_text(encoding="utf-8")
 
         self._assert_clean_public_text(rendered, "generated site/examples/index.html")
+
+    def test_only_project_links_pass_the_site_owner_check(self) -> None:
+        for host in ("github.com/{}", "{}.github.io"):
+            link = '<a href="https://' + host + '/caliper/">Link</a>'
+            self.assertIsNone(site_text_error(link.format("sternbild-org")))
+            for other in ("example", "sternbild-org-extra", "other-sternbild-org"):
+                self.assertIsNotNone(site_text_error(link.format(other)))
 
     def test_multi_entry_html_escaping_retired_skip_and_non_site_poster_copy(self) -> None:
         toml_text = f"""\
