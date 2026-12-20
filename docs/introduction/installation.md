@@ -31,7 +31,7 @@ On first open, Caliper App checks for the `caliper` command and the private Pyth
 - **`caliper` Command:** Links `~/.local/bin/caliper` to `Caliper.app/Contents/MacOS/caliper` and adds `~/.local/bin` to `PATH` in `~/.zprofile`. Plain text states each change before you confirm it.
 - **Private Python Environment:** Creates a managed virtual environment for Python 3.12 in `~/Library/Application Support/Caliper/venv/` with `uv`, Caliper Py, and Caliper AI. It then offers optional Python features (**PyTorch**, **Examples**, **Interpretability**, and **Notebook Widgets**).
 
-You can skip either step on first open and run it later in **Settings** (**⌘,**). Both steps run the bundled installer at `Caliper.app/Contents/Resources/install.sh` with `--cli-only` or `--runtime-only`, and use the wheel and dependency locks from the local package.
+You can skip either step on first open and run it later in **Settings** (**⌘,**). Both steps call `Caliper.app/Contents/Resources/install.sh`. The `--cli-only` option links the command. The `--runtime-only` option uses the wheel and dependency locks from the local package.
 
 ### Install Script
 
