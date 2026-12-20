@@ -122,6 +122,8 @@ A new command adds one row to the command table and one handler in the `core` mo
 
 The source tree today predates the layers, and this section states the distance to the target. Code sits in `src/host/` (Caliper App and its runtime), `src/builder/` (the headless builder) and `src/main.cpp`. The interfaces for other code sit in `python/`, `cpp/`, `include/` and `sdk/`. Each pull request that changes the state changes this section.
 
+The move script, rules and index map are in `tools/`. The map gives the destination of each tracked path. The current checkout still uses the folders in the table below. [Ordered Layers](../roadmap/plan.md#ordered-layers) gives the sequence of changes.
+
 When the folder of its target layer does not exist, new code goes into the current folder that maps to that layer. It follows the dependency direction of the target, and it adds no include against that direction. For example, new code under `src/builder/` adds no include from `src/host/`.
 
 | Folder Today | Target |
