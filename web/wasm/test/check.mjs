@@ -26,9 +26,8 @@
 // the canvas for S seconds (a points view orbits and redraws every frame) and
 // reports the frames the module drew per second meanwhile (report.orbit).
 // --compat 1 asks for a compatibility-mode WebGPU device.
-// Every
-// process it starts
-// is stopped before it exits. Headless only: it never opens a visible browser.
+// A producer exit or page failure ends the check, including during capture.
+// The check stops both processes before it exits. It runs headless only.
 //
 // Adapters. Playwright's headless Chromium (chromium-headless-shell) gives
 // WebGPU a SwiftShader adapter by default but cannot present a WebGPU canvas
@@ -39,6 +38,7 @@
 //   metal        --use-angle=metal: the machine's GPU through Metal.
 import { spawn } from 'node:child_process';
 import path from 'node:path';
+import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 
@@ -63,70 +63,43 @@ if (opt.points) serverArgs.push('--points', opt.points);
 if (opt.dims) serverArgs.push('--dims', opt.dims);
 if (opt.rate) serverArgs.push('--rate', opt.rate);
 const server = spawn(opt.python, serverArgs, { stdio: ['ignore', 'pipe', 'inherit'] });
-const serverLines = [];
-const ready = new Promise((resolve, reject) => {
-  let buf = '';
-  server.stdout.on('data', (d) => {
-    buf += d;
-    let nl;
-    while ((nl = buf.indexOf('\n')) >= 0) {
-      const line = buf.slice(0, nl);
-      buf = buf.slice(nl + 1);
-      serverLines.push(line);
-      const m = /^READY (\d+) (\S+)/.exec(line);
-      if (m) resolve({ port: Number(m[1]), token: m[2] });
-    }
+const ready = new Promise((resolve) => {
+  createInterface({ input: server.stdout }).on('line', (line) => {
+    const m = /^READY (\d+) (\S+)/.exec(line);
+    if (m) resolve({ port: Number(m[1]), token: m[2] });
   });
-  server.on('exit', (code) => reject(new Error(`stream_server.py exited with ${code}`)));
-  // Hang guard: stops a stuck startup wait, not a speed bar.
-  setTimeout(() => reject(new Error('stream_server.py did not start')), 20000);
+});
+// READY settles once. A later exit can still cut off a snapshot or a data view reply.
+const serverFailed = new Promise((_, reject) => {
+  server.once('error', reject);
+  server.once('exit', (code, signal) => reject(new Error(`stream_server.py exited with ${signal ?? code}`)));
 });
 
-// Waits until the module has published a frame count from a frame that began
-// after this call (it publishes at the end of a frame), then k - 1 frames more.
-// Checks wait on frames drawn, never on a fixed time: a software adapter on a
-// CI runner draws a frame in a second or more.
-// Timeout is a hang guard that stops a stuck test, not a speed bar.
-async function framesPass(page, k = 2, timeout = 60000) {
+// The first publication can describe a frame already in progress. The next
+// publication includes a full draw after the change.
+async function framesPass(page) {
   const f0 = await page.evaluate(() => globalThis.caliperViews.caliperStats.frames);
   const f1 = await (await page.waitForFunction((f) => {
     const n = globalThis.caliperViews.caliperStats.frames;
     return n > f && n;
-  }, f0, { polling: 'raf', timeout })).jsonValue();
-  if (k > 1) {
-    await page.waitForFunction((n) => globalThis.caliperViews.caliperStats.frames >= n, f1 + k - 1,
-                               { polling: 'raf', timeout });
-  }
+  }, f0)).jsonValue();
+  await page.waitForFunction((f) => globalThis.caliperViews.caliperStats.frames > f, f1);
 }
 
-let browser = null;
-let failed = true;
-try {
-  const { port, token } = await ready;
-  const [vw, vh] = opt.viewport.split('x').map(Number);
-  browser = await chromium.launch({ headless: true, args: ADAPTER_FLAGS[opt.adapter] });
-  const page = await browser.newPage({ viewport: { width: vw, height: vh }, deviceScaleFactor: Number(opt.scale) });
-  const log = [];
-  page.on('console', (m) => log.push(`[${m.type()}] ${m.text()}`));
-  page.on('pageerror', (e) => log.push(`[pageerror] ${e.message}`));
-  const q = new URLSearchParams({ token });
-  if (opt.view) q.set('view', opt.view);
-  if (opt.kind) q.set('kind', opt.kind);
-  if (opt.compat) q.set('compat', '1');
-  await page.goto(`http://127.0.0.1:${port}/${opt.page}?${q}`);
-  const wantFrames = Number(opt.frames);
+function readReport(page) {
+  return page.evaluate(() => ({ ...globalThis.caliperViews?.caliperStats, dataViews: globalThis.caliperDataViews }));
+}
+
+async function check(page, vw, vh) {
+  await page.waitForFunction((n) => {
+    const s = globalThis.caliperViews?.caliperStats;
+    if (!s) return false;
+    // A heatmap (CALIPER_LIVE_KIND_HEATMAP in live.h) needs a texture readback.
+    // main.cpp publishes checkState 2 once all texture and points checks finish.
+    const heat = /kind=1,/.test(s.viewInfo || '');
+    return s.frames >= n && s.updates > 0 && (!heat || s.checkState === 2);
+  }, Number(opt.frames));
   let error = null;
-  try {
-    await page.waitForFunction((n) => {
-      const s = globalThis.caliperViews?.caliperStats;
-      if (!s) return false;
-      if (s.error) return true;
-      const heat = /kind=1,/.test(s.viewInfo || '');
-      return s.frames >= n && s.updates > 0 && (!heat || s.checkState === 2);
-    }, wantFrames, { timeout: 120000, polling: 'raf' }); // hang guard
-  } catch (e) {
-    error = String(e);
-  }
   if (opt.dataview) {
     const replies = await page.evaluate(() => globalThis.caliperDataViews.length);
     const sent = await page.evaluate((json) => {
@@ -137,9 +110,9 @@ try {
       return ok;
     }, opt.dataview);
     if (!sent) error = 'set_data_view refused';
-    // The stream's reply, then two frames that draw what it sends.
+    // Wait for the producer's reply before the draw that uses it.
     else {
-      await page.waitForFunction((n) => globalThis.caliperDataViews.length > n, replies, { polling: 'raf', timeout: 60000 }); // hang guard
+      await page.waitForFunction((n) => globalThis.caliperDataViews.length > n, replies);
       await framesPass(page);
     }
   }
@@ -184,8 +157,7 @@ try {
     }
     await page.waitForTimeout(Math.max(0, end - Date.now()));
   }
-  const report = await page.evaluate(() => ({ ...globalThis.caliperViews?.caliperStats,
-                                              dataViews: globalThis.caliperDataViews }));
+  const report = await readReport(page);
   if (samples.length) report.samples = samples;
   if (globalThis.orbitReport) report.orbit = globalThis.orbitReport;
   await page.screenshot({ path: opt.out });
@@ -193,11 +165,11 @@ try {
     const [rw, rh] = opt.resize.split('x').map(Number);
     const was = await page.evaluate(() => [globalThis.caliperViews.caliperStats.cssW, globalThis.caliperViews.caliperStats.cssH]);
     await page.setViewportSize({ width: rw, height: rh });
-    // The module has drawn at the new size, then two frames more.
+    // The module publishes the new canvas size after the viewport changes.
     await page.waitForFunction(([w, h]) => {
       const s = globalThis.caliperViews.caliperStats;
       return s.cssW !== w || s.cssH !== h;
-    }, was, { polling: 'raf', timeout: 60000 }); // hang guard
+    }, was);
     await framesPass(page);
     await page.screenshot({ path: opt.out.replace(/\.png$/, '') + '-resized.png' });
     report.resized = await page.evaluate(() => {
@@ -211,6 +183,47 @@ try {
     await framesPass(page);
     await page.screenshot({ path: opt.out.replace(/\.png$/, '') + '-hover.png' });
   }
+  return { report, error };
+}
+
+// Both the page and the stream carry the producer token in their URLs.
+function diagnostic(message) {
+  return String(message).replace(/\b(?:https?|wss?):\/\/\S*\btoken=\S+/g, '[session URL]');
+}
+
+let browser = null;
+let failed = true;
+try {
+  const { port, token } = await Promise.race([ready, serverFailed]);
+  const [vw, vh] = opt.viewport.split('x').map(Number);
+  // Playwright uses zero to disable its deadlines. SwiftShader can still be
+  // busy after fonts load. Wait for Chromium to return each screenshot.
+  browser = await chromium.launch({ headless: true, args: ADAPTER_FLAGS[opt.adapter], timeout: 0 });
+  const page = await browser.newPage({ viewport: { width: vw, height: vh }, deviceScaleFactor: Number(opt.scale) });
+  page.setDefaultTimeout(0);
+  const log = [];
+  page.on('console', (m) => log.push(`[${m.type()}] ${diagnostic(m.text())}`));
+  // A failed script or a closed stream can leave the page open without any more updates.
+  const pageFailed = new Promise((_, reject) => {
+    page.once('pageerror', reject);
+    page.on('requestfailed', (r) => reject(new Error(r.failure().errorText)));
+    page.on('response', (r) => {
+      if (!r.ok()) reject(new Error(`HTTP ${r.status()} for ${new URL(r.url()).pathname}`));
+    });
+    page.on('websocket', (socket) => {
+      socket.once('socketerror', (message) => reject(new Error(message)));
+      socket.once('close', () => reject(new Error('The stream closed before the check finished')));
+    });
+  });
+  const q = new URLSearchParams({ token });
+  if (opt.view) q.set('view', opt.view);
+  if (opt.kind) q.set('kind', opt.kind);
+  if (opt.compat) q.set('compat', '1');
+  await Promise.race([page.goto(`http://127.0.0.1:${port}/${opt.page}?${q}`), serverFailed, pageFailed]);
+  // A module error can stop frame publication even after the initial checks.
+  const moduleFailed = page.waitForFunction(() => globalThis.caliperViews?.caliperStats?.error)
+    .then(async () => ({ report: await readReport(page) }));
+  const { report, error } = await Promise.race([check(page, vw, vh), moduleFailed, serverFailed, pageFailed]);
   console.log('report:', JSON.stringify(report, null, 2));
   if (error) console.log('error:', error);
   console.log('console:\n' + [...new Set(log)].slice(0, 40).join('\n'));
@@ -220,9 +233,9 @@ try {
   if (bad.length) console.log('checks that found differences:', bad.join(' '));
   failed = !!error || !report || !!report.error || bad.length > 0;
 } catch (e) {
-  console.log('error:', String(e));
+  console.log('error:', diagnostic(e));
 } finally {
-  if (browser) await browser.close();
   server.kill('SIGTERM');
+  if (browser) await browser.close();
 }
-process.exit(failed ? 1 : 0);
+process.exitCode = failed ? 1 : 0;
