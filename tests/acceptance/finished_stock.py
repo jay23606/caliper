@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Serve and inspect every stock MNIST instrument after the default run finishes."""
+"""Serve and inspect every stock MNIST instrument after the default run finishes.
+
+Both suites install the packaged runtime through First Launch. An offline install
+uses the interpreter behind the test environment and the local uv package cache.
+The session starts when the app attaches to the managed run in the demo workspace.
+"""
 from __future__ import annotations
 
 import json
@@ -10,12 +15,15 @@ import shutil
 import subprocess
 import sys
 import time
+from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
+from contextlib import contextmanager
 from dataclasses import dataclass
 from hashlib import sha256
 
 import numpy as np
 
 from agent_instrument import Fail, Mcp, ROOT, Session, Skip, build_parser
+from caliper._net import redact
 from class_separation_instrument import Fail as ClassHistoryFail, check_probe_history
 from mnist_exemplars import check_morph_frames, decode_values
 
@@ -776,19 +784,72 @@ def packaged_app(args, work: Path) -> tuple[Path, Path]:
     return staged / "Contents/MacOS/caliper", staged / "Contents/MacOS/caliper-mcp"
 
 
-def main(args) -> dict:
-    work = Path(args.work).resolve()
-    if work.exists():
-        shutil.rmtree(work)
-    work.mkdir(parents=True)
-    captures = Path(args.capture_dir).resolve()
-    captures.mkdir(parents=True, exist_ok=True)
+def offline_setup(env: dict[str, str], python: str) -> None:
+    # The installer normally downloads a managed interpreter and uses an empty private cache.
+    # Offline, uv needs the base interpreter on PATH and the cache with the locked packages.
+    env["UV_PYTHON_DOWNLOADS"] = "never"
+    env["PATH"] = str(Path(python).resolve().parent) + os.pathsep + env["PATH"]
+    if not env.get("UV_CACHE_DIR"):
+        env["UV_CACHE_DIR"] = subprocess.check_output(
+            [env.get("UV_BIN") or "uv", "cache", "dir"], env=env, text=True,
+        ).strip()
+
+
+def stock_app_log(app: subprocess.Popen, path: Path, opened: Future) -> int:
+    # Keep stderr separate because the startup message on stdout contains credentials.
+    with app.stderr, path.open("w") as log:
+        for line in app.stderr:
+            log.write(line)
+            log.flush()
+            if line.startswith(("[api] not started:", "[ui] stopped:", "[live] attach failed:")):
+                # A failed UI script leaves the app open without a run or a quit command.
+                raise Fail(redact(line.strip()))
+            if line.rstrip() == "[ui] selected project tab class_separation":
+                # The workspace switch closes the previous command queue. Only connect after the switch.
+                opened.set_result(None)
+    return app.wait()
+
+
+def before_app_exit(result: Future, app_done: Future, log: Path):
+    wait((result, app_done), return_when=FIRST_COMPLETED)
+    if app_done.done():
+        raise Fail(f"stock app exited ({app_done.result()}) before start\n{redact(log.read_text())}")
+    return result.result()
+
+
+def wait_stock_run(s: Session, runs_dir: Path) -> dict:
+    # A fast launch can already be attached or dead when the workspace opens to Caliper MCP.
+    while True:
+        for run in s.runs().values():
+            if not run["managed"]:
+                continue
+            # The last attachment can outlive the producer. Even a clean exit cannot start a session.
+            if run["state"] in ("exited", "failed") or run.get("exit_code") is not None:
+                output = runs_dir / run["id"] / "output.log"
+                # The producer prints its private stream URL in the output.
+                detail = output.read_text(errors="replace") if output.is_file() else f"No output at {output}"
+                raise Fail(redact(f"stock run {run['id']} {run['state']} before start "
+                                  f"(exit {run.get('exit_code')}): {run.get('error') or ''}\n{detail}"))
+            if run["attached"]:
+                return run
+
+        # The runner opens its own connection before the app attaches. Follow the run events
+        # from the same cursor and confirm the attachment in run.list, even after a gap in the ring.
+        while True:
+            reply = s.call("events_wait", {"cursor": s.cursor, "kinds": ["run"]})
+            s.cursor = reply["cursor"]
+            if reply["events"] or reply.get("lost"):
+                break
+
+
+@contextmanager
+def stock_session(args, work: Path, captures: Path):
     approvals = work / "approvals.txt"
     approvals.touch()
     ui = "; ".join([
-        "setup until offered 30", "setup skip cli", "setup install python", "setup until done 300",
-        "setup install feature examples", "setup until done 600", "setup dismiss",
-        f"patience {args.limit_s:g}", "click section:demos", "click demo:mnist", "click demo-launch:mnist",
+        "patience event", "setup until offered", "setup skip cli", "setup install python", "setup until done",
+        "setup install feature examples", "setup until done", "setup dismiss",
+        "click section:demos", "click demo:mnist", "click demo-launch:mnist",
         "page blueprint", "tab class_separation", f"wait-file {work / 'started'}", "cards 0",
         f"wait-file {work / 'finished'}", f"wait-file {work / 'end'}", "quit",
     ])
@@ -799,41 +860,59 @@ def main(args) -> dict:
                CALIPER_TEST_APPROVALS=str(approvals), CALIPER_TEST_BLUEPRINT_UI=ui)
     env.pop("CALIPER_RUN_PYTHON", None)
     env.pop("PYTHONPATH", None)
-    frame_log = work / "frames.tsv"
     if not args.early_finish:
-        env["CALIPER_FRAME_LOG"] = str(frame_log)
-    app_log = work / "app.log"
-    app_fh = app_log.open("w")
-    transcript = (work / "transcript.jsonl").open("w")
+        env["CALIPER_FRAME_LOG"] = str(work / "frames.tsv")
+    if env.get("UV_OFFLINE", "").lower() in ("1", "true"):
+        offline_setup(env, args.python)
     app_path, mcp_path = packaged_app(args, work)
-    app = mcp = None
-    try:
-        # The API startup message on stdout contains credentials.
+    app_log = work / "app.log"
+    api = work / "data/api.json"
+    with (work / "transcript.jsonl").open("w") as transcript, ThreadPoolExecutor() as tasks:
         app = subprocess.Popen([str(app_path), "--hidden", "--api", "--api-port", "0"], env=env,
-                               stdout=subprocess.DEVNULL, stderr=app_fh)
-        api = work / "data/api.json"
-        end = time.monotonic() + 90
-        while not api.exists():
-            if app.poll() is not None or time.monotonic() > end:
-                raise Fail(f"stock app did not start: {app_log.read_text()[-1200:]}")
-            time.sleep(.05)
-        # The app starts the demo's run itself at the launch, which also switches the workspace. Connect after that, or
-        # the first poll meets the switch and fails with command.shutdown: wait for the run's folder, as the old
-        # script waited for the approval of the card.
-        end = time.monotonic() + 90
-        runs_dir = work / "data/demos/mnist/workspace/runs"
-        while not (runs_dir.is_dir() and any(runs_dir.iterdir())) and time.monotonic() < end:
-            time.sleep(.05)
-        mcp = Mcp([str(mcp_path), "--api-file", str(api)], env)
-        mcp.request("server/discover", {})
-        s = Session(mcp, approvals, captures, transcript)
-        run = s.until("stock run started", lambda: next((r for r in s.runs().values() if r.get("attached")), None), 90)
+                               stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, errors="replace")
+        mcp = None
+        try:
+            opened = Future()
+            app_done = tasks.submit(stock_app_log, app, app_log, opened)
+            before_app_exit(opened, app_done, app_log)
+            mcp = Mcp([str(mcp_path), "--api-file", str(api)], env)
+            s = Session(mcp, approvals, captures, transcript)
+            runs_dir = work / "data/demos/mnist/workspace/runs"
+
+            def start():
+                mcp.request("server/discover", {})
+                return wait_stock_run(s, runs_dir)
+
+            run = before_app_exit(tasks.submit(start), app_done, app_log)
+            print(f"Stock run {run['id']} attached at event cursor {s.cursor}", flush=True)
+            (work / "started").touch()  # The UI script checks that the launch needs no approval.
+            yield s, run, runs_dir / run["id"]
+            (work / "finished").touch()
+            (work / "end").touch()
+            if app_done.result() != 0:
+                raise Fail(f"stock app exited ({app.returncode})\n{redact(app_log.read_text())}")
+        finally:
+            # On failure the script may still wait for a marker that the driver cannot publish.
+            if app.poll() is None:
+                app.terminate()
+            if mcp is not None:
+                mcp.p.terminate()
+                mcp.p.wait()
+            app.wait()
+
+
+def main(args) -> dict:
+    work = Path(args.work).resolve()
+    if work.exists():
+        shutil.rmtree(work)
+    work.mkdir(parents=True)
+    captures = Path(args.capture_dir).resolve()
+    captures.mkdir(parents=True, exist_ok=True)
+    frame_log = work / "frames.tsv"
+    with stock_session(args, work, captures) as (s, run, run_dir):
         rid = run["id"]
-        (work / "started").touch()   # the UI script then checks that the direct start raised no approval card
-        run_dir = work / "data/demos/mnist/workspace/runs" / rid
         if args.early_finish:
             results = {"early_finished": early_finish_drive(s, run, run_dir, captures)}
-            (work / "finished").touch()
             (captures / "results.json").write_text(json.dumps(results, indent=2))
             return results
         s.until("first stock checkpoint", lambda: s.run_step(rid) >= 1, 45)
@@ -905,22 +984,8 @@ def main(args) -> dict:
             }, indent=2))
             s.call("cursor_set", {"live": True})
         results = drive(s, run, run_dir, captures, history_step, early_values)
-        (work / "finished").touch()
         (captures / "results.json").write_text(json.dumps(results, indent=2))
         return results
-    finally:
-        if mcp is not None:
-            mcp.p.terminate()
-            mcp.p.wait(10)
-        (work / "end").touch()
-        if app is not None:
-            try:
-                app.wait(20)
-            except subprocess.TimeoutExpired:
-                app.terminate()
-                app.wait(10)
-        app_fh.close()
-        transcript.close()
 
 
 def run_acceptance(arguments) -> int:

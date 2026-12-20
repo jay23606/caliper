@@ -1997,6 +1997,7 @@ tests/acceptance/mnist_exemplars.py	tests/acceptance/mnist_exemplars.py
 tests/acceptance/mnist_history.py	tests/acceptance/mnist_history.py
 tests/acceptance/stroke_evidence_live_pen.py	tests/acceptance/stroke_evidence_live_pen.py
 tests/acceptance/stroke_evidence_proof.py	tests/acceptance/stroke_evidence_proof.py
+tests/acceptance/test_finished_stock.py	tests/acceptance/test_finished_stock.py
 tests/acceptance/test_stroke_evidence_proof.py	tests/acceptance/test_stroke_evidence_proof.py
 tests/acceptance/ui_piece_instrument.py	tests/acceptance/piece_interface_instrument.py
 tests/acceptance/ui_piece_viewer.mjs	tests/acceptance/piece_interface_viewer.mjs
