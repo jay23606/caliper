@@ -1,0 +1,35 @@
+name: Boundaries
+
+# Both events can combine changes to policy, tools and sources. Run on the
+# complete merge tree, including changes beyond GitHub's path filter limit.
+on:
+  pull_request:
+  merge_group:
+
+# Only checkout and the local comparison with the base need repository data.
+permissions:
+  contents: read
+
+jobs:
+  boundaries:
+    # The checks need Git and the linters, with no product build or GPU.
+    runs-on: ubuntu-latest
+    steps:
+      # Use the supported actions for the runner's Node runtime. Full history
+      # keeps the event base available even for a merge group.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          # Check the minimum Python version in pyproject.toml.
+          python-version: '3.12'
+      - name: Install Chromium checkdeps
+        run: sh tools/boundaries/includes/install.sh
+      - name: Check Includes
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+        run: python -m tools.boundaries.check includes --base "${BASE:?}"
+      - name: Check Boundary Fixtures
+        run: python -m unittest tests/commands/tools/test_boundaries.py

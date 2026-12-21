@@ -1,0 +1,69 @@
+"""Run each published checker on independent, temporary source trees."""
+
+from collections import Counter
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+
+from tools.boundaries.check import compare
+from tools.boundaries.includes import check as includes
+
+
+class BoundaryCases:
+    def setUp(self):
+        temporary = TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.write(self.source, self.good)
+        for path, text in self.support.items():
+            self.write(path, text)
+
+    def write(self, path, text):
+        file = self.root / path
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(text)
+
+    def findings(self):
+        return Counter(self.tool.scan(self.root))
+
+    def test_wrong_dependency_fails(self):
+        self.write(self.source, self.bad)
+        self.assertIn(self.source, next(compare(self.findings(), [])))
+
+    def test_listed_dependency_passes(self):
+        self.write(self.source, self.bad)
+        self.assertEqual(list(compare(self.findings(), [self.source])), [])
+
+    def test_second_dependency_in_listed_file_fails(self):
+        self.write(self.source, self.bad)
+        previous = self.findings()
+        self.write(self.source, self.bad + self.other)
+        self.assertIn(self.source, next(compare(self.findings(), [self.source], previous)))
+
+    def test_stale_entry_fails(self):
+        self.assertIn("stale", next(compare(self.findings(), [self.source])))
+
+    def test_list_cannot_grow_with_the_violation(self):
+        self.write(self.source, self.bad)
+        self.assertIn("addition", next(compare(self.findings(), [self.source], original=[])))
+
+
+class Includes(BoundaryCases, unittest.TestCase):
+    tool = includes
+    source = "src/compute/tests/probe.cpp"
+    good = '#include "protocol/base.h"\n'
+    bad = '#include "app/window.h"\n'
+    other = "#include <core/commands.h>\n"
+    support = {}
+
+    def test_public_header_cannot_use_a_layer(self):
+        self.write("sdk/cpp/include/caliper/probe.hpp", self.good)
+        self.assertIn(("sdk/cpp/include/caliper/probe.hpp", "protocol/base.h"), self.findings())
+
+    def test_relative_include_cannot_bypass_a_layer(self):
+        self.write(self.source, '#include "../../app/window.h"\n')
+        self.assertIn((self.source, "app/window.h"), self.findings())
+
+    def test_app_cannot_use_private_headers_from_agent(self):
+        self.write("src/app/probe.cpp", '#include "agent/mcp/codec.h"\n')
+        self.assertIn(("src/app/probe.cpp", "agent/mcp/codec.h"), self.findings())

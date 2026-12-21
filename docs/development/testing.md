@@ -45,7 +45,7 @@ In the design, the unit and command-level suites run under ASan, UBSan and TSan 
 
 ### Design Checks
 
-The checks in the table hold the design in CI. None of them runs in CI, and the last column links to the Plan entry of each check:
+The checks in the table hold the design in CI. The last column links to the Plan entry of each check. [Source Boundaries](ci.md#source-boundaries) lists the checks that run on module tests.
 
 | Check | Fails When | Plan Entry |
 |---|---|---|
