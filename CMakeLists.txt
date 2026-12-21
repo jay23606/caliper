@@ -538,12 +538,9 @@ if(WIN32)
     endfunction()
 
     caliper_compile_shader(colormap_spv.h    colormap.comp kColormapSpv)
-    # The target owns both shader inputs. The CUDA source produces the
-    # checked-in PTX offline, so the host build needs no CUDA compiler.
     add_custom_target(caliper_shaders
         DEPENDS "${CALIPER_SPV_DIR}/colormap_spv.h"
-        SOURCES src/runtime/renderer/shaders/colormap.comp
-                src/runtime/renderer/kernels/cmap_direct.cu)
+        SOURCES src/runtime/renderer/shaders/colormap.comp)
 
     add_library(caliper_vulkan_backend STATIC
         src/runtime/renderer/vulkan_renderer.cpp

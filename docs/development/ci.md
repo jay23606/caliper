@@ -176,7 +176,7 @@ The `unused` job combines the four lists because each build selects different pl
 Each native translation unit under `src/` must belong to a target.
 Headers can belong to a target directly, through a compile definition or through includes from a target source.
 An isolated group of headers fails the check even if the headers include each other.
-The shader target names the CUDA source because the Windows build embeds its precompiled PTX.
+The device target names the CUDA source because the Windows build embeds its precompiled PTX.
 
 Vulture checks tracked Python files for unused imports, unused arguments and unreachable code.
 Vulture assigns those categories a confidence of 90 or 100.
