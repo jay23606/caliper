@@ -218,12 +218,15 @@ The [platform check](system-architecture.md#architecture-properties) examines pr
 It counts each directive once, even when a condition spans lines or names more than one platform.
 An OS suffix on a file name gives no exemption because shared folders must stay independent of the OS.
 
-Only the include and platform checks read `baseline.txt` beside their code.
+Every include and import must pass. Only the platform check reads `baseline.txt` beside its code.
 The file lists each path with a violation once, in sort order.
+Before the first list, Git identifies moved tests because their conditions can change paths with the tests.
+The check counts a move only when the original file retains no platform conditions.
+
 Remove a path when its last violation goes.
 The check fails on a stale path, an addition to the list or a new violation in a listed file.
-These two checks compare the proposed tree with the event base in CI and with `HEAD` locally.
-Add `--base origin/main` to either command to check the full change after a rebase.
+It compares the proposed tree with the event base in CI and with `HEAD` locally.
+Add `--base origin/main` to the platform command to check the full change.
 Run `python -m unittest tests/commands/tools/test_boundaries.py` for the isolated cases.
 
 ## Documentation Checks

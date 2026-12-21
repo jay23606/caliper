@@ -30,8 +30,8 @@ The table gives the entries in the order of the work, with the state of each ent
 |---|---|---|---|---|---|
 | 1 | [One Reference](#one-reference) | Done, 20 December 2026 | Nothing | | 1 week |
 | 2 | [Ordered Layers](#ordered-layers) | In progress | One Reference | | 2 weeks |
-| 3 | [Enforced Boundaries](#enforced-boundaries) | Not started | Ordered Layers | One Command Path | 7 weeks |
-| 4 | [One Command Path](#one-command-path) | Not started | Enforced Boundaries. The work starts after the split of the main application file. | The rest of Enforced Boundaries, Remote Run | 5 weeks |
+| 3 | [Enforced Boundaries](#enforced-boundaries) | In progress | Ordered Layers | One Command Path | 7 weeks |
+| 4 | [One Command Path](#one-command-path) | In progress | Enforced Boundaries. The work starts after the split of the main application file. | The rest of Enforced Boundaries, Remote Run | 5 weeks |
 | 5 | [One Name per Concept](#one-name-per-concept) | Not started | One Command Path | Remote Run | 3 weeks |
 | 6 | [Watch](#watch) | Not started | One Name per Concept | Control from Any Window | 2 weeks |
 | 7 | [Control from Any Window](#control-from-any-window) | Not started | One Command Path | Watch | 2 weeks |
@@ -67,11 +67,11 @@ The move completes the top-level layout. It rewrites no test and deletes no code
 
 ### Enforced Boundaries
 
-The tools that [System Architecture](../development/system-architecture.md#layers) names check every include, import and link, and they replace the boundary check scripts of the project. The build fails on a dependency against the layer order. Today CMake targets keep the headless builder free of windows and graphics backends, but no tool checks the direction of an include.
+The tools that [System Architecture](../development/system-architecture.md#layers) names check every include, import and link, and they replace the boundary check scripts of the project. The build fails on a dependency against the layer order. [Source Boundaries](../development/ci.md#source-boundaries) checks include and import direction. CMake checks some links.
 
 Each file holds a cohesive area that a maintainer works on as a unit. The main application file goes first because it combines independent areas, such as workspace selection and the live session. A count on 19 December 2026 found 28 product files and 23 test files with more than 2,000 lines. This count sets no limit and has no effect on the split list.
 
-GPU code for one vendor moves behind the device adapter interface of [System Architecture](../development/system-architecture.md#device-adapters). Today the graphics layer has one backend for each graphics interface, but the Metal and CUDA memory code sits in the live client, the producer, the renderer and the SDK sources. A count on 20 December 2026 found 854 conditions on an OS or a GPU in 178 shared files. Each condition moves into a platform file, a backend file or an adapter folder.
+GPU code for one vendor moves behind the device adapter interface of [System Architecture](../development/system-architecture.md#device-adapters). The Metal and CUDA adapters now supply memory operations to the live client, producer and renderer. A count on 20 December 2026 found 854 conditions on an OS or a GPU in 178 shared files. Each condition moves into a platform file, a backend file or an adapter folder.
 
 Each module gets one test target, and the shared test executable `caliper_tests` goes. A coverage run over the full suite and the real-model acceptance lists the functions that never run. Each of these functions goes, or it gets a named reason to stay.
 

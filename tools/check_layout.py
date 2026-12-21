@@ -8,6 +8,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from registry_devices import adapter_folders
 from check_app_names_no_instrument import (
     SOURCE_SUFFIXES,
     STRING_LITERAL,
@@ -18,6 +19,7 @@ NATIVE = SOURCE_SUFFIXES | {".cu", ".inc"}
 WEB = {".ts", ".js", ".mjs", ".cjs", ".tsx"}
 SOURCES = NATIVE | WEB | {".py", ".rs", ".sh", ".cmake"}
 ARCHITECTURE = Path("docs/development/system-architecture.md")
+ADAPTERS = adapter_folders()
 
 
 def layers(text):
@@ -50,6 +52,8 @@ def allowed(path, expected, files):
             return True
         case ("src", layer, module, "tests", *_) if module != "tests":
             return layer in expected
+        case ("src", "compute", "device", adapter, "tests", *_):
+            return "compute" in expected and Path("src/compute/device", adapter) in ADAPTERS
         case ("src", "cli", "tests", *_):
             # Caliper CLI is one module at the root of its layer.
             return "cli" in expected

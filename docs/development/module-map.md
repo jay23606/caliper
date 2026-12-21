@@ -12,7 +12,7 @@ The builder interface in `src/app/builder/` connects the window to the headless 
 |---|---|---|
 | `src/protocol/base/` | `caliper_app_paths` | App paths and hashes |
 | `src/protocol/net/` | `caliper_net` | Caliper Net codecs, WebSocket client and hub |
-| `src/compute/device/` | `caliper_device` | Device registry, external memory and the host, Metal and CUDA adapters |
+| `src/compute/device/` | `caliper_device` | Device registry, external memory and `host`, `metal` and `cuda` adapters |
 | `src/compute/gfx/` | `caliper_gfx`, `caliper_view_layer` | Graphics interface and backend implementations |
 | `src/compute/live/` | `caliper_live_posix` | Shared memory client and session reader |
 | `src/compute/producer/` | `caliper_producer` | GPU programs in the producer process |

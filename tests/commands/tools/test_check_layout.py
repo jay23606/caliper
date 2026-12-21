@@ -53,7 +53,14 @@ class TestLocations(unittest.TestCase):
                 path = Path(name)
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(text, encoding="utf-8")
-            return list(layout.check_tests(set(map(Path, files)), {"core", "cli"}))
+            return list(layout.check_tests(set(map(Path, files)), {"core", "cli", "compute"}))
+
+    def test_only_registered_adapters_have_module_tests(self):
+        files = {f"src/compute/device/{name}/tests/a.cpp": 'TEST_CASE("a") {}'
+                 for name in ("cuda", "unknown")}
+        errors = self.check(files)
+        self.assertEqual(len(errors), 1)
+        self.assertIn("device/unknown/", errors[0])
 
     def test_cases_beside_their_modules_pass(self):
         for name in ("src/core/jobs/tests/a.cpp", "src/cli/tests/a.cpp",

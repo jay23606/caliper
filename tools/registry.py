@@ -2747,7 +2747,7 @@ HANDLERS: dict[str, RegistryHandler] = {
             FullTarget("src/compute/devices_gen.h", registry_devices.header),
             FullTarget("src/compute/devices.gen.cmake", registry_devices.cmake),
             FullTarget("sdk/python/caliper/_devices_gen.py", registry_devices.python),
-            FullTarget("web/src/devices.gen.ts", registry_devices.typescript),
+            FullTarget("sdk/js/devices.gen.ts", registry_devices.typescript),
         ),
         block_targets=(
             BlockTarget(
