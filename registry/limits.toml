@@ -4743,12 +4743,12 @@ copies = [
 
 [limit.camera_click_tolerance_pt]
 summary = "Maximum pointer travel in points during a press classified as a camera click."
-source = "2.0-point click threshold in src/runtime/live/camera_click.h."
+source = "The scene camera and Caliper JS share the click tolerance in points and CSS pixels."
 status = "active"
 class = "tuning"
 value = 2.0
 copies = [
-    { file = "src/runtime/live/camera_click.h", pattern = 'kCameraClickTolerance = (?P<value>\d+\.\d+)f;' },
+    { file = "src/runtime/scene/camera_click.h", pattern = 'kCameraClickTolerance = (?P<value>\d+\.\d+)f;' },
 ]
 
 [limit.camera_orbit_max_elevation_deg]

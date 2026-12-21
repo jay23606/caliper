@@ -189,7 +189,8 @@ Run the commands from the repository root in a Python environment.
 | Platform conditions | Python standard library | `python -m tools.boundaries.check platform` |
 
 Chromium `checkdeps` checks each include against the `DEPS` rules.
-The check also compares each file of rules with the Layers tables and the path map of the move.
+The check compares the rules with the layer tables, [Module Dependencies](system-architecture.md#module-dependencies) and the path map of the move.
+Each module inherits its layer rules. Its own file blocks includes of the modules that use it.
 Use `python -m tools.boundaries.includes.deps` to generate these files after a change to the source of the rules.
 The path map identifies the public headers that left an `include/` folder.
 

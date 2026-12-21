@@ -18,6 +18,7 @@
 #include "runtime/blueprint_runtime/blueprint_entities.h"
 #include "runtime/scene/label_layout.h"   // fit_with_ellipsis
 #include "runtime/draw/draw_host.h"
+#include "runtime/loading/activity_mark.h"
 #include "runtime/loading/load_frame.h"
 #include "runtime/loading/loading_run.h"
 #include "runtime/loading/view_loading.h"

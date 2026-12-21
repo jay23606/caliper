@@ -233,6 +233,7 @@ add_library(caliper_page_runtime STATIC
     ${_builder}/session/values.cpp
     ${_builder}/text/bound_text.cpp
     ${CALIPER_ROOT}/src/runtime/draw/draw_host.cpp
+    ${CALIPER_ROOT}/src/runtime/blueprint_runtime/instrument_draw.cpp
     ${CALIPER_ROOT}/src/runtime/loading/workspace_loading_surfaces.cpp)
 target_include_directories(caliper_page_runtime PRIVATE ${_builder}/session ${CALIPER_ROOT}/src)
 target_compile_definitions(caliper_page_runtime PRIVATE

@@ -1,3 +1,4 @@
+#include "runtime/loading/activity_mark.h"
 #include "runtime/loading/load_frame.h"
 #include "runtime/interface_engine/ui_clock.h"
 #include "runtime/loading/loading_run.h"
@@ -1625,14 +1626,6 @@ UiLookColors sternbild_ui_look() {
     l.line = sternbild::col::parchment;
     l.flat_point = sternbild::col::flat_point;
     return l;
-}
-
-void draw_activity_mark(ImDrawList* dl, ImVec2 start, ImVec2 end, ImU32 color, float scale) {
-    const float width = end.x - start.x;
-    const float phase = static_cast<float>(0.5 - 0.5 * std::cos(ImGui::GetTime() * 2.4));
-    const float segment = std::min(width, std::max(28.0f * scale, std::round(width * 0.30f)));
-    const float x = start.x + phase * (width - segment);
-    dl->AddRectFilled(ImVec2(x, start.y), ImVec2(x + segment, end.y), color);
 }
 
 void draw_ui_loading_state(ImVec2 rect_min, ImVec2 rect_max,

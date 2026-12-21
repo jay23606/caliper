@@ -1,3 +1,5 @@
+// The loader owns a surface session for the lifetime of each remote instrument.
+// The frame thread drives it. The session reports faults through the entry.
 #pragma once
 
 #include <caliper/abi.h>
@@ -13,9 +15,7 @@ class HostRenderer;
 
 namespace caliper_surface {
 
-// Only the windowed Mac host and the Linux Vulkan host install a factory. The
-// loader owns the session and publishes its status through the same entry as an
-// in-process library.
+// Both local and remote instruments publish status through the loader entry.
 class Session {
 public:
     virtual ~Session() = default;
@@ -31,12 +31,9 @@ using Factory = std::function<std::unique_ptr<Session>(caliper_host::InstrumentE
 
 using StopCommand = std::function<void(const std::string&)>;
 
-#if defined(__APPLE__) || (defined(__linux__) && defined(CALIPER_HAVE_VULKAN))
+// The app links the provider for its renderer. A host without a shared
+// surface leaves the loader on its in-process path.
 void configure(caliper_host::InstrumentLoader&, caliper_host::HostRenderer&,
                std::function<bool()> overlay_open, StopCommand stop_command);
-#else
-inline void configure(caliper_host::InstrumentLoader&, caliper_host::HostRenderer&,
-                      std::function<bool()>, StopCommand) {}
-#endif
 
 } // namespace caliper_surface
