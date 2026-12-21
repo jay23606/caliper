@@ -124,7 +124,7 @@ The source files now use the layer folders above. The live client and its POSIX 
 
 Caliper Py reads [copy counters and frame statistics](../cpp/embedding-api.md#copy-counters-and-frame-statistics) through the embed C interface. It needs no renderer header.
 
-The piece validator in `compute` requests a Luau verdict through `LuauSourceCheck`. The native host and Caliper Web link the same compiler in `runtime`.
+The native hosts register one `LuauChecks` provider from `runtime` for blueprint validation and session commands. The draw runtime uses the same provider on native hosts and in Caliper Web. Each caller passes the source check to the manifest validator in `compute`. The validator receives a verdict with the source location. Only the session requests lint findings and gesture data.
 
 The tests in `compute/programs` use the manifest verdict. The engine tests check bytecode. The library layout test uses the blueprint parser in `tests/commands/`. The command server test there uses the Caliper MCP client. The memory pressure suite covers jobs and the hub. The wire suite checks live programs.
 

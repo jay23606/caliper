@@ -20,9 +20,7 @@ if(NOT TARGET caliper_workspace_files)
     add_library(caliper_workspace_files STATIC ../workspace/workspace_files.cpp)
 endif()
 
-# Consumers use the session with the check provider that the host selects.
-add_library(caliper_builder_session INTERFACE)
-add_library(caliper_session_core STATIC
+add_library(caliper_builder_session STATIC
     instrument_files.cpp
     session_instrument_files.cpp
     context_bundle.cpp
@@ -74,16 +72,16 @@ add_library(caliper_session_core STATIC
     steps_window.cpp
     operator_steps.cpp
     panel_data_scene.cpp)
-target_include_directories(caliper_session_core
+target_include_directories(caliper_builder_session
     PUBLIC "${CALIPER_BUILDER_INCLUDE_ROOT}"
     PRIVATE "${_caliper_repo_root}/src")
-target_link_libraries(caliper_session_core
+target_link_libraries(caliper_builder_session
     PUBLIC caliper_builder_blueprint caliper_builder_programs caliper_builder_catalog caliper_builder_commands
            caliper_builder_loaders caliper_builder_operators caliper_builder_text nlohmann_json::nlohmann_json
     PRIVATE caliper_workspace_files Threads::Threads tomlplusplus::tomlplusplus)
-target_compile_features(caliper_session_core PUBLIC cxx_std_17)
+target_compile_features(caliper_builder_session PUBLIC cxx_std_17)
 if(NOT MSVC)
-    target_compile_options(caliper_session_core PRIVATE -Wall -Wextra)
+    target_compile_options(caliper_builder_session PRIVATE -Wall -Wextra)
 endif()
 # The widget agent's scope rule, which caliper-agent reads at start, embedded
 # in the context bundle (context_bundle.cpp) so that both apply one rule.
@@ -92,7 +90,7 @@ file(READ "${_widget_scopes}" CALIPER_WIDGET_SCOPES_JSON)
 configure_file(context_bundle_scopes.h.in
     "${CMAKE_CURRENT_BINARY_DIR}/generated/caliper_builder/widget_scopes_json.h" @ONLY)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_widget_scopes}")
-target_include_directories(caliper_session_core PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
+target_include_directories(caliper_builder_session PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 
 add_library(caliper_builder_session_host STATIC command_server.cpp)
 target_link_libraries(caliper_builder_session_host PUBLIC caliper_builder_session Threads::Threads)
@@ -150,7 +148,4 @@ if(TARGET caliper_builder_session_tests)
     target_compile_definitions(caliper_builder_session_tests PRIVATE
         CALIPER_BUILDER_HOST_EXE="$<TARGET_FILE:caliper-builder-host>"
         CALIPER_BUILDER_TEST_PYTHON="${CALIPER_BUILDER_TEST_PYTHON}")
-    if(TARGET caliper_ui_vm)
-        target_compile_definitions(caliper_builder_session_tests PRIVATE CALIPER_HAVE_UI_VM=1)
-    endif()
 endif()
