@@ -1656,6 +1656,7 @@ class EnvRegistryTest(RegistryFixtureMixin, unittest.TestCase):
 
         cases = (
             ("src/new_var.cpp", 'const char* v = std::getenv("CALIPER_NEW_VAR");\n'),
+            ("src/app/api/tests/test_api.cpp", 'const char* v = std::getenv("CALIPER_NEW_VAR");\n'),
             ("src/raw_var.cpp", 'const char* s = R"wgsl(use CALIPER_NEW_VAR here)wgsl";\n'),
             ("src/escaped_var.cpp", 'const char* s = "header\\nCALIPER_NEW_VAR=1";\n'),
             ("sdk/python/new_var.py", 'import os\nVAL = os.environ.get("CALIPER_NEW_VAR")\n'),
