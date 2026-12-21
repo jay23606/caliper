@@ -676,8 +676,9 @@ endif()
 # GPU.
 add_executable(caliper_gfx_tests
     support/gfx/gfx_main.cpp
+    interface/gfx/gfx_tensor_bridge.cpp
 )
-target_include_directories(caliper_gfx_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_include_directories(caliper_gfx_tests PRIVATE ${CMAKE_SOURCE_DIR}/src support)
 target_link_libraries(caliper_gfx_tests PRIVATE
     doctest::doctest caliper_tensor_bridge caliper::sdk caliper::ui_stack ${CALIPER_DEPENDENCY_LIBS})
 set_target_properties(caliper_gfx_tests PROPERTIES
@@ -689,7 +690,7 @@ set_target_properties(caliper_gfx_tests PROPERTIES
 # blit textures back for verification.
 if(APPLE)
     target_link_libraries(caliper_gfx_tests PRIVATE caliper_metal_backend)
-    set_source_files_properties(support/gfx/gfx_main.cpp PROPERTIES
+    set_source_files_properties(interface/gfx/gfx_tensor_bridge.cpp PROPERTIES
         COMPILE_OPTIONS "-x;objective-c++;-fobjc-arc")
     # The graphics layer's rows on Metal (src/compute/gfx), on the same renderer's device.
     target_sources(caliper_gfx_tests PRIVATE ../src/compute/gfx/tests/gfx_layer.cpp)

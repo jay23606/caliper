@@ -91,6 +91,29 @@ def registered_drivers(path, text):
         yield Path(os.path.normpath(name))
 
 
+def standalone_rust_case(text):
+    # Rust compiles an inline #[cfg(test)] module only for the test harness.
+    # Track its braces because the same file can also declare cases outside it.
+    text = STRING_LITERAL.sub("", strip_comments(text))
+    depth = 0
+    inline = None
+    for token in re.finditer(
+        r"#\s*\[\s*cfg\s*\(\s*test\s*\)\s*\]\s*(?:pub\s+)?mod\s+\w+\s*\{"
+        r"|#\s*\[\s*test\s*\]|[{}]", text
+    ):
+        if token[0].endswith("{"):
+            depth += 1
+            if token[0].startswith("#") and inline is None:
+                inline = depth
+        elif token[0] == "}":
+            if depth == inline:
+                inline = None
+            depth -= 1
+        elif inline is None:
+            return True
+    return False
+
+
 def case_kind(path, text, registered):
     suffix = path.suffix
     if suffix == ".py":
@@ -108,10 +131,21 @@ def case_kind(path, text, registered):
         if path.match("*_c_check.c"):
             return "C compile check"
         if registered and re.search(r"\bint\s+main\s*\(", text):
+            # A runner delegates to doctest. A standalone main performs its own checks.
+            if re.search(r"\bdoctest::Context\s+(\w+)\b.*?\b\1\s*\.\s*run\s*\(", text, re.DOTALL):
+                return None
             return "native test executable"
+    elif suffix in {".sh", ".cmake"} and path.stem.startswith("test_"):
+        return "test script"
     elif registered:
+        # CTest --show-only reads the test inventory without running the tests.
+        if suffix == ".cmake" and re.search(
+            r'\bexecute_process\s*\(\s*COMMAND\s+"?(?:\$\{\w*CTEST\w*\}|ctest)"?\s+--show-only\b',
+            re.sub(r"(?m)#.*", "", text), re.IGNORECASE,
+        ):
+            return None
         return "CTest driver"
-    if suffix == ".rs" and re.search(r"(?m)^\s*#\[test\]", text):
+    if suffix == ".rs" and standalone_rust_case(text):
         return "Rust test case"
     # Playwright takes a title and a callback. A method named test(value) is not a case.
     if suffix in WEB and (
@@ -121,8 +155,6 @@ def case_kind(path, text, registered):
         )
     ):
         return "browser or Node test"
-    if suffix in {".sh", ".cmake"} and path.stem.startswith("test_"):
-        return "test script"
     return None
 
 

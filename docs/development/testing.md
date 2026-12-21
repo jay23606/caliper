@@ -8,7 +8,11 @@ This section states the target design of the test suite, and the suite does not 
 
 ### Test Structure
 
-Tests follow the layers of [System Architecture](system-architecture.md#layers). A module keeps its unit tests in `src/<layer>/<module>/tests/`, and each module has one test target. Tests that span modules sit in one folder for each kind under `tests/`: `commands/`, `interface/`, `acceptance/` and `install/`. Shared fixtures sit only in `support/` under `tests/`, and no test file sits loose at the top of `tests/`. Caliper Py and Caliper JS keep their tests, of the same kinds, in a tests folder beside their sources. The design has no shared test executable, and each case of `caliper_tests` belongs to the test target of its module.
+Tests follow the layers of [System Architecture](system-architecture.md#layers). A module keeps its unit tests in `src/<layer>/<module>/tests/`, and each module has one test target. Caliper CLI uses `src/cli/tests/` because the layer itself is the module. Packages and examples with their own build keep tests beside their sources. Rust also permits an inline `#[cfg(test)]` module because the compiler includes it only in the test build.
+
+Tests that span modules use `tests/commands/`, `tests/interface/`, `tests/acceptance/` or `tests/install/`. No test file sits loose at the top of `tests/`. A header that declares cases belongs with the tests of its kind because each program that includes it registers those cases. Shared fixtures, helpers and runners without cases go in `tests/support/`. A script that checks the CTest inventory is a build tool and stays with the CMake files of its module.
+
+The design has no shared test executable. Each case of `caliper_tests` belongs to the test target of its module.
 
 ### Test Kinds
 
@@ -45,7 +49,7 @@ In the design, the unit and command-level suites run under ASan, UBSan and TSan 
 
 ### Design Checks
 
-[Layout Checks](ci.md#layout-checks) gives the CI commands for layer folders and test locations. The location check reads case declarations, suite file names and CTest registrations. A shared runner can supply `main` without a case. A header that declares a doctest case is a test file.
+[Layout Checks](ci.md#layout-checks) gives the CI commands for layer folders and test locations. The location check reads case declarations, suite file names and CTest registrations.
 
 The table gives the Plan entry for each check.
 
@@ -200,7 +204,7 @@ The build makes the `hello_world` instrument and `throwing_instrument` first, be
 
 ## Pixel-Exact Graphics Suite
 
-`caliper_gfx_tests` (`tests/support/gfx/gfx_main.cpp`) checks the path from a tensor to a texture and the scene core. It opens a hidden window, so it needs a graphical session. Every case reads the texture back from the GPU and compares it byte for byte with a CPU reference.
+`caliper_gfx_tests` checks the path from a tensor to a texture and the scene core. It needs a graphical session because it opens a hidden window. The cases in `tests/interface/gfx/gfx_tensor_bridge.cpp` compare GPU pixels with a CPU reference.
 
 The suite runs on the backend that the platform offers:
 

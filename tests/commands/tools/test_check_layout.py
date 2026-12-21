@@ -87,10 +87,35 @@ class TestLocations(unittest.TestCase):
     def test_shared_fixtures_and_runner_pass(self):
         files = {name: (ROOT / name).read_text() for name in (
             "tests/support/test_main.cpp", "tests/support/test_run_marker.cpp",
-            "tests/support/test_wait.h", "tests/support/headless/browser.py",
+            "tests/support/test_wait.h", "tests/support/headless/browser.py", "tests/support/gfx/gfx_main.cpp",
         )}
         files["web/src/layers.js"] = "class Layers { test(value) { return this.mask & value.mask } }"
         files["tests/commands/test_a.py"] = "def test_a(): pass"
+        self.assertEqual(self.check(files), [])
+
+    def test_rust_inline_module_stays_with_its_code(self):
+        code = '#[cfg(test)]\nmod checks { #[test] fn one() { assert_eq!("}", "}"); } #[test] fn two() {} }'
+        self.assertIsNone(layout.case_kind(Path("src/lib.rs"), code, False))
+
+    def test_rust_inline_module_does_not_hide_a_standalone_case(self):
+        code = "#[cfg(test)] mod checks { #[test] fn one() {} }\n#[test] fn two() {}"
+        self.assertIn("tools/lib.rs", self.check({"tools/lib.rs": code}).pop())
+
+    def test_registered_runner_with_cases_in_other_sources_passes(self):
+        files = {"tests/support/run.cpp": "int main() { doctest::Context ctx; return ctx.run(); }",
+                 "tests/interface/pixels.cpp": 'TEST_CASE("pixels") {}',
+                 "CMakeLists.txt": "add_executable(pixels tests/support/run.cpp tests/interface/pixels.cpp)\n"
+                                   "add_test(NAME pixels COMMAND pixels)"}
+        self.assertEqual(self.check(files), [])
+
+    def test_runner_cannot_hide_a_case_in_support(self):
+        name = "tests/support/run.cpp"
+        self.assertIn(name, self.check({name: 'TEST_CASE("pixels") {}\nCALIPER_GPU_TEST_MAIN()'}).pop())
+
+    def test_ctest_inventory_check_is_a_build_tool(self):
+        files = {"src/core/cmake/inventory.cmake": 'execute_process(COMMAND "${CTEST}" --show-only=json-v1)',
+                 "CMakeLists.txt": "add_test(NAME inventory COMMAND cmake -P src/core/cmake/inventory.cmake)",
+                 "tests/commands/test_a.py": "def test_a(): pass"}
         self.assertEqual(self.check(files), [])
 
     def test_case_beside_production_code_fails(self):
