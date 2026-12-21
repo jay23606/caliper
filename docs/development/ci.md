@@ -1,11 +1,12 @@
 # CI
 
-Caliper builds and checks code on GitHub Actions. Thirteen workflows validate native binaries, sanitizer builds, Linux builds, Caliper JS, shaders, the WGSL library, interpretability fixtures, packaged releases, the landing site, and documentation.
+Caliper builds and checks code on GitHub Actions. The table gives the scope of each workflow.
 
 ## Workflows
 
 | Workflow | File | Triggers | Scope |
 |---|---|---|---|
+| Unused Code | `.github/workflows/unused.yml` | Pull requests, merge groups and pushes to `main` | Checks Python, Caliper JS and CMake target membership. |
 | Build | `.github/workflows/build.yml` | Every pull request, pushes to `main` outside docs-only paths, and manual runs | Builds and tests Caliper App, Caliper Py, builder, and Caliper SDK targets on macOS and Windows. |
 | Sanitizers | `.github/workflows/sanitizers.yml` | Every pull request, pushes to `main` outside docs-only paths, manual runs, and the nightly workflow | Runs `scope` on every pull request, runs no native job on draft or docs-only changes, and runs `asan` as one job and `tsan` as two shards on `macos-15` ([Sanitizer Workflow](#sanitizer-workflow)). |
 | Identity | `.github/workflows/identity.yml` | Pull requests, merge groups and pushes to `main` | Checks commit identities and public output for contributor data. |
@@ -164,6 +165,27 @@ On a manual `workflow_dispatch` from `main` with `publish` enabled, an Ubuntu jo
 ```sh
 python -m pytest -q tests/commands/interp -m "not local_model and not gpu" --strict-markers
 ```
+
+## Unused Code
+
+The [unused code rule](code-conventions.md#file-shape-unused-code-and-repeated-code) applies to source files and tests.
+The workflow reads the CMake File API after configuration on macOS, Windows and Linux.
+It also reads the separate WebAssembly project on macOS.
+The `unused` job combines the four lists because each build selects different platform files.
+
+Each native translation unit under `src/` must belong to a target.
+Headers can belong to a target directly, through a compile definition or through includes from a target source.
+An isolated group of headers fails the check even if the headers include each other.
+The shader target names the CUDA source because the Windows build embeds its precompiled PTX.
+
+Vulture checks tracked Python files for unused imports, unused arguments and unreachable code.
+Vulture assigns those categories a confidence of 90 or 100.
+Its 60 category also reports names that external code calls, such as test fixtures and callbacks.
+Use the full report with coverage data before you remove a function.
+
+Knip starts at the bundle and test entry points of Caliper JS.
+The registry generates a complete set of constants for each language.
+Knip checks that the web code reaches each generated module, but individual exports can serve other languages.
 
 ## Site Checks
 
