@@ -1203,7 +1203,7 @@ include(cmake/CaliperPackage.cmake)
 if(TARGET caliper_builder_session)
     # Propagate CALIPER_WITH_BUILDER=1 once from caliper_builder_session so
     # every host target and test that links the session shares one switch.
-    target_compile_definitions(caliper_builder_session PUBLIC CALIPER_WITH_BUILDER=1)
+    target_compile_definitions(caliper_session_core PUBLIC CALIPER_WITH_BUILDER=1)
     target_link_libraries(caliper PRIVATE caliper_builder_session caliper_blueprint_runtime caliper_api_session
         caliper_catalog_providers)
     if(BUILD_TESTS)

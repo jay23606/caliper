@@ -16,9 +16,7 @@
 #include "core/names_gen.h"
 #include "core/session/piece_usage.h"
 #include "core/workspace/workspace_files.h"
-#if defined(CALIPER_HAVE_UI_VM)
-#include "runtime/interface_engine/ui_vm.h"
-#endif
+#include "core/session/luau_checks.h"
 
 #include <algorithm>
 #include <atomic>
@@ -1114,18 +1112,16 @@ json check_piece_json(const json& piece_json, bool headers, blueprint::Piece* ou
             if (piece.draw) check_half(piece, resolved, cp::Half::draw, messages, passes, &draw_header);
             if (headers) result["headers"] = {{"derive", derive_header}, {"draw", draw_header}};
         }
-#if defined(CALIPER_HAVE_UI_VM)
-        if (piece.ui) {
+        if (piece.ui && luau_checks.analyze) {
             if (auto it = piece.files.find("ui.luau"); it != piece.files.end() && !it->second.empty()) {
-                const caliper_ui::UiPieceAnalysis analysis = caliper_ui::analyze_ui_piece(it->second);
-                for (const caliper_ui::UiLintFinding& f : analysis.lint) {
+                const LuauAnalysis analysis = luau_checks.analyze(it->second);
+                for (const LuauFinding& f : analysis.lint) {
                     messages.push_back(message("warning", f.code, f.message, "ui.luau",
                                                f.line > 0 ? static_cast<std::uint32_t>(f.line) : 0u,
                                                f.column > 0 ? static_cast<std::uint32_t>(f.column) : 0u));
                 }
             }
         }
-#endif
     }
     result["ok"] = !has_errors(messages);
     result["messages"] = std::move(messages);

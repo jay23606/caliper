@@ -210,3 +210,17 @@ foreach(_module core/blueprint compute/programs core/text core/operators core/ca
         add_subdirectory("${_caliper_repo_root}/src/${_module}" "${_module_build_root}/${_module}")
     endif()
 endforeach()
+
+# The host links the session and its provider together. The session archive
+# itself needs only the check declarations, even in a build with Luau.
+if(TARGET caliper_session_core)
+    add_library(caliper_session_checks STATIC "${_caliper_repo_root}/src/runtime/interface_engine/session_checks.cpp")
+    target_link_libraries(caliper_session_checks PRIVATE nlohmann_json::nlohmann_json)
+    target_compile_features(caliper_session_checks PRIVATE cxx_std_17)
+    if(TARGET caliper_ui_vm)
+        # The standalone builder can check host frame times without a VM.
+        target_link_libraries(caliper_session_checks PRIVATE caliper_ui_vm)
+        target_compile_definitions(caliper_session_checks PRIVATE CALIPER_HAVE_UI_VM=1)
+    endif()
+    target_link_libraries(caliper_builder_session INTERFACE caliper_session_core caliper_session_checks)
+endif()
