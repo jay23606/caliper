@@ -47,6 +47,10 @@
 #include "protocol/base/cuda_driver.h"
 #include <utility>
 #ifdef _WIN32
+// Keep the Windows macros out of std::numeric_limits and std::max calls.
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
 #include <windows.h>   // CloseHandle for the VMM shareable-handle test blocks
 #endif
 #endif
