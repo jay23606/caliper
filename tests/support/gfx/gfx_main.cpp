@@ -274,7 +274,7 @@ id<MTLBuffer> device_buffer(const void* src, size_t bytes) {
 
 }  // namespace
 
-// The Metal environment's renderer for the graphics layer's rows (../../../src/compute/gfx/tests/gfx_layer.cpp), or nullptr
+// The Metal environment's renderer for the graphics layer's rows (tests/interface/gfx/gfx_layer.cpp), or nullptr
 // without a Metal device.
 caliper_host::HostRenderer* gfx_metal_renderer() {
     return metal_env().ok ? metal_env().renderer.get() : nullptr;

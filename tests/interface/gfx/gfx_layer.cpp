@@ -12,7 +12,7 @@
 // and Metal); without it that row returns at once.
 #include <doctest/doctest.h>
 #include "protocol/env_gen.h"
-#include "../../../../tests/support/gpu_skip.h"
+#include "support/gpu_skip.h"
 
 #ifdef CALIPER_HAVE_METAL
 #import <Metal/Metal.h>
@@ -20,7 +20,7 @@
 #include "compute/gfx/metal_backend.h"
 #include "compute/gfx/recording_backend.h"
 #include "gpu/shaders/generated/programs_metal.h"
-#include "../../../../tests/support/gfx/generated_pipelines.h"
+#include "support/gfx/generated_pipelines.h"
 #include "runtime/renderer/host_renderer.h"
 
 #define STB_IMAGE_WRITE_STATIC
@@ -44,7 +44,7 @@
 #include <unistd.h>
 #include <vector>
 
-// The suite's Metal environment (../../../../tests/support/gfx/gfx_main.cpp): its renderer, or nullptr without a device.
+// The suite's Metal environment (support/gfx/gfx_main.cpp): its renderer, or nullptr without a device.
 caliper_host::HostRenderer* gfx_metal_renderer();
 
 using namespace caliper_gfx;

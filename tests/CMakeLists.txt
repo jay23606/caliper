@@ -677,7 +677,7 @@ endif()
 add_executable(caliper_gfx_tests
     support/gfx/gfx_main.cpp
 )
-target_include_directories(caliper_gfx_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_include_directories(caliper_gfx_tests PRIVATE ${CMAKE_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(caliper_gfx_tests PRIVATE
     doctest::doctest caliper_tensor_bridge caliper::sdk caliper::ui_stack ${CALIPER_DEPENDENCY_LIBS})
 set_target_properties(caliper_gfx_tests PROPERTIES
@@ -692,10 +692,10 @@ if(APPLE)
     set_source_files_properties(support/gfx/gfx_main.cpp PROPERTIES
         COMPILE_OPTIONS "-x;objective-c++;-fobjc-arc")
     # The graphics layer's rows on Metal (src/host/gfx), on the same renderer's device.
-    target_sources(caliper_gfx_tests PRIVATE ../src/compute/gfx/tests/gfx_layer.cpp)
+    target_sources(caliper_gfx_tests PRIVATE interface/gfx/gfx_layer.cpp)
     target_link_libraries(caliper_gfx_tests PRIVATE caliper_gfx)
     target_include_directories(caliper_gfx_tests PRIVATE ${CMAKE_SOURCE_DIR}/third_party/stb)
-    set_source_files_properties(../src/compute/gfx/tests/gfx_layer.cpp PROPERTIES
+    set_source_files_properties(interface/gfx/gfx_layer.cpp PROPERTIES
         COMPILE_OPTIONS "-x;objective-c++;-fobjc-arc")
     target_link_libraries(caliper_gfx_tests PRIVATE caliper_scene)
     # The scene view's rows: scenes from wire protocol 3.2 messages, applied to the live views'
