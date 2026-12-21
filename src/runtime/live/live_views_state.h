@@ -181,7 +181,7 @@ struct View {
     std::vector<void*> pending;
     float              vmin = 0.0f, vmax = 1.0f;
     bool               have_range = false;    // last finite AUTO range
-    void*              tex_buf = nullptr;     // MTLBuffer of the last METAL payload
+    void*              tex_buf = nullptr;     // last native buffer
     const uint8_t*     tex_cpu = nullptr;     // its CPU view at data_offset (hover)
     // CPU payloads: a copy of the last one's bytes (the caller may free its own
     // on return), so hover shows values for them too; tex_cpu points here.

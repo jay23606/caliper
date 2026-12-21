@@ -72,7 +72,7 @@ std::string cstr(const char* p, size_t cap) { return std::string(p, strnlen(p, c
 
 #ifdef __linux__
 // The admission of one Linux reader: the reader lock and the control mapping.
-// The source shares it with the claim of each pending CUDA read. The lock thus
+// The source shares it with the claim of each pending stream read. The lock thus
 // closes only after the source and the last such claim have gone, and each
 // claim clears its word before it drops its reference. A second reader clears
 // all claims when it first maps a view, so it must not be admitted while a
@@ -92,7 +92,7 @@ struct Admission {
     LockFd lock;
 };
 
-// The claim of one pending CUDA read, on the view mapping that it reads. The
+// The claim of one pending stream read, on the view mapping that it reads. The
 // reader moves a claim only forward, from the reading word to the previous
 // word, so the claim clears the word that still holds its slot.
 struct Claim {
@@ -139,7 +139,7 @@ public:
         // A fork child has no reader lock. The claims belong to its parent.
         // The lock goes with the last reference to admission_, after the claims.
         if (!admitted()) return;
-        // The claims of a CUDA source belong to its pending reads (claim_slot).
+        // The claims of a stream source belong to its pending reads (claim_slot).
         const bool own_claims = !stream_reads_;
 #else
         const bool own_claims = true;
@@ -232,21 +232,21 @@ public:
             return {};
         };
         Mapped* m = find(key);
-        if (!stream_reads_ || !m || m->layout.slot_count == 1) return fail("This view cannot supply a CUDA slot.");
-        if (!admitted()) return fail("The CUDA source lost its reader lock.");
+        if (!stream_reads_ || !m || m->layout.slot_count == 1) return fail("This view cannot supply a stream slot.");
+        if (!admitted()) return fail("The stream source lost its reader lock.");
         auto* h = m->hdr;
         const uint32_t s = load_seqcst(&h->published_slot);
         const uint32_t old = load_seqcst(&h->viewer_reading_slot);
         const uint32_t prev = load_seqcst(&h->viewer_prev_slot);
         if (s == CALIPER_LIVE_SLOT_NONE) return {};
-        if (s >= m->layout.slot_count) return fail("Invalid published CUDA slot.");
+        if (s >= m->layout.slot_count) return fail("Invalid published stream slot.");
         // A held slot has stable metadata. A poll of the current frame needs
         // no new claim, even while its predecessor is still on display.
         const bool held = s == old || s == prev;
         if (held && h->slot[s].seq <= after_seq) return {};
         if (old != CALIPER_LIVE_SLOT_NONE && prev != CALIPER_LIVE_SLOT_NONE)
             return fail(caliper_live::kClaimsBusy);
-        if (held) return fail("The published CUDA slot already has a reader claim.");
+        if (held) return fail("The published stream slot already has a reader claim.");
 
         std::unique_ptr<Claim> claim(new Claim{admission_, m->mapping, s});
         // Writers load reading before previous. Never reverse this transfer,
@@ -257,9 +257,9 @@ public:
         const CaliperLiveSlotMeta meta = h->slot[s];
         if (m->kind == CALIPER_LIVE_KIND_POINTS &&
             ((meta.points_dims != 2 && meta.points_dims != 3) || meta.label_count < 0 ||
-             (meta.label_count && !m->aux_count))) return fail("Invalid CUDA point metadata.");
+             (meta.label_count && !m->aux_count))) return fail("Invalid stream point metadata.");
         if (meta.stats_count < 0 || (uint64_t)meta.stats_count > m->layout.stats_bytes / sizeof(float))
-            return fail("Invalid CUDA slot statistics.");
+            return fail("Invalid stream slot statistics.");
         if (meta.seq <= after_seq) return {};
 
         // header_ok checked all regions together against the backed mapping.
@@ -315,7 +315,7 @@ public:
         Mapped* m = find(key);
         if (!m || !admitted()) return false;
 #ifdef __linux__
-        // A CUDA source claims a snapshot slot only for a read (read_slot).
+        // A stream source claims a snapshot slot only for a read (read_slot).
         if (stream_reads_ && m->layout.slot_count != 1) return false;
 #endif
         CaliperLiveSegmentHeader* h = m->hdr;
@@ -453,7 +453,7 @@ private:
     void fill(const Mapped& m, uint32_t s, const CaliperLiveSlotMeta& meta, Snapshot* out) {
         out->memory = m.memory;
         out->device = m.device;
-        out->device_index = 0;  // device.v1 assigns index zero to CPU and Metal
+        out->device_index = 0;  // local mappings use the session device
         out->host_base = m.mapping.get();
         out->byte_offset = m.layout.slot_offset[s];
         out->aux_offset = m.aux_count ? m.layout.aux_offset[s] : 0;
@@ -540,7 +540,7 @@ private:
         m->memory = std::move(buffer->memory);
         m->memory.read_only = true;
         m->mapping = {m->memory.owner, buffer->host_pointer};
-        m->device = adapter_.kind();
+        m->device = m->memory.kind == caliper::device::ExternalKind::HostMemory ? CALIPER_DEV_CPU : adapter_.kind();
 #ifdef __linux__
         // A new producer of the same token can link the same view name.
         if (!control_has_name()) return false;
@@ -596,7 +596,7 @@ private:
     std::shared_ptr<void> device_;
     int32_t             pid_ = 0;
 #ifdef __linux__
-    std::shared_ptr<Admission> admission_;   // the reader lock, shared with pending CUDA reads
+    std::shared_ptr<Admission> admission_;   // the reader lock, shared with pending stream reads
     bool                stream_reads_ = false;
 #endif
     uint64_t            gen_seen_ = UINT64_MAX;
@@ -1061,7 +1061,7 @@ std::unique_ptr<Source> open_stream_source(const std::string& session, const std
     if (why) *why = OpenFail::Refused;
     SessionFile owner;
     if (!read_session_file(file, &owner)) {
-        *error = "CUDA reads require the live session file";
+        *error = "Stream reads require the live session file";
         return {};
     }
     auto* adapter = caliper::device::select(caliper::device::Export::Stream, *error);

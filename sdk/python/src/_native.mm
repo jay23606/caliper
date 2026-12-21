@@ -330,8 +330,9 @@ CaliperTensor to_caliper_tensor(const DLTensor& dl, uint64_t extra_offset,
     t.device_index = dl.device.device_id;
     t.stream = nullptr;
     const uint64_t off = dl.byte_offset + extra_offset;
-    if (dl.device.device_type == caliper::device::dlpack_type(caliper::device::require_adapter(caliper::device::Export::NativeBuffer).kind())) {
-        t.device = caliper::device::require_adapter(caliper::device::Export::NativeBuffer).kind();
+    auto* adapter = caliper::device::from_dlpack(dl.device.device_type);
+    if (adapter && caliper::device::description(adapter->kind())->supports(caliper::device::Export::NativeBuffer)) {
+        t.device = adapter->kind();
         t.data = dl.data;               // the MTLBuffer object
         *out_byte_offset = off;
     } else if (dl.device.device_type == kDLCPU) {

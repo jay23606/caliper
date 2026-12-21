@@ -223,10 +223,13 @@ TEST_CASE("acceptance matrix: only the frozen v1 shapes/dtypes are accepted") {
         t.strides[0] = 3;   // row stride != w -> gap
         CHECK(b.texture_from_tensor_mapped(&t, 0, 0, 3, 0) == 0);
     }
-    SUBCASE("foreign device rejected on a renderer with no device path") {
+    SUBCASE("A renderer without an import refuses a device without a copy adapter") {
+        TensorBridge isolated(staged, [](CaliperDeviceKind) -> caliper::device::DeviceAdapter* { return nullptr; });
         CaliperTensor t = f32_2d(f, 2, 2);
-        t.device = CALIPER_DEV_METAL;   // not the active (CPU) device
-        CHECK(b.texture_from_tensor_mapped(&t, 0, 0, 3, 0) == 0);
+        t.device = CALIPER_DEV_METAL;
+        CHECK(isolated.texture_from_tensor_mapped(&t, 0, 0, 3, 0) == 0);
+        CHECK(staged.device_count == 0);
+        CHECK(staged.upload_count == 0);
     }
     SUBCASE("non-positive shape rejected by the extent guard") {
         // A dim of 0 is contiguous by construction but has no extent; the

@@ -264,9 +264,6 @@ void expand_u8_to_rgba8(const uint8_t* src, int w, int h, int c, uint8_t* dst) {
 
 TensorBridge::TensorBridge(HostRenderer& renderer, Lookup lookup) : renderer_(renderer), lookup_(lookup) {
     // The backend declares the device its zero-copy path imports (spec §3.4).
-    // Vulkan reports CUDA only when a UUID-matched CUDA device is actually
-    // paired, so on a hybrid/CPU-Vulkan box the bridge advertises CPU and
-    // never accepts a CUDA tensor it would only end up staging.
     active_device_ = renderer.interop_device();
 }
 
@@ -419,7 +416,7 @@ bool TensorBridge::alloc_shared(CaliperDType dtype, int32_t ndim,
     // Literal zero-copy (§3.5): when the backend imports our device, back the
     // shared tensor with a device buffer the instrument's kernels write in place —
     // update_texture then does no copy. Falls back to a CPU-unified vector when
-    // the backend has no device-shared texture path (GL or CUDA unpaired).
+    // the backend has no device-shared texture path (no paired device).
     void* device_ptr = nullptr;
     const bool device_shared =
         active_device_ != CALIPER_DEV_CPU &&
@@ -495,9 +492,8 @@ bool TensorBridge::update_texture_from_alloc(CaliperTextureId tex, CaliperAllocI
     int64_t extent = 0;
     if (!accept_shape(*desc, active_device_, &extent)) return false;
 
-    // Host-side bounds (the analog of cuMemGetAddressRange): the byte window the
-    // desc addresses must lie inside the imported allocation. The renderer
-    // re-checks against the real device allocation before touching it.
+    // The adapter checked the allocation length at import. Each update must
+    // stay inside that declared window, even when the allocation is larger.
     const uint64_t bytes = (uint64_t)extent * (uint64_t)dtype_size(desc->dtype);
     if (offset_bytes > alloc.size_bytes || bytes > alloc.size_bytes - offset_bytes) {
         bridge_log("update_alloc: window out of imported bounds"); return false;

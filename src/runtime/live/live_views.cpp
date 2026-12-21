@@ -254,7 +254,7 @@ bool apply_texture(CaliperCore* core, View& v, const CaliperLiveSnapshot& s,
     v.path = tv ? tv->path : "";
     v.count = 0;
     // Hover values: a copy of a CPU payload (the caller may free its bytes on
-    // return), or the CPU side of a METAL payload (NULL for private storage),
+    // return), or the CPU view of a native buffer (NULL for private storage),
     // read only while the v1.2 view still imports this very buffer.
     v.tex_buf = nullptr;
     v.tex_cpu = nullptr;
@@ -314,12 +314,11 @@ bool bind_buffer(CaliperCore* core, View& v, const CaliperTensor& t, uint64_t of
             return false;
         }
     } else {
-        // The public tensor has no allocation descriptor. Validation above
-        // checks that the renderer accepts its device.
-        const auto* row = description(t.device);
-        if (!row) return false;
-        e.kind = row->supports(Export::NativeBuffer) ? ExternalKind::NativeBuffer : ExternalKind::HostMemory;
-        e.handle = t.data;
+        // The C service lends a tensor without an allocation descriptor.
+        auto view = wrap(t, off, bytes, *why);
+        if (!view) return false;
+        e = std::move(view->memory);
+        off = view->offset;  // a host view already points at the requested byte
     }
     const bool cacheable = e.kind != ExternalKind::HostMemory && !e.transient;
     const uint64_t end = cacheable ? off + bytes : bytes;
