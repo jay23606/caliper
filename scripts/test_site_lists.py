@@ -722,10 +722,15 @@ class SiteListsGeneratorTest(unittest.TestCase):
         self.assertNotIn('<span class="entry-status">', off_html)
         self.assertEqual(off_html.count("Docs →"), 1)
         self.assertIn(
-            '<div class="entry-cmd"><code>curl -fsSL '
-            "https://github.com/sternbild-org/caliper/releases/latest/download/install.sh | sh</code>"
+            '<div class="entry-cmd"><code>./init-submodules.sh &amp;&amp; cmake --preset release '
+            "&amp;&amp; cmake --build --preset release &amp;&amp; ./cmake-build-release/caliper</code>"
             '<button type="button" class="entry-copy" data-copy>Copy</button></div>',
             off_html,
+        )
+        self.assertIn(
+            "only from the root of a fresh clone. "
+            "The first step deletes <code>third_party/</code> and the build folders.",
+            off_html.partition('<div class="entry-cmd">')[0],
         )
         self.assertIn('<ul class="entry-facts">', off_html)
         self.assertIn("<li>Apple Silicon with macOS 14 Sonoma or later</li>", off_html)
@@ -738,6 +743,14 @@ class SiteListsGeneratorTest(unittest.TestCase):
         self.assertIn('src="../site.js?', contact_html)
         self.assertIn('property="og:title" content="Caliper Contact Sales"', contact_html)
         self.assertIn('href="./" data-style="outline" aria-current="page">Contact Sales</a>', contact_html)
+
+    def test_download_links_to_source_build_instructions(self) -> None:
+        index = (REPO_ROOT / "site/index.html").read_text(encoding="utf-8")
+        download = index.partition('id="download"')[2].partition("</section>")[0]
+        # No published release provides an installer or packages.
+        self.assertNotIn("/releases/", download)
+        self.assertIn("from source", download)
+        self.assertIn('href="https://sternbild-org.github.io/caliper/docs/introduction/installation/"', download)
 
     def test_build_examples_substitutes_nav_menus_from_synthetic_root_and_allows_absent_placeholder(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
