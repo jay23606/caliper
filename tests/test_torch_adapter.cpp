@@ -3,11 +3,9 @@
 // (caliper_torch_tests, ctest label "torch") — never in caliper_tests, to keep
 // the fast unit suite free of the torch link cost.
 //
-// CPU assertions run everywhere. The MPS branch only asserts under
-// torch::mps::is_available(); on a machine without an MPS device those cases
-// skip — counted, reported as Skipped by ctest, and a failure under
-// CALIPER_REQUIRE_GPU=1 (gpu_skip.h). CUDA cases on macOS are not a missing
-// GPU but a platform that never has one: not-applicable, never a failure.
+// CPU assertions run everywhere. For a supported backend, gpu_skip.h counts
+// a missing device and fails the case when CALIPER_REQUIRE_GPU=1.
+// Cases for an unsupported backend count as not applicable.
 #define DOCTEST_CONFIG_IMPLEMENT
 #include <doctest/doctest.h>
 #include "gpu_skip.h"
@@ -24,9 +22,13 @@ static bool mps_ok() {
 static bool cuda_ok() {
     return !caliper_test::force_no_gpu() && torch::cuda::is_available();
 }
+
+// MPS requires Apple's Metal framework. LibTorch on macOS has no CUDA backend.
 #if defined(__APPLE__)
+#define CALIPER_SKIP_NO_MPS() CALIPER_SKIP_NO_GPU("no MPS device")
 #define CALIPER_SKIP_NO_CUDA() CALIPER_SKIP_NOT_APPLICABLE("no CUDA on macOS")
 #else
+#define CALIPER_SKIP_NO_MPS() CALIPER_SKIP_NOT_APPLICABLE("MPS requires Apple Metal")
 #define CALIPER_SKIP_NO_CUDA() CALIPER_SKIP_NO_GPU("no CUDA device")
 #endif
 
@@ -109,7 +111,7 @@ TEST_CASE("ndim > 8 is rejected") {
 }
 
 TEST_CASE("mps tensor -> METAL device, storage().data pointer, matches C5 shape") {
-    if (!mps_ok()) CALIPER_SKIP_NO_GPU("no MPS device");
+    if (!mps_ok()) CALIPER_SKIP_NO_MPS();
     // Contiguous (H,W) f32 on MPS — the exact shape C5 builds a METAL-device
     // CaliperTensor from (ndim=2, shape={h,w}, strides={w,1}).
     torch::Tensor t = torch::arange(20, torch::TensorOptions().dtype(torch::kFloat)
@@ -129,7 +131,7 @@ TEST_CASE("mps tensor -> METAL device, storage().data pointer, matches C5 shape"
 }
 
 TEST_CASE("mps view with nonzero storage_offset is rejected") {
-    if (!mps_ok()) CALIPER_SKIP_NO_GPU("no MPS device");
+    if (!mps_ok()) CALIPER_SKIP_NO_MPS();
     torch::Tensor base = torch::arange(12, torch::TensorOptions().dtype(torch::kFloat)
                                        .device(torch::kMPS)).reshape({3, 4});
     // Row 1 onward: a contiguous slice, but its storage starts at a nonzero
@@ -172,7 +174,7 @@ TEST_CASE("stream_to_tensor: cpu tensor never carries a stream, even when honore
 }
 
 TEST_CASE("stream_to_tensor: mps tensor carries the producer queue when honored; drains when not") {
-    if (!mps_ok()) CALIPER_SKIP_NO_GPU("no MPS device");
+    if (!mps_ok()) CALIPER_SKIP_NO_MPS();
     torch::Tensor t = torch::ones({4, 4},
         torch::TensorOptions().device(torch::kMPS)) * 2.0f;
 
@@ -231,7 +233,7 @@ TEST_CASE("stream_to_tensor: cuda tensor carries the producer stream when honore
 }
 
 TEST_CASE("stream_to_tensor: handoff survives a concurrently-encoding training thread") {
-    if (!mps_ok()) CALIPER_SKIP_NO_GPU("no MPS device");
+    if (!mps_ok()) CALIPER_SKIP_NO_MPS();
     // Regression for the concurrent-MPS SIGABRT (MPSCore MPSPredicate.mm 'command
     // buffer already committed. State: 4'): the frame thread performs stream
     // handoffs while a worker thread — the training loop — continuously
@@ -262,7 +264,7 @@ TEST_CASE("stream_to_tensor: handoff survives a concurrently-encoding training t
 }
 
 TEST_CASE("synced_to_tensor: drain survives a concurrently-encoding training thread") {
-    if (!mps_ok()) CALIPER_SKIP_NO_GPU("no MPS device");
+    if (!mps_ok()) CALIPER_SKIP_NO_MPS();
     // The drain-path twin of the stress case above (the fix backported to main
     // as 8b0a010): the frame thread
     // drains via synced_to_tensor — the route without the stream caps bit — while a
