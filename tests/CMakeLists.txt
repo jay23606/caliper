@@ -961,8 +961,8 @@ endif()
 # hooks; a prebuilt library has no panic hook. No GPU. Labelled wgsl; without
 # the library (cmake/CaliperWgsl.cmake) the test reports a skip.
 if(TARGET caliper::wgsl)
-    add_executable(caliper_wgsl_tests ../src/compute/programs/tests/wgsl_tests.cpp)
-    target_include_directories(caliper_wgsl_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
+    add_executable(caliper_wgsl_tests commands/wgsl_tests.cpp)
+    target_include_directories(caliper_wgsl_tests PRIVATE ${CMAKE_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR})
     target_link_libraries(caliper_wgsl_tests PRIVATE doctest::doctest caliper::wgsl)
     set_target_properties(caliper_wgsl_tests PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
     if(CALIPER_WGSL_HAS_TEST_HOOKS)
