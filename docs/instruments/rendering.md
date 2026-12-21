@@ -32,13 +32,15 @@ Vulkan supplies the Windows app interface and tensor textures without a scene dr
 
 ## No Fallback Renderer
 
-Caliper renders with Metal on macOS, Vulkan on Windows, and WebGPU inside Caliper JS. Caliper has no native fallback renderer because the OpenGL renderer no longer exists. When the platform renderer cannot start, such as on a virtual machine without GPU access or a broken driver, startup fails cleanly. `HostRenderer::start_error()` records the backend cause (such as `no Metal device` or `no Vulkan device with a graphics queue`), and each native entry point refuses:
+Caliper uses Metal on macOS and Vulkan on Windows. On Linux, a build with Vulkan uses the native Vulkan renderer. Caliper JS uses WebGPU. Caliper has no native fallback renderer because the OpenGL renderer no longer exists.
 
-- **Caliper App:** Prints the start refusal with the platform renderer name and `start_error()` reason to standard error, then exits with code 1.
-- **Caliper CLI (`caliper shot`):** Prints the same start refusal after an offscreen prefix and exits with code 1.
-- **Caliper C++:** `caliper_core_attach_canvas` returns `0` and writes the start refusal into `caliper_core_last_error`, while the core stays usable.
+Caliper refuses `CALIPER_RENDERER=gl` before it creates a renderer because `gl` requests OpenGL. On Linux with Vulkan, the message tells you to unset the variable to use Vulkan. If the build includes neither Metal nor Vulkan, Caliper cannot select a native renderer.
 
-`CALIPER_RENDERER=gl` asks for the removed OpenGL renderer and fails before renderer creation. The app and `caliper shot` print the refusal and exit with code 1, while `caliper_core_create` logs the refusal and returns `NULL`. Linux has no native renderer, so all three entry points report that Caliper draws with Metal on macOS and Vulkan on Windows. [Refusal Messages](../reference/refusal-messages.md#renderer-refusals) lists every refusal message. The test variable `CALIPER_TEST_RENDERER_FAIL=1` forces `HostRenderer::init()` and `canvas_init()` to fail before device access so tests check refusals on active GPUs.
+A renderer can fail to start if a virtual machine lacks GPU access or a driver fails. `HostRenderer::start_error()` gives the cause, such as `no Metal device` or `no Vulkan device with a graphics queue`. On Linux with Vulkan, the message ends after the cause. On macOS and Windows, it also states that no fallback renderer exists.
+
+Caliper App and `caliper shot` print the refusal to standard error and exit with code 1. The prefix `caliper: shot cannot draw offscreen:` identifies the offscreen operation. In Caliper C++, `caliper_core_create` logs a selection failure and returns `NULL`. If the renderer cannot start, `caliper_core_attach_canvas` returns `0` and `caliper_core_last_error` gives the refusal. The core stays usable.
+
+[Refusal Messages](../reference/refusal-messages.md#renderer-refusals) lists the messages for each entry point. The test variable `CALIPER_TEST_RENDERER_FAIL=1` forces `HostRenderer::init()` and `canvas_init()` to fail before device access. Thus tests can check the refusals even when the GPU works.
 
 ## WebGPU Backend
 

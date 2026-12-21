@@ -140,14 +140,47 @@ An instrument written as a blueprint that passes every check opens on the app bl
 
 ## Renderer Refusals
 
-Caliper draws with Metal on macOS and Vulkan on Windows and has no fallback renderer ([No Fallback Renderer](../instruments/rendering.md#no-fallback-renderer)). These refusals occur before any instrument loads.
+Caliper has [no fallback renderer](../instruments/rendering.md#no-fallback-renderer). These refusals occur before Caliper loads an instrument.
 
-| Message template | Who prints it | When it fires |
-|------------------|---------------|---------------|
-| `caliper: the {renderer} renderer could not start ({reason}), and there is no fallback renderer until the WebGPU fallback through Dawn lands` | The app (`caliper`, `caliper dev`) on standard error, then exit code 1 | The platform renderer failed to start on its window. |
-| `caliper: shot cannot draw offscreen: the {renderer} renderer could not start ({reason}), and there is no fallback renderer until the WebGPU fallback through Dawn lands` | `caliper shot`, then exit code 1 | The renderer failed to make its offscreen canvas. |
-| `attach_canvas: the {renderer} renderer could not start ({reason}), and there is no fallback renderer until the WebGPU fallback through Dawn lands` | The Caliper C++ view part, as `caliper_core_last_error` after `caliper_core_attach_canvas` returns 0 | The renderer failed to make the canvas. The core stays usable. |
-| `CALIPER_RENDERER=gl asks for the OpenGL renderer, which was removed; unset it, and Caliper draws with Metal on macOS and Vulkan on Windows` | The app and `shot` after their prefixes (`caliper: `, `caliper: shot cannot draw offscreen: `), exit code 1. The Caliper C++ view part after `caliper_core_create: `, in the embedder log, and `caliper_core_create` returns `NULL` | `CALIPER_RENDERER=gl` is set. |
-| `this platform has no renderer: Caliper draws with Metal on macOS and Vulkan on Windows` | The same three, with the same prefixes | Neither Metal nor Vulkan is built, as on Linux. |
+### Renderer Selection
 
-`{renderer}` is `Metal` or `Vulkan`. `{reason}` comes from `HostRenderer::start_error()` (`src/host/renderer/host_renderer.h`), such as `no Metal device`, `no Vulkan loader`, `no Vulkan device with a graphics queue`, `ImGui's Metal backend did not start`, `GLFW could not create a window`, or `CALIPER_TEST_RENDERER_FAIL=1 made its start fail`. The first three templates match the literal diagnostic text returned by `renderer_start_refusal()` in `src/host/core_lifecycle.cpp`. Caliper has no Dawn fallback renderer.
+`CALIPER_RENDERER=gl` requests the removed OpenGL renderer. `core_select_renderer()` checks this request before it selects the default renderer. If the build includes neither Metal nor Vulkan, no native renderer is available.
+
+| Condition | Message After the Prefix |
+|---|---|
+| `CALIPER_RENDERER=gl` on Linux with Vulkan | `CALIPER_RENDERER=gl asks for the OpenGL renderer, which was removed; unset it to use Vulkan on Linux` |
+| `CALIPER_RENDERER=gl` on macOS, on Windows or in a build without a native renderer | `CALIPER_RENDERER=gl asks for the OpenGL renderer, which was removed; unset it, and Caliper draws with Metal on macOS and Vulkan on Windows` |
+| The build includes neither Metal nor Vulkan, and the request is not `gl`. | `this platform has no renderer: Caliper draws with Metal on macOS and Vulkan on Windows` |
+
+A space separates each prefix from the message. Caliper App (`caliper` and `caliper dev`) adds the prefix `caliper:`. `caliper shot` adds `caliper: shot cannot draw offscreen:`. Both write to standard error and exit with code 1. In the Caliper C++ view part, `caliper_core_create` adds `caliper_core_create:`, logs the refusal and returns `NULL`. Without a log callback, the core writes the message to standard error with the additional prefix `[embed]`.
+
+### Renderer Startup
+
+`renderer_start_refusal()` in `src/host/core_lifecycle.cpp` supplies the message after the prefix. On Linux with Vulkan, the message ends after the cause. On macOS and Windows, the message includes the notice about Dawn. Caliper has no Dawn fallback renderer.
+
+| Entry Point | Message Template |
+|---|---|
+| Caliper App on Linux with Vulkan | `caliper: the Vulkan renderer could not start ({reason})` |
+| `caliper shot` on Linux with Vulkan | `caliper: shot cannot draw offscreen: the Vulkan renderer could not start ({reason})` |
+| Caliper C++ on Linux with Vulkan | `attach_canvas: the Vulkan renderer could not start ({reason})` |
+| Caliper App on macOS or Windows | `caliper: the {renderer} renderer could not start ({reason}), and there is no fallback renderer until the WebGPU fallback through Dawn lands` |
+| `caliper shot` on macOS or Windows | `caliper: shot cannot draw offscreen: the {renderer} renderer could not start ({reason}), and there is no fallback renderer until the WebGPU fallback through Dawn lands` |
+| Caliper C++ on macOS or Windows | `attach_canvas: the {renderer} renderer could not start ({reason}), and there is no fallback renderer until the WebGPU fallback through Dawn lands` |
+
+Caliper App and `caliper shot` write to standard error and exit with code 1. `caliper_core_attach_canvas` returns `0`, and `caliper_core_last_error` gives the message. The core stays usable.
+
+`{renderer}` is `Metal` on macOS and `Vulkan` on Windows. `HostRenderer::start_error()` gives `{reason}`. Examples include `no Metal device`, `no Vulkan loader`, `no Vulkan device with a graphics queue` and `ImGui's Metal backend did not start`. If GLFW cannot create the window, the app supplies `GLFW could not create a window`.
+
+### Linux Vulkan Examples
+
+With `CALIPER_TEST_RENDERER_FAIL=1`, the renderer fails before device access. `caliper_core_last_error` gives this message after the canvas fails to attach.
+
+```text
+attach_canvas: the Vulkan renderer could not start (CALIPER_TEST_RENDERER_FAIL=1 made its start fail)
+```
+
+With `CALIPER_RENDERER=gl`, the log callback receives this message at core creation.
+
+```text
+caliper_core_create: CALIPER_RENDERER=gl asks for the OpenGL renderer, which was removed; unset it to use Vulkan on Linux
+```
