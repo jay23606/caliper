@@ -1,11 +1,12 @@
 # CI
 
-Caliper builds and checks code on GitHub Actions. Thirteen workflows validate native binaries, sanitizer builds, Linux builds, Caliper JS, shaders, the WGSL library, interpretability fixtures, packaged releases, the landing site, and documentation.
+Caliper builds and checks code on GitHub Actions. The workflows validate native binaries, sanitizer builds, Linux builds, Caliper JS, shaders, the WGSL library, interpretability fixtures, packaged releases, the landing site, and documentation.
 
 ## Workflows
 
 | Workflow | File | Triggers | Scope |
 |---|---|---|---|
+| Boundaries | `.github/workflows/boundaries.yml` | Each pull request and merge group | Checks [source boundaries](#source-boundaries) on the merge tree. |
 | Build | `.github/workflows/build.yml` | Every pull request, pushes to `main` outside docs-only paths, and manual runs | Builds and tests Caliper App, Caliper Py, builder, and Caliper SDK targets on macOS and Windows. |
 | Sanitizers | `.github/workflows/sanitizers.yml` | Every pull request, pushes to `main` outside docs-only paths, manual runs, and the nightly workflow | Runs `scope` on every pull request, runs no native job on draft or docs-only changes, and runs `asan` as one job and `tsan` as two shards on `macos-15` ([Sanitizer Workflow](#sanitizer-workflow)). |
 | Identity | `.github/workflows/identity.yml` | Pull requests, merge groups and pushes to `main` | Checks commit identities and public output for contributor data. |
@@ -24,7 +25,7 @@ A newer push to the same branch cancels an active run in the same concurrency gr
 
 ## Workflow Selection and Merging
 
-GitHub selects most workflows of a pull request from the changed files. Those workflows filter paths with `paths` or `paths-ignore`. A pull request that changes only `site/` runs Site. A pull request that changes only documentation runs Docs. A pull request that changes code runs Build and every other workflow that its files select.
+GitHub selects most workflows of a pull request from the changed files. Those workflows filter paths with `paths` or `paths-ignore`. Site checks changes to `site/`, and Docs checks documentation changes. Boundaries runs for every change because a reference page can change a rule. A pull request that changes code runs Build and every other workflow that its files select.
 
 Sanitizers runs its scope job on every pull request, and Build on every pull request that is not a draft. Neither runs a native job on draft, docs-only, or site-only pull requests.
 
@@ -173,6 +174,42 @@ python -m pytest -q tests/commands/interp -m "not local_model and not gpu" --str
 - `python tools/check_site.py`: Fails when a site script does not parse with `node --check`, or when a page or module names a local file that does not exist. Links into `docs/` are left to the Docs workflow, because the deploy adds the docs site there.
 - `python -m unittest tests/commands/tools/test_site_examples.py`: Tests the examples page generator and its template.
 - `python tools/smoke_site.py`: Serves `site/`, opens the landing page in the Chrome of the runner image, scrolls through every section, and fails on an uncaught page error.
+
+## Source Boundaries
+
+The `boundaries` job checks the [layer rules](system-architecture.md#layers) on each pull request and merge group.
+It compares the proposed tree with the event base because two changes can introduce a violation together.
+Run the commands from the repository root in a Python environment.
+
+| Check | Setup | Command |
+|---|---|---|
+| C and C++ includes | `sh tools/boundaries/includes/install.sh` | `python -m tools.boundaries.check includes` |
+| Caliper Py imports | `python -m pip install -r tools/boundaries/python/requirements.txt` | `python -m tools.boundaries.check python` |
+| Caliper JS imports | `npm ci --prefix tools/boundaries/web --ignore-scripts` | `python -m tools.boundaries.check web` |
+| Platform conditions | Python standard library | `python -m tools.boundaries.check platform` |
+
+Chromium `checkdeps` checks each include against the `DEPS` rules.
+The check also compares each file of rules with the Layers tables and the path map of the move.
+Use `python -m tools.boundaries.includes.deps` to generate these files after a change to the source of the rules.
+The path map identifies the public headers that left an `include/` folder.
+
+Import Linter checks [Caliper Py imports](code-conventions.md#file-placement-and-includes).
+The layers contract places `caliper.interp` above the base modules because the base must work without the optional dependencies.
+
+The ESLint rule `import/no-restricted-paths` checks imports from the public elements, client and protocol into private viewer code.
+The linter has a separate lock file because the parser needs TypeScript 5 and the web build uses TypeScript 7.
+The import plugin supports ESLint through version 9.
+
+The [platform check](system-architecture.md#architecture-properties) examines preprocessor conditions in native sources and tests.
+It counts each directive once, even when a condition spans lines or names more than one platform.
+An OS suffix on a file name gives no exemption because shared folders must stay independent of the OS.
+
+Each check reads `baseline.txt` beside its code.
+The file lists each path with a violation once, in sort order.
+Remove a path when its last violation goes.
+The check fails on a stale path, an addition to the list or a new violation in a listed file.
+Local checks use `HEAD` as the base. Add `--base origin/main` to check the full change after a rebase.
+Run `python -m unittest tests/commands/tools/test_boundaries.py` for the isolated cases.
 
 ## Documentation Checks
 

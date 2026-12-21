@@ -1,0 +1,140 @@
+"""Run each published checker on independent, temporary source trees."""
+
+from collections import Counter
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+
+from tools.boundaries.check import compare
+from tools.boundaries.includes import check as includes
+from tools.boundaries.platform import check as platform
+from tools.boundaries.python import check as python_imports
+from tools.boundaries.web import check as web_imports
+
+
+class BoundaryCases:
+    def setUp(self):
+        temporary = TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.write(self.source, self.good)
+        for path, text in self.support.items():
+            self.write(path, text)
+
+    def write(self, path, text):
+        file = self.root / path
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(text)
+
+    def findings(self):
+        return Counter(self.tool.scan(self.root))
+
+    def test_wrong_dependency_fails(self):
+        self.write(self.source, self.bad)
+        self.assertIn(self.source, next(compare(self.findings(), [])))
+
+    def test_listed_dependency_passes(self):
+        self.write(self.source, self.bad)
+        self.assertEqual(list(compare(self.findings(), [self.source])), [])
+
+    def test_second_dependency_in_listed_file_fails(self):
+        self.write(self.source, self.bad)
+        previous = self.findings()
+        self.write(self.source, self.bad + self.other)
+        self.assertIn(self.source, next(compare(self.findings(), [self.source], previous)))
+
+    def test_stale_entry_fails(self):
+        self.assertIn("stale", next(compare(self.findings(), [self.source])))
+
+    def test_list_cannot_grow_with_the_violation(self):
+        self.write(self.source, self.bad)
+        self.assertIn("addition", next(compare(self.findings(), [self.source], original=[])))
+
+
+class Includes(BoundaryCases, unittest.TestCase):
+    tool = includes
+    source = "src/compute/tests/probe.cpp"
+    good = '#include "protocol/base.h"\n'
+    bad = '#include "app/window.h"\n'
+    other = "#include <core/commands.h>\n"
+    support = {}
+
+    def test_public_header_cannot_use_a_layer(self):
+        self.write("sdk/cpp/include/caliper/probe.hpp", self.good)
+        self.assertIn(("sdk/cpp/include/caliper/probe.hpp", "protocol/base.h"), self.findings())
+
+    def test_relative_include_cannot_bypass_a_layer(self):
+        self.write(self.source, '#include "../../app/window.h"\n')
+        self.assertIn((self.source, "app/window.h"), self.findings())
+
+    def test_app_cannot_use_private_headers_from_agent(self):
+        self.write("src/app/probe.cpp", '#include "agent/mcp/codec.h"\n')
+        self.assertIn(("src/app/probe.cpp", "agent/mcp/codec.h"), self.findings())
+
+
+class PythonImports(BoundaryCases, unittest.TestCase):
+    tool = python_imports
+    source = "sdk/python/caliper/base.py"
+    good = "import caliper\n"
+    bad = "from .interp import helper\n"
+    other = "import caliper.agent\n"
+    support = {
+        "sdk/python/caliper/__init__.py": "",
+        "sdk/python/caliper/agent/__init__.py": "",
+        "sdk/python/caliper/interp/__init__.py": "",
+        "sdk/python/caliper/interp/helper.py": "from .. import base\n",
+    }
+
+    def test_initializer_cannot_import_agent_modules(self):
+        self.write("sdk/python/caliper/__init__.py", self.other)
+        self.assertIn(("sdk/python/caliper/__init__.py", "caliper.agent"), self.findings())
+
+
+class WebImports(BoundaryCases, unittest.TestCase):
+    tool = web_imports
+    source = "web/src/client/probe.ts"
+    good = "import '../protocol/message.js';\n"
+    bad = "import '../render/private.js';\n"
+    other = "import '../page/viewer.js';\n"
+    support = {
+        "web/src/render/private.ts": "export {};",
+        "web/src/page/viewer.ts": "export {};",
+        "web/src/protocol/message.ts": "export {};",
+    }
+
+    def test_syntax_error_is_never_a_baseline_entry(self):
+        self.write(self.source, "const broken: = ;")
+        with self.assertRaisesRegex(ValueError, "Parsing error"):
+            self.findings()
+
+
+class PlatformConditions(BoundaryCases, unittest.TestCase):
+    tool = platform
+    source = "src/core/session/probe.cpp"
+    good = "#if defined(__clang__)\n#endif\n"
+    bad = "#ifdef _WIN32\n#endif\n"
+    other = "#if CALIPER_HAVE_VULKAN\n#endif\n"
+    support = {}
+
+    def test_only_implementation_paths_are_exempt(self):
+        for path in ("src/core/platform/mac.mm", "src/app/platform/win.cpp",
+                     "src/compute/device/metal/memory.mm", "src/compute/device/host/probe.cpp",
+                     "src/compute/device/cuda/kernel.cu", "src/compute/gfx/webgpu_backend.cpp"):
+            self.write(path, self.bad)
+        self.assertFalse(self.findings())
+
+    def test_device_registry_is_shared(self):
+        self.write("src/compute/device/registry.cpp", self.other)
+        self.assertIn(("src/compute/device/registry.cpp", "if CALIPER_HAVE_VULKAN"), self.findings())
+
+    def test_continuation_in_an_elif_counts_once(self):
+        self.write(self.source, "#if X\n# elif X || \\\n defined(__linux__) || defined(__APPLE__)\n#endif\n")
+        self.assertEqual(self.findings().total(), 1)
+
+    def test_text_outside_a_condition_is_ignored(self):
+        self.write(self.source, '/*\n#ifdef _WIN32\n*/\nR"cpp(\n#if CUDA\n)cpp"\n#if X // __APPLE__\n#endif')
+        self.assertFalse(self.findings())
+
+    def test_cuda_header_probe_in_a_test_counts(self):
+        self.write("tests/commands/probe.cuh", "#if __has_include(<cuda_runtime_api.h>)\n#endif")
+        self.assertEqual(self.findings().total(), 1)
