@@ -4,7 +4,10 @@ import { test, expect, type JSHandle, type Page } from '@playwright/test';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { mockApp, openBlueprint, panelData, snapshot, tensorSlot, VIEWS_FILES, WASM, type Json, type MockApp } from './blueprint-mock.js';
+import {
+  mockApp, openBlueprint, panelData, snapshot, tensorSlot, VIEWS_FILES, waitForBlueprintDraw, WASM,
+  type Json, type MockApp,
+} from './blueprint-mock.js';
 import { attachUiPiece } from './ui-snapshot.js';
 import { REPO } from './util.js';
 
@@ -1009,50 +1012,24 @@ return { draw = draw }
   const panels = ['scrubber', 'mirror'];
   await readyPrograms(page, ['probe'], panels);
 
-  // The scene can advance while a suspended piece replays its last draw and exposes only Stop.
-  // Read both pieces from one new publication, even when the old widgets are still present.
-  const publishedDraw = (after: number | null) => page.evaluate(async ({ panels, after }) => {
-    const browser = window as any;
-    let previous: Json | undefined;
-    for (;;) {
-      const app = browser.caliperBlueprint.debugState();
-      const state = app.page;
-      // A failed page, program or piece cannot supply the requested draw.
-      if (browser.caliperStats?.error || app.disconnected || state.terminalCover)
-        throw new Error(browser.caliperStats?.error || app.state || state.loadState);
-      const probe = state.programs.find((program: Json) => program.id === 'probe');
-      if (probe?.error || probe?.draw?.error || probe?.state === 'refused' || ['stopped', 'refused'].includes(probe?.draw?.state))
-        throw new Error(JSON.stringify(probe));
-
-      // A snapshot can arrive between draws. Each piece must advance on this uncovered draw.
-      let complete = previous !== undefined && state.framesApplied !== after && !state.covered;
-      for (const id of panels) {
-        const ui = state.uiPieces[id];
-        if (ui?.errorCard || ui?.stopped || ui?.emptyState) throw new Error(`${id}: ${ui.message || ui.state}`);
-        if (!ui?.published || ui.frames === previous?.[id]?.frames) complete = false;
-      }
-      if (complete) {
-        return { pieces: state.uiPieces, applied: state.framesApplied, cursor: state.cursor, resource: probe?.draw?.resource_step };
-      }
-      previous = state.uiPieces;
-      await new Promise(requestAnimationFrame);
-    }
-  }, { panels, after });
-
   // Each input or history change supplies a new snapshot. A pixel read leaves the snapshot in place.
   let applied = (await facts(page, true)).framesApplied;
   const checkCursor = async (step: number, live: boolean, playing: boolean, event: 'snapshot' | 'draw') => {
-    const state = await publishedDraw(event === 'snapshot' ? applied : null);
-    applied = state.applied;
+    // The scene can advance while a suspended piece exposes only Stop. Both must publish together.
+    const { page: state } = await waitForBlueprintDraw(page, {
+      pieces: panels, after: event === 'snapshot' ? applied : undefined,
+    });
+    applied = state.framesApplied;
     // The probe uses the resource at the cursor. Neither UI piece binds a source with a step.
     expect(state.cursor).toMatchObject({ step, live, playing });
-    expect(state.resource).toBe(step);
+    expect(state.programs.find((program: Json) => program.id === 'probe')?.draw?.resource_step).toBe(step);
     for (const id of panels) {
-      expect(state.pieces[id]).toMatchObject({ shownStep: null, errorCard: false });
-      expect(state.pieces[id].widgets).toEqual(expect.arrayContaining([
+      expect(state.uiPieces[id]).toMatchObject({ shownStep: null, errorCard: false });
+      expect(state.uiPieces[id].widgets).toEqual(expect.arrayContaining([
         expect.objectContaining({ label: cursorLabel(step, live, playing) }),
       ]));
     }
+    return state;
   };
 
   // Play detaches at the latest retained step. The flag must persist across the shader pixel read.
@@ -1097,8 +1074,8 @@ return { draw = draw }
   history.step = 0;
   history.resources = [swatchResource(0, [0, 1, 1, 1], 42)];
   history.version = 'restarted';
-  await checkCursor(0, true, false, 'snapshot');
-  expect((await facts(page)).frameVersion).toBe('restarted:follow');
+  const restarted = await checkCursor(0, true, false, 'snapshot');
+  expect(restarted.frameVersion).toBe('restarted:follow');
   const leftRestart = await sampleSceneRgb(page, 'view', 0.25, 0.5);
   const rightRestart = await sampleSceneRgb(page, 'view', 0.75, 0.5);
   expect(leftRestart[0]).toBeLessThan(15);
