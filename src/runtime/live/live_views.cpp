@@ -32,6 +32,7 @@
 #include "runtime/live/live_points.h"
 #include "runtime/live/live_scene.h"
 #include "runtime/live/live_views_scene.h"
+#include "compute/devices_gen.h"
 #include "runtime/live/live_views_state.h"
 #include "runtime/renderer/host_renderer.h"
 #include "runtime/tensor_bridge/tensor_bridge.h"   // colormap_lut
@@ -305,64 +306,78 @@ const char* points_path(caliper_gfx::Route r) {
     return "points-refused";
 }
 
-// Bind one points buffer (positions or aux) with one import of the graphics layer: an MTLBuffer is
-// imported in place, up to the end of the window (cached by buffer, so that every slot of a shm
-// segment before it shares the import), and the layer refuses a window past the buffer's end or a
-// buffer of another device; host memory is copied (transient: the caller's bytes are free on
-// return), and the copy counts in the view's copy counters.
+// Positions and labels share one source allocation. Retain one native
+// import up to the last byte in use. Copy only the requested host window.
 bool bind_buffer(CaliperCore* core, View& v, const CaliperTensor& t, uint64_t off,
                  uint64_t bytes, const char* what, Import** out, uint64_t* out_off,
-                 const uint8_t** out_cpu, std::string* why) {
+                 const uint8_t** out_cpu, std::string* why,
+                 const caliper::device::ExternalMemory* source = nullptr) {
     PointsScene* sc = points_scene(core, v, why);
     if (!sc) return false;
     caliper_gfx::Backend& g = sc->gfx();
-    const bool metal = t.device == CALIPER_DEV_METAL;
-    const uint64_t end = metal ? off + bytes : bytes;
-    if (metal)
+    using namespace caliper::device;
+    ExternalMemory e;
+    if (source) {
+        e = *source;
+        if (off > e.size || bytes > e.size - off) {
+            *why = std::string(what) + " exceeds the snapshot allocation";
+            return false;
+        }
+    } else {
+        // The public tensor has no allocation descriptor. Validation above
+        // checks that the renderer accepts its device.
+        const auto* row = description(t.device);
+        if (!row) return false;
+        e.kind = row->supports(Export::NativeBuffer) ? ExternalKind::NativeBuffer : ExternalKind::HostMemory;
+        e.handle = t.data;
+    }
+    const bool cacheable = e.kind != ExternalKind::HostMemory && !e.transient;
+    const uint64_t end = cacheable ? off + bytes : bytes;
+    if (cacheable) {
         for (auto& p : v.imports)
-            if (p->key == t.data && p->bytes >= end) {
+            if (p->key == e.handle && p->bytes >= end) {
                 ++p->refs;
                 *out = p.get();
                 *out_off = off;
                 *out_cpu = p->cpu ? p->cpu + off : nullptr;
                 return true;
             }
-    caliper_gfx::ExternalBuffer e;
-    e.kind = metal ? caliper_gfx::ExternalKind::MetalBuffer : caliper_gfx::ExternalKind::HostMemory;
-    e.handle = metal ? t.data : (void*)((const uint8_t*)t.data + off);
+    } else {
+        e.handle = static_cast<uint8_t*>(e.handle) + off;
+        e.transient = true;  // the producer can reuse the slot after release
+    }
     e.size = end;
     // kCopySrc: the points view copies a payload that the CPU cannot read into textures and reads it
     // back for points@1's resource (live_points.h).
     e.usage = caliper_gfx::kVertex | caliper_gfx::kCopySrc;
-    e.transient = !metal;
     e.label = what;
     const caliper_gfx::ImportResult r = g.import_buffer(e);
     if (!r.buffer) {
         *why = std::string(what) + ": window [" + std::to_string(off) + ", " + std::to_string(off + bytes) + ") of the " +
-               (metal ? "MTLBuffer" : "host memory") + " cannot be imported: " + r.reason;
+               (cacheable ? "buffer" : "host memory") + " cannot be imported: " + r.reason;
         return false;
     }
     if (r.bytes_copied) caliper_stats::note_copy(core, v.name, r.bytes_copied);   // the layer's copy of host bytes
     auto p = std::make_unique<Import>();
-    p->key = metal ? t.data : nullptr;
+    p->key = cacheable ? e.handle : nullptr;
     p->buffer = r.buffer;
     p->bytes = end;
     p->route = r.route;
     p->refs = 1;
     p->cpu = static_cast<const uint8_t*>(g.mapped(r.buffer));
-    if (!p->cpu && !metal) {   // the layer maps nothing here (a browser): our own copy for hover
-        p->host.assign((const uint8_t*)t.data + off, (const uint8_t*)t.data + off + bytes);
+    if (!p->cpu && !cacheable) {   // the layer maps nothing here (a browser): our own copy for hover
+        p->host.assign(static_cast<const uint8_t*>(e.handle), static_cast<const uint8_t*>(e.handle) + bytes);
         p->cpu = p->host.data();
     }
     *out = p.get();
-    *out_off = metal ? off : 0;
+    *out_off = cacheable ? off : 0;
     *out_cpu = p->cpu ? p->cpu + *out_off : nullptr;
     v.imports.push_back(std::move(p));
     return true;
 }
 
 bool apply_points(CaliperCore* core, View& v, const CaliperLiveSnapshot& s,
-                  std::string* why) {
+                  const caliper::device::ExternalMemory* source, std::string* why) {
     const CaliperTensor& d = *s.data;
     const uint64_t n = (uint64_t)d.shape[0];
     const bool has_aux = s.aux != nullptr;
@@ -375,11 +390,11 @@ bool apply_points(CaliperCore* core, View& v, const CaliperLiveSnapshot& s,
     PointsPayload p;
     p.n = n;
     if (!bind_buffer(core, v, d, s.data_offset, n * 12u, "positions", &p.pos, &p.pos_off,
-                     &p.pos_cpu, why)) {
+                     &p.pos_cpu, why, source)) {
         return false;
     }
     if (has_aux && !bind_buffer(core, v, *s.aux, s.aux_offset, n * 4u, "aux", &p.aux,
-                                &p.aux_off, &p.aux_cpu, why)) {
+                                &p.aux_off, &p.aux_cpu, why, source)) {
         release_payload(core, v, p);
         return false;
     }
@@ -928,6 +943,11 @@ using namespace caliper_live_views;
 // C ABI
 // ===========================================================================
 extern "C" int caliper_core_live_apply(CaliperCore* core, const CaliperLiveSnapshot* snap) {
+    return caliper_live_views::apply(core, snap, nullptr);
+}
+
+int caliper_live_views::apply(CaliperCore* core, const CaliperLiveSnapshot* snap,
+                              const caliper::device::ExternalMemory* source) {
     if (!core) return 0;
     const auto t0 = std::chrono::steady_clock::now();
     if (!snap || snap->struct_size < sizeof(CaliperLiveSnapshot)) {
@@ -999,7 +1019,7 @@ extern "C" int caliper_core_live_apply(CaliperCore* core, const CaliperLiveSnaps
     switch (s.kind) {
         case CALIPER_LIVE_KIND_HEATMAP:
         case CALIPER_LIVE_KIND_IMAGE:     ok = apply_texture(core, *target, s, &why); break;
-        case CALIPER_LIVE_KIND_POINTS:    ok = apply_points(core, *target, s, &why); break;
+        case CALIPER_LIVE_KIND_POINTS:    ok = apply_points(core, *target, s, source, &why); break;
         case CALIPER_LIVE_KIND_SERIES:    ok = apply_series(*target, s, &why); break;
         case CALIPER_LIVE_KIND_HISTOGRAM: ok = apply_histogram(*target, s, &why); break;
     }

@@ -392,6 +392,9 @@ bool set_link(CaliperCore* core, const char* name, const char* axis, std::vector
 // How the last applied snapshot of view `name` maps onto its source; the
 // host calls it right after caliper_core_live_apply. False: no such view.
 bool set_payload_map(CaliperCore* core, const char* name, const caliper_live::PayloadMap& map);
+// Source snapshots carry the allocation for both payload and labels.
+// Direct C callers supply separate tensors and no allocation descriptor.
+int apply(CaliperCore*, const CaliperLiveSnapshot*, const caliper::device::ExternalMemory*);
 // Host-internal audio snapshot apply (keeps v1.3 caliper_core_live_apply C ABI unchanged).
 bool audio_apply(CaliperCore* core, const std::string& name, const caliper_live::Snapshot& snap,
                  std::string* why);

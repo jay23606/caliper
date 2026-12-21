@@ -484,7 +484,7 @@ Buffer make_cuda_output(caliper_producer* rt, uint64_t bytes, const char* label)
     auto owner = rt->storage->allocate(bytes, rt->device->host_alignment, &why);
     if (!owner) return {};
     const auto& allocation = owner->info();
-    ExternalBuffer ext;
+    ExternalMemory ext;
     ext.kind = ExternalKind::HostMemory;
     ext.handle = allocation.host_base;
     ext.size = allocation.allocation_bytes;
@@ -1246,8 +1246,8 @@ caliper_producer_status caliper_producer_import(caliper_producer* rt, const cali
             return fail(error, CALIPER_PRODUCER_IMPORT_REFUSED, kImportRefused,
                         "The tensor " + name + " starts at byte " + std::to_string(t->byte_offset) +
                             " of its storage, which is not a multiple of " + std::to_string(align) + ".");
-        ExternalBuffer ext;
-        ext.kind = ExternalKind::MetalBuffer;
+        ExternalMemory ext;
+        ext.kind = ExternalKind::NativeBuffer;
         ext.handle = t->buffer;
         ext.size = std::min<uint64_t>(align4(end), (uint64_t)b.length & ~uint64_t(3));
         ext.usage = kStorage;
@@ -2527,14 +2527,14 @@ caliper_producer_status import_tensor(caliper_producer* rt, const char* name, co
     const auto& allocation = retained->owner->info();
     if (allocation.uuid != rt->device->uuid)
         return fail(error, CALIPER_PRODUCER_IMPORT_REFUSED, kImportRefused, "The tensor is on another CUDA device.");
-    ExternalBuffer ext;
+    ExternalMemory ext;
     VulkanBufferView view_handle{};
     if (const auto& segment = allocation.segment) {
         if (segment->device() != rt->device->device)
             return fail(error, CALIPER_PRODUCER_IMPORT_REFUSED, kImportRefused,
                         "The CUDA pool belongs to another Vulkan device. Allocate the tensor in a new pool.");
         view_handle = {segment->device(), segment->buffer(), segment->size()};
-        ext.kind = ExternalKind::VulkanBuffer;
+        ext.kind = ExternalKind::BackendBuffer;
         ext.handle = &view_handle;
     } else {
         ext.kind = ExternalKind::HostMemory;
