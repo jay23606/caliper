@@ -108,7 +108,7 @@ if(TARGET caliper_live_posix)
 endif()
 set_target_properties(caliper_tests PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
 
-# The graphics layer's core on its recording backend, with no GPU (src/host/gfx).
+# The graphics layer's core on its recording backend, with no GPU (src/compute/gfx).
 target_sources(caliper_tests PRIVATE interface/test_gfx_layer.cpp)
 target_link_libraries(caliper_tests PRIVATE caliper_gfx)
 # The colormap by keys on the CPU (src/gpu/colormaps/colormap_keys.h) on the boundary sets of
@@ -691,7 +691,7 @@ if(APPLE)
     target_link_libraries(caliper_gfx_tests PRIVATE caliper_metal_backend)
     set_source_files_properties(support/gfx/gfx_main.cpp PROPERTIES
         COMPILE_OPTIONS "-x;objective-c++;-fobjc-arc")
-    # The graphics layer's rows on Metal (src/host/gfx), on the same renderer's device.
+    # The graphics layer's rows on Metal (src/compute/gfx), on the same renderer's device.
     target_sources(caliper_gfx_tests PRIVATE ../src/compute/gfx/tests/gfx_layer.cpp)
     target_link_libraries(caliper_gfx_tests PRIVATE caliper_gfx)
     target_include_directories(caliper_gfx_tests PRIVATE ${CMAKE_SOURCE_DIR}/third_party/stb)
@@ -844,7 +844,7 @@ add_executable(caliper_embed_tests interface/test_embed.cpp install/embed_c_chec
 # own link interface is self-sufficient.
 target_link_libraries(caliper_embed_tests PRIVATE
     doctest::doctest libcaliper caliper::sdk caliper_test_run_marker)
-# src/host on the include path for the §7 host-axis case: it reaches the process
+# The include path starts at src/ because the host case needs the process
 # bridge + renderer (white-box) to byte-compare the tensor->texture upload the
 # embed core wired against the shared CPU reference (host_services.h,
 # tensor_bridge.h, renderer/host_renderer.h).

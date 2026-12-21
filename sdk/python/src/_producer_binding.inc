@@ -1,6 +1,6 @@
 // caliper._producer: the producer runtime of GPU programs in the script's process
 // (design/gpu-programs.md, design/producer-runtime.md), a nanobind module over the C
-// interface src/host/producer/caliper_producer.h.
+// interface src/compute/producer/caliper_producer.h.
 //
 // The facade sdk/python/caliper/_programs.py loads it on the first program only. It imports a
 // tensor of the script from its DLPack capsule in place and read-only, compiles a program,
