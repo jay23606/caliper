@@ -324,34 +324,34 @@ The hub keeps the viewer connection open when the producer disconnects. It lists
 
 Caliper JS ends its connection after any BYE or a close with code 1000, 1001, 4000, 4001 or 4002. After other unexpected closes it tries to reconnect.
 
-The [header](#header-listing) gives the names of the Caliper Net close codes. A fatal ERROR can precede a close without BYE. If a peer already started an error close, shutdown preserves that code.
+The table pairs each Caliper Net close code with its [header](#header-listing) name because both peers must use the same value. RFC 6455 section 7.4.1 defines codes 1002 and 1008, which have no Caliper Net name. A fatal ERROR can precede a close without BYE. If a peer already started an error close, shutdown preserves that code.
 
 | Event | Owner | BYE Reason | Close Code | Native Viewer Response |
 |---|---|---|---|---|
-| Standalone `caliper.finish()` and complete delivery | Direct producer | `normal` | 1000 | Keeps the `ended` state and last frames. Does not reconnect. |
-| Approved `caliper.stop` at a checkpoint and complete delivery | Direct producer | `normal` | 1000 | Keeps the `ended` state and last frames. Does not reconnect. |
-| Pending data, failed flush, incomplete delivery or active exception | Direct producer | `shutdown` | 1001 | Reconnects. |
-| Server shutdown or cleanup without a completion signal | Direct producer | `shutdown` | 1001 | Reconnects. |
-| Server closes before the first attachment | Direct producer | `shutdown` | 1001 | Reports the failure and stops. |
-| Hub shutdown | Hub | `shutdown` | 1001 | Reconnects to the hub. |
-| Producer sends a normal goodbye to the hub | Producer | `normal` | 1000 | Stays connected to the hub. Keeps the last frames of the `ended` session. |
-| Native sender closes its connection to the hub | Native producer | `shutdown` | 1001 | Stays connected to the hub. Keeps the last frames of the `ended` session. |
+| Standalone `caliper.finish()` and complete delivery | Direct producer | `normal` | 1000 `CALIPER_NET_CLOSE_NORMAL` | Keeps the `ended` state and last frames. Does not reconnect. |
+| Approved `caliper.stop` at a checkpoint and complete delivery | Direct producer | `normal` | 1000 `CALIPER_NET_CLOSE_NORMAL` | Keeps the `ended` state and last frames. Does not reconnect. |
+| Pending data, failed flush, incomplete delivery or active exception | Direct producer | `shutdown` | 1001 `CALIPER_NET_CLOSE_GOING_AWAY` | Reconnects. |
+| Server shutdown or cleanup without a completion signal | Direct producer | `shutdown` | 1001 `CALIPER_NET_CLOSE_GOING_AWAY` | Reconnects. |
+| Server closes before the first attachment | Direct producer | `shutdown` | 1001 `CALIPER_NET_CLOSE_GOING_AWAY` | Reports the failure and stops. |
+| Hub shutdown | Hub | `shutdown` | 1001 `CALIPER_NET_CLOSE_GOING_AWAY` | Reconnects to the hub. |
+| Producer sends a normal goodbye to the hub | Producer | `normal` | 1000 `CALIPER_NET_CLOSE_NORMAL` | Stays connected to the hub. Keeps the last frames of the `ended` session. |
+| Native sender closes its connection to the hub | Native producer | `shutdown` | 1001 `CALIPER_NET_CLOSE_GOING_AWAY` | Stays connected to the hub. Keeps the last frames of the `ended` session. |
 | Loss of the producer connection to the hub | Neither peer | None | None (1006 reported) | Stays connected to the hub. The session can resume. |
-| New producer connection for the same live session | Hub, on the old connection | `replaced` | 1000 | Stays attached to the session. |
-| Viewer detaches and closes its socket | Viewer | `normal` | 1000 | Does not reconnect. The run can continue. |
-| Viewer receives a replacement notice | Server | `replaced` | 1000 | Reconnects. |
-| Close without BYE | Server | None | 1000 or 1001 | Reconnects. |
+| New producer connection for the same live session | Hub, on the old connection | `replaced` | 1000 `CALIPER_NET_CLOSE_NORMAL` | Stays attached to the session. |
+| Viewer detaches and closes its socket | Viewer | `normal` | 1000 `CALIPER_NET_CLOSE_NORMAL` | Does not reconnect. The run can continue. |
+| Viewer receives a replacement notice | Server | `replaced` | 1000 `CALIPER_NET_CLOSE_NORMAL` | Reconnects. |
+| Close without BYE | Server | None | 1000 `CALIPER_NET_CLOSE_NORMAL` or 1001 `CALIPER_NET_CLOSE_GOING_AWAY` | Reconnects. |
 | Close frame without a status code | Peer | None or prior BYE | None (1005 reported) | Reconnects. |
 | Crash or socket loss before the close frame | Neither peer | None or prior BYE | None (1006 reported) | Reconnects even after BYE `normal`. |
 | [Upgrade refusal](#upgrade-request) | Server | None | None (HTTP response) | Reports the refusal and stops. |
 | Fatal error with BYE | Peer that detects the error | `error` | Code of the error | Stops for 4001 or 4002. Otherwise reconnects. |
 | WebSocket protocol error | WebSocket receiver | None | 1002 | Reconnects. |
-| Text message | Receiver | None | 1003 | Reconnects. |
+| Text message | Receiver | None | 1003 `CALIPER_NET_CLOSE_UNSUPPORTED_DATA` | Reconnects. |
 | [Request or ping flood](../python/stream-links.md#resource-limits) fills the reply queue | Peer with the full queue | None | 1008 | Reconnects. |
-| Message too large or [frame decoding](wire-frames.md#frame-decoding) step 5 fails | Receiver | None | 1009 | Reconnects. |
-| Caliper Net protocol error | Receiver | None | 4000 | Reconnects. |
-| Incompatible major version | Receiver | None | 4001 | Reports the version error and stops. |
-| Refusal of the client role | Server | None | 4002 | Reports the refusal and stops. |
-| Missing HELLO or WELCOME | Peer that awaits the message | None | 4003 | Stops on the first attempt. Reconnects after a previous attachment. |
-| No PONG with the same nonce | Peer that sent PING | None | 4004 | Reconnects. |
-| Server at its connection limit | Server | None | 4005 | Stops on the first attempt. Reconnects after a previous attachment. |
+| Message too large or [frame decoding](wire-frames.md#frame-decoding) step 5 fails | Receiver | None | 1009 `CALIPER_NET_CLOSE_TOO_BIG` | Reconnects. |
+| Caliper Net protocol error | Receiver | None | 4000 `CALIPER_NET_CLOSE_PROTOCOL_ERROR` | Reconnects. |
+| Incompatible major version | Receiver | None | 4001 `CALIPER_NET_CLOSE_UNSUPPORTED_MAJOR` | Reports the version error and stops. |
+| Refusal of the client role | Server | None | 4002 `CALIPER_NET_CLOSE_ROLE_REFUSED` | Reports the refusal and stops. |
+| Missing HELLO or WELCOME | Peer that awaits the message | None | 4003 `CALIPER_NET_CLOSE_HANDSHAKE_TIMEOUT` | Stops on the first attempt. Reconnects after a previous attachment. |
+| No PONG with the same nonce | Peer that sent PING | None | 4004 `CALIPER_NET_CLOSE_IDLE_TIMEOUT` | Reconnects. |
+| Server at its connection limit | Server | None | 4005 `CALIPER_NET_CLOSE_SERVER_FULL` | Stops on the first attempt. Reconnects after a previous attachment. |
