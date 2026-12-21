@@ -377,7 +377,9 @@ Two environment variables control the entries that need outside tools:
 - `CALIPER_BUILDER_TEST_PYTHON` names an interpreter with numpy, pyarrow and the test dependencies of `caliper-agent`. Without it, the cases that run Python are skipped and say so.
 - `CALIPER_BUILDER_TEST_APP` names a `caliper` executable. Without it, `builder_mcp_app` is skipped. With it, the entry runs `caliper-mcp` against that app.
 
-The builder session in the app has its own entries. The entries that start the hidden app are skipped without a Metal device, and all of them run with `CALIPER_AGENT_OFFLINE=1`. The hidden app takes scripted input through `CALIPER_TEST_BLUEPRINT_UI`.
+The builder session in the app has its own entries. The entries that start the hidden app run with `CALIPER_AGENT_OFFLINE=1`. The hidden app takes scripted input through `CALIPER_TEST_BLUEPRINT_UI`.
+
+`caliper_builder_app` checks the startup message for Metal on macOS and Vulkan on supported Linux builds. It follows [GPU Tests](#gpu-tests) if the app reports no device. Other startup failures fail the test.
 
 | Entry | Coverage |
 |---|---|
