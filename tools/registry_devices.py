@@ -19,10 +19,14 @@ def validate(data: dict[str, Any]) -> None:
         where = f"registry/devices.toml: devices.{name}"
         if not re.fullmatch(r"[A-Z][A-Z0-9_]*", name) or not isinstance(row, dict):
             raise ValueError(f"{where} must be an uppercase device table")
-        if set(row) != {*seen, "description", "object_buffer"}:
-            raise ValueError(f"{where} requires {', '.join(seen)}, object_buffer and description")
-        if type(row["object_buffer"]) is not bool:
-            raise ValueError(f"{where}.object_buffer must be a boolean")
+        if set(row) != {*seen, "description", "exports"}:
+            raise ValueError(f"{where} requires {', '.join(seen)}, description and exports")
+        exports = row["exports"]
+        mechanisms = {"HostMemory", "NativeBuffer", "BackendBuffer", "Event", "Stream", "SharedHandle"}
+        if (not isinstance(exports, list) or not exports or
+                any(not isinstance(key, str) or key not in mechanisms for key in exports)
+                or len(set(exports)) != len(exports)):
+            raise ValueError(f"{where}.exports requires distinct memory or synchronization mechanisms")
         description = row["description"]
         if not isinstance(description, str) or not description.strip() or "*/" in description:
             raise ValueError(f"{where}.description must fit a C comment")
@@ -51,7 +55,7 @@ def cpp_enum(data):
 
 def cpp_object_buffer(data):
     return "".join(
-        f"            {{DeviceType::{d['cpp']}, {str(d['object_buffer']).lower()}}},\n"
+        f"            {{DeviceType::{d['cpp']}, {str('NativeBuffer' in d['exports']).lower()}}},\n"
         for d in data["devices"].values()
     )
 
@@ -68,7 +72,7 @@ def header(data):
         return " | ".join(f"Export::{key}" for key in row["exports"])
 
     rows = "".join(
-        f'    {{CALIPER_DEV_{name}, {d["dlpack"]}, "{d["adapter"]}", {str(d["object_buffer"]).lower()}}},\n'
+        f'    {{CALIPER_DEV_{name}, {d["dlpack"]}, "{d["adapter"]}", {exports(d)}}},\n'
         for name, d in data["devices"].items()
     )
     return f"""// {BANNER}
@@ -91,7 +95,10 @@ struct DeviceKind {{
     CaliperDeviceKind kind;
     int dlpack;
     const char* adapter;
-    bool object_buffer;
+    unsigned exports;
+    constexpr bool supports(unsigned mechanisms) const {{
+        return (exports & mechanisms) == mechanisms;
+    }}
 }};
 
 inline constexpr DeviceKind device_kinds[] = {{
