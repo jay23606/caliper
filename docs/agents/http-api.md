@@ -406,10 +406,10 @@ Requests that read or change app state wait for the app frame thread, which proc
 | Idle interval between response writes that transfer bytes | 60 s | Connection closes |
 | Held commands (active, pending approval, or queued) | 32 | 503 with `Retry-After: 1` |
 | Approval wait for `mcp` or `agent` command | 120 s | 200 with `command.approval_timeout` |
-| Result wait for a held command except `events.wait` | 600 s | 504. The command may still complete |
+| Result wait for a held command except `events.wait` with `follow` | 600 s | 504. The command may still complete |
 | Concurrent TCP connections, stream included | 512 | Connection closes |
 
-The ring controls both waits for `events.wait` because the duration of a job is unknown.
+Only `events.wait` with `follow: true` omits both deadlines because the duration of a job is unknown.
 
 Stream bounds match hub bounds ([Hub Setup](../python/stream-links.md#hub-setup)). When the app exits, pending requests receive 503.
 
