@@ -52,7 +52,9 @@ jobs:
           touch build/native/.cmake/api/v1/query/codemodel-v2
           # No src/ target requires LibTorch. Include the device tests even
           # on a host without a GPU because this step only configures targets.
-          opts=()
+          # Windows leaves the builder off by default. Its model runner
+          # owns the Windows child process source.
+          opts=(-DCALIPER_WITH_BUILDER=ON)
           if [[ "$RUNNER_OS" == Linux ]]; then opts+=(-DCALIPER_TEST_VULKAN_CUDA=ON); fi
           cmake --preset release-notorch -B build/native "${opts[@]}"
           python tools/check_cmake_membership.py --build build/native > "$RUNNER_OS.txt"
