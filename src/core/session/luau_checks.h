@@ -26,11 +26,7 @@ struct LuauAnalysis {
 };
 
 struct LuauChecks {
-    // The standalone builder has no Luau compiler. It can still check
-    // the frame times that a host reports.
     LuauAnalysis (*analyze)(std::string_view source);
-    double quality_frame_ms;
-    std::string (*frame_warning)(const std::string& panel, double frame_ms, double cap_ms);
 };
 
 // Link one provider per host. A missing provider must fail the link,
