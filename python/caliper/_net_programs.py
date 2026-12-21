@@ -42,6 +42,11 @@ _watches = 0                       # the watch(model, optimizer) calls that are 
 _ports: "weakref.WeakSet[ProgramsPort]" = weakref.WeakSet()
 
 
+def _register(controls) -> None:
+    """Publish the port after attachment because readers need the server and its producer."""
+    _ports.add(controls.programs)
+
+
 def _native_caps(on: bool) -> None:
     """Tell the native sender, when it is loaded, whether to announce both capabilities."""
     try:
@@ -135,7 +140,6 @@ class ProgramsPort:
         self._alone_since = None                  # no viewer with programs since then
         self.closed = False                       # close() ran; no new job starts the thread
         self.counters = {"programs_in": 0, "states_out": 0, "refused": 0}
-        _ports.add(self)
 
     # -- the server's thread ------------------------------------------------------------
     def on_program(self, link, msg: _wire.Program) -> None:
@@ -313,5 +317,7 @@ class ProgramsPort:
         """Stop the program thread after the jobs before it, and remove the programs of this
         server."""
         self.closed = True
+        # _watched reads every registered port, and a caller can keep a closed server alive.
+        _ports.discard(self)
         if self._thread is not None and self._thread.is_alive():
             self._jobs.put((None, None))

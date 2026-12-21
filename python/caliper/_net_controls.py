@@ -134,6 +134,7 @@ class ControlsPort:
         self.route = _controls.attach(self)
         self.programs = _net_programs.ProgramsPort(self)
         _controls.CONTROLS.wait_hooks.append(self._before_wait)
+        _net_programs._register(self)
 
     # -- what caliper._controls calls (any thread) ---------------------------------------
     def broadcast_controls(self, meta, after_data: bool = False, points_rev=None) -> None:
