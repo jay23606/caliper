@@ -1235,7 +1235,7 @@ copies = [{ file = "src/protocol/base/machine_budget.h", pattern = "CALIPER_HIST
         )
         self._write(
             self.root,
-            "web/src/element.ts",
+            "sdk/js/element.ts",
             "customElements.define('caliper-view', class extends HTMLElement {});\n",
         )
 
@@ -1550,7 +1550,7 @@ class EnvRegistryTest(RegistryFixtureMixin, unittest.TestCase):
         )
         self._write(
             root,
-            "web/src/index.ts",
+            "sdk/js/index.ts",
             'export const READY = true;\n',
         )
         self._write(
@@ -1753,7 +1753,7 @@ export function read(loader: { CALIPER_VIEWS_KINDS?: string[] }, s: string) {
         )
         self._write(
             self.root,
-            "web/src/names.gen.ts",
+            "sdk/js/names.gen.ts",
             'export const FIXED = { env_prefix: "CALIPER_UNREGISTERED_GEN" } as const;\n',
         )
 
@@ -1967,10 +1967,10 @@ copies = [
 category = "element"
 value = "caliper-view"
 summary = "Primary custom element for browser views."
-source = "Registered in web/src/element.ts."
+source = "Registered in sdk/js/element.ts."
 status = "active"
 copies = [
-    { file = "web/src/element.ts", pattern = "customElements\\\\.define\\\\('(?P<value>[^']+)'" },
+    { file = "sdk/js/element.ts", pattern = "customElements\\\\.define\\\\('(?P<value>[^']+)'" },
 ]
 
 [fixed.instrument_manifest_ext]
@@ -2078,7 +2078,7 @@ class NamesRegistryTest(RegistryFixtureMixin, unittest.TestCase):
         )
         self._write(
             root,
-            "web/src/element.ts",
+            "sdk/js/element.ts",
             "customElements.define('caliper-view', class extends HTMLElement {});\n",
         )
 

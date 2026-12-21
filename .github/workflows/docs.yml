@@ -37,8 +37,8 @@ on:
             'src/protocol/caliper_versions.gen.h', 'src/protocol/env_gen.h', 'src/core/names_gen.h',
             'src/cli/demos_gen.h', 'src/cli/demos.gen.json',
             'src/protocol/caliper_codes.gen.h',
-            'web/src/versions.gen.ts', 'web/src/env.gen.ts', 'web/src/names.gen.ts',
-            'web/src/codes.gen.ts',
+            'sdk/js/versions.gen.ts', 'sdk/js/env.gen.ts', 'sdk/js/names.gen.ts',
+            'sdk/js/codes.gen.ts',
             '.github/pull_request_template.md', '.github/workflows/docs.yml']
   workflow_dispatch:
 permissions:

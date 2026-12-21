@@ -1,7 +1,7 @@
 // The WebSocket implementation of StreamClient, and the registry that lets
 // every element on a page with the same src share one socket.
 
-import { hasAudioQueryFlag } from '../audio/player.js';
+import { hasAudioQueryFlag } from '../../../web/src/audio/player.js';
 import { decode, encode, MessageError, WireError } from '../protocol/codec.js';
 import {
   CAP, CAP_AUDIO, CAP_SCENES, CLOSE, KIND_AUDIO, LIMITS, LIMITS_31, type ControlMsg, type ControlReplyMsg, type ControlsMsg, type DataView, type Message, type SelectionMsg,

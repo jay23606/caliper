@@ -1,7 +1,7 @@
 // The palette of Caliper's site and app (site/index.html, sternbild_theme.h),
 // derived from the v2 design tokens generated into render/palette.gen.ts.
 
-import { TOKENS, type Rgb } from '../render/palette.gen.js';
+import { TOKENS, type Rgb } from '../colors/palette.gen.js';
 
 function hex(c: Rgb): string {
   return `#${c.map((v) => v.toString(16).padStart(2, '0')).join('')}`;

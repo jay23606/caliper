@@ -188,7 +188,7 @@ ENV_SKIP_REL_FILES: frozenset[str] = frozenset(
     {
         "src/core/names_gen.h",
         "sdk/python/caliper/_names_gen.py",
-        "web/src/names.gen.ts",
+        "sdk/js/names.gen.ts",
         ENV_HEADER_REL,
         ENV_PYTHON_REL,
         ENV_TS_REL,
@@ -238,7 +238,7 @@ _JS_REGEX_KEYWORDS: frozenset[str] = frozenset(
 
 NAMES_HEADER_REL = "src/core/names_gen.h"
 NAMES_PYTHON_REL = "sdk/python/caliper/_names_gen.py"
-NAMES_TS_REL = "web/src/names.gen.ts"
+NAMES_TS_REL = "sdk/js/names.gen.ts"
 NAMES_DOC_REL = "docs/reference/naming.md"
 NAMES_GLOSSARY_DOC_REL = "docs/reference/glossary.md"
 NAMES_GLOSSARY_BEGIN_MARKER = "<!-- BEGIN generated glossary products -->"
@@ -1638,7 +1638,7 @@ def render_names_python(data: dict[str, Any]) -> str:
 
 
 def render_names_ts(data: dict[str, Any]) -> str:
-    """Render web/src/names.gen.ts from registry/names.toml."""
+    """Render sdk/js/names.gen.ts from registry/names.toml."""
     products: dict[str, Any] = data["products"]
     fixed: dict[str, Any] = data["fixed"]
 
