@@ -6,6 +6,7 @@
 #include <doctest/doctest.h>
 
 #include <cmath>
+#include <limits>
 #include <vector>
 
 using caliper_live_views::camera_press_begin;
@@ -244,9 +245,11 @@ TEST_CASE("camera press: a press that keeps its view, as during the 3-D box's ow
 }
 
 TEST_CASE("camera press: the click tolerance is 2 points from the press, at every frame of the press") {
-    CHECK(caliper_live_views::camera_press_is_click(0.0f));
-    CHECK(caliper_live_views::camera_press_is_click(4.0f));
-    CHECK_FALSE(caliper_live_views::camera_press_is_click(4.01f));
+    // A release exactly at the shared click tolerance still counts as a click.
+    constexpr float limit = caliper_scene::kCameraClickTolerance * caliper_scene::kCameraClickTolerance;
+    CHECK(caliper_scene::camera_press_is_click(0.0f));
+    CHECK(caliper_scene::camera_press_is_click(limit));
+    CHECK_FALSE(caliper_scene::camera_press_is_click(std::nextafter(limit, std::numeric_limits<float>::infinity())));
     FakeView v;
     CameraPress<FakeState> p;
     camera_press_begin(p, v, 0.0f, 0.0f);

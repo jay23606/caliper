@@ -254,7 +254,7 @@ add_executable(caliper_scene_tests
     ../src/runtime/scene/tests/test_scene_pick.cpp
     ../src/runtime/scene/tests/test_scene_scale_bar.cpp
     ../src/runtime/scene/tests/test_scene_surface.cpp
-    ../src/runtime/scene/tests/test_camera_press.cpp
+    ../src/runtime/live/tests/test_camera_press.cpp
 )
 target_link_libraries(caliper_scene_tests PRIVATE doctest::doctest caliper_scene)
 set_target_properties(caliper_scene_tests PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)

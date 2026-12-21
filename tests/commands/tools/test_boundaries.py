@@ -74,6 +74,18 @@ class Includes(BoundaryCases, unittest.TestCase):
         self.write("src/app/probe.cpp", '#include "agent/mcp/codec.h"\n')
         self.assertIn(("src/app/probe.cpp", "agent/mcp/codec.h"), self.findings())
 
+    def test_module_tests_inherit_layer_and_module_rules(self):
+        source = "src/runtime/loading/tests/probe.cpp"
+        self.write(source, '#include "runtime/interface_engine/ui_imgui.h"\n'
+                           '#include "runtime/blueprint_runtime/blueprint_runtime.h"\n'
+                           '#include "app/pages/landing_screen.h"\n')
+        self.write("src/runtime/interface_engine/probe.cpp", '#include "runtime/loading/load_frame.h"\n')
+        self.assertEqual(self.findings(), Counter([
+            (source, "runtime/interface_engine/ui_imgui.h"),
+            (source, "runtime/blueprint_runtime/blueprint_runtime.h"),
+            (source, "app/pages/landing_screen.h"),
+        ]))
+
 
 class PythonImports(SourceCases, unittest.TestCase):
     tool = python_imports

@@ -22,16 +22,19 @@ Large host translation units split along clear functional seams so builds stay m
 | `src/runtime/embed/` | `libcaliper`, `caliper_embed` | The Caliper C++ view part C interface (`embed_core.cpp`, `embed_views.cpp`) |
 | `src/compute/device/` | `caliper_device` | Device registry, host adapter and external memory description |
 | `src/compute/gfx/` | `caliper_gfx` | GPU core, `metal_backend.mm`, colormaps and shaders in `src/gpu/` |
-| `src/runtime/instrument_process/` | `caliper-instrument-host`, `caliper_process_services` | macOS out-of-process library instrument host (`child.mm`, `surface.mm`, `shared_surface.mm`, service proxies) |
+| `src/runtime/instrument_host/` | `caliper_host_lib` | Instrument loader and surface session contract |
+| `src/runtime/instrument_process/` | `caliper-instrument-host`, `caliper_process_services` | Child process, service proxies and shared surfaces for Metal and Vulkan |
+| `src/runtime/interface_engine/` | `caliper_ui_imgui` | Luau UI pieces and panel input |
+| `src/runtime/loading/` | `caliper_blueprint_runtime`, `caliper_page_runtime` | Load progress, run status and page covers |
 | `src/runtime/live/` | `caliper_live_posix`, `libcaliper`, `caliper-viewer` | Portable POSIX core in `src/compute/live/` (`live_run.cpp`, `live_client.cpp`), `ShmSource`, `NetSource`, `SceneView`, `live_views_*.cpp` (Caliper Viewer) |
 | `src/protocol/net/` | `caliper_net` | WebSocket server/client, `wire_*.cpp`, `hub_*.cpp` |
 | `src/app/pages/` | `caliper` | Landing screen and instrument page |
 | `src/compute/producer/` | `caliper_producer` | Windowless GPU runtime for Python derive passes |
 | `src/runtime/renderer/` | `caliper_metal_backend`, `caliper_vulkan_backend`, `caliper_view_layer` | Metal, Vulkan, CUDA driver, WebGPU renderers |
 | `src/core/runner/` | `caliper_runner` | `ModelRunner`, `RunConnection`, POSIX/Win32 child processes |
-| `src/runtime/scene/` | `caliper_scene` | `SceneTree`, cameras, `label_layout.cpp`, picking |
-| `src/runtime/blueprint_runtime/` | `caliper_blueprint_runtime`, `caliper-blueprint-shot` | Native ImGui and ImPlot instrument runtime |
-| `src/runtime/ui/` | `caliper_sternbild_ui` | Sternbild theme tokens, fonts, dock layout |
+| `src/runtime/scene/` | `caliper_scene` | `SceneTree`, cameras, the camera click rule, `label_layout.cpp`, picking |
+| `src/runtime/blueprint_runtime/` | `caliper_blueprint_runtime`, `caliper-blueprint-shot` | Blueprint panels and the instrument draw for Caliper Web and the parity tools |
+| `src/runtime/ui/` | `caliper_sternbild_ui` | Sternbild theme tokens, fonts, dock layout and shared marks |
 
 ### Node Editor Module
 

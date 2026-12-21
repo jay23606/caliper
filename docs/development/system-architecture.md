@@ -67,7 +67,19 @@ The public C and C++ headers of Caliper SDK and Caliper C++ stand below every la
 
 [Test Structure](testing.md#test-structure) gives the folders of module tests, of tests that span modules and of shared fixtures. [Test Suite Design](testing.md#test-suite-design) gives the kinds of tests and their rules.
 
-Standard tools check the boundaries. The `checkdeps` tool of Chromium reads one `DEPS` file in each layer folder and checks every C and C++ include line. CMake target scope checks the links, because a layer target links only the targets that the table allows. Import Linter checks the layers of Caliper Py. The ESLint rule `import/no-restricted-paths` checks the boundary between `sdk/js/` and `web/`. [Code Conventions](code-conventions.md#file-placement-and-includes) gives the placement, include and import rules that follow from the layers.
+Standard tools check the boundaries. Chromium `checkdeps` reads the `DEPS` files of each layer and its modules and checks each C and C++ include. CMake target scope checks the links, because a layer target links only the targets that the table allows. Import Linter checks the layers of Caliper Py. The ESLint rule `import/no-restricted-paths` checks the boundary between `sdk/js/` and `web/`. [Code Conventions](code-conventions.md#file-placement-and-includes) gives the placement, include and import rules that follow from the layers.
+
+### Module Dependencies
+
+The module that owns a concept sits below its users. A mutual include makes each module require the headers of its user. The table gives the directions that `checkdeps` enforces within a layer. The rules cover module tests because these tests must compile with the dependencies of their module.
+
+| Layer | User | Owner | Reason |
+|---|---|---|---|
+| `runtime` | `blueprint_runtime` | `loading` | A blueprint draw uses the progress and covers of the page. |
+| `runtime` | `instrument_process` | `instrument_host` | The loader owns the session and its lifetime. |
+| `runtime` | `live` | `interface_engine` | A live scene host implements the viewport of a UI piece. |
+| `runtime` | `interface_engine` | `loading` | A panel reports its load stage to the page. |
+| `runtime` | `live` | `scene` | A live view applies pointer motion to the scene camera. |
 
 ## Device Adapters
 
@@ -132,7 +144,7 @@ Most properties do not hold. The table states the state of each property.
 | Property | State Today |
 |---|---|
 | One reference | Holds. The last scan gave one home to each rule copy and plan copy that it found, and the other pages link to that home. |
-| Ordered layers | Partly holds. The folders follow the layers. The dependencies between modules still need review. |
+| Ordered layers | Partly holds. No two modules in `runtime` include each other. Mutual includes remain in `app`, `compute` and `protocol`. |
 | Enforced boundaries | Partly holds. [CI](ci.md#source-boundaries) checks includes and imports. Caliper Py and Caliper JS pass without exceptions. The include list contains 13 paths with 20 violations. CMake checks some links. |
 | One command path | Partly holds. Caliper API, Caliper MCP, Caliper AI and Caliper Web submit commands to `CommandQueue`. Deferred actions in `src/app/main.cpp`, the Luau run controls and the live run bar still change state outside the queue. Slow commands drain on a job thread while the frame skips the session, and approval cards close after a wait. |
 | One name per concept | Partly holds. `tools/registry.py --check` checks product names and retired terms in listed copies. Older names, such as `ui_piece`, widget and project, remain in files and types. |

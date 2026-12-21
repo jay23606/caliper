@@ -171,7 +171,6 @@ src/runtime/instrument_host/host_services.cpp
 src/runtime/instrument_host/instrument_loader.cpp
 src/runtime/instrument_host/instrument_loader.h
 src/runtime/instrument_host/tests/test_loader.cpp
-src/runtime/instrument_process/surface.h
 src/runtime/interface_engine/tests/test_ui_audio.cpp
 src/runtime/interface_engine/ui_clock.h
 src/runtime/interface_engine/ui_imgui.cpp
