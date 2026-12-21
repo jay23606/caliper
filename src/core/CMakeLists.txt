@@ -204,12 +204,21 @@ if(CALIPER_BUILDER_STANDALONE)
 else()
     set(_module_build_root "${CMAKE_BINARY_DIR}/src")
 endif()
+# The builder selects the compiler for the final link. The programs archive
+# sees only its own verdict interface, also when the host supplies Luau.
+add_library(caliper_builder_programs INTERFACE)
+target_link_libraries(caliper_builder_programs INTERFACE caliper_programs)
 foreach(_module core/blueprint compute/programs core/text core/operators core/catalog
                 core/commands core/loaders agent/acp core/session agent/mcp agent/sidecar)
     if(EXISTS "${_caliper_repo_root}/src/${_module}/CMakeLists.txt")
         add_subdirectory("${_caliper_repo_root}/src/${_module}" "${_module_build_root}/${_module}")
     endif()
 endforeach()
+
+if(TARGET caliper_ui_vm)
+    target_compile_definitions(caliper_programs PRIVATE CALIPER_HAVE_UI_VM=1)
+    target_link_libraries(caliper_builder_programs INTERFACE "$<LINK_ONLY:caliper_ui_vm>")
+endif()
 
 # The host links the session and its provider together. The session archive
 # itself needs only the check declarations, even in a build with Luau.

@@ -99,6 +99,7 @@ foreach(_luau_target Luau.Common Luau.Ast Luau.Bytecode Luau.Compiler Luau.VM Lu
 endforeach()
 target_link_libraries(caliper_view_layer PUBLIC nlohmann_json::nlohmann_json PRIVATE Luau.VM Luau.Compiler Luau.Analysis)
 target_sources(caliper_view_layer PRIVATE
+    ${CALIPER_ROOT}/src/runtime/interface_engine/piece_source_check.cpp
     ${CALIPER_ROOT}/src/runtime/interface_engine/ui_anim.cpp
     ${CALIPER_ROOT}/src/runtime/interface_engine/ui_gestures.cpp
     ${CALIPER_ROOT}/src/runtime/interface_engine/ui_host_modules.cpp

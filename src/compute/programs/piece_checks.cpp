@@ -7,10 +7,8 @@
 // sum or product can wrap.
 #include <compute/programs/pieces.h>
 
-#if defined(CALIPER_HAVE_UI_VM)
-#include "runtime/interface_engine/ui_vm.h"
-#endif
-
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <optional>
 #include <set>
@@ -803,19 +801,11 @@ private:
                             " bytes; ui.luau holds at most " + std::to_string(pl::kUiFileBytes) + " bytes.",
                         "files.ui");
 #if defined(CALIPER_HAVE_UI_VM)
-        const caliper_ui::UiCheckResult res = caliper_ui::check_and_compile_ui_piece(
-            it->second, caliper_ui::limits::kSourceBytesMax, p_.name);
-        if (!res.ok()) {
-            Verdict v;
-            v.code = res.diagnostic.code;
-            v.message = res.diagnostic.message;
-            v.where = "ui.luau";
-            v.line = res.diagnostic.line > 0 ? static_cast<std::uint32_t>(res.diagnostic.line) : 0u;
-            v.column = res.diagnostic.column > 0 ? static_cast<std::uint32_t>(res.diagnostic.column) : 0u;
-            return v;
-        }
-#endif
+        return check_luau_source(it->second, p_.name);
+#else
+        // The standalone builder has no compiler. It can check only the file and manifest.
         return {};
+#endif
     }
 
     Verdict sample() {

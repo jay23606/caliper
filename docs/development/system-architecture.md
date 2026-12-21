@@ -124,6 +124,8 @@ The source files now use the layer folders above. The live client and its POSIX 
 
 Caliper Py reads [copy counters and frame statistics](../cpp/embedding-api.md#copy-counters-and-frame-statistics) through the embed C interface. It needs no renderer header.
 
+The piece validator in `compute` requests a Luau verdict through `LuauSourceCheck`. The native host and Caliper Web link the same compiler in `runtime`.
+
 The move script, rules and index map are in `tools/`. The map gives the new path for each file in the original index. [Ordered Layers](../roadmap/plan.md#ordered-layers) gives the sequence of changes.
 
 Most properties do not hold. The table states the state of each property.
