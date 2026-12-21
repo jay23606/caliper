@@ -58,14 +58,18 @@ def test_problems_names_what_is_wrong():
 def test_install_replaces_each_file_whole(tmp_path):
     out = tmp_path / "web"
     out.mkdir()
-    (out / "caliper-view.js").write_text("kept")
+    kept = out / "caliper-view.js"
+    kept.write_text("kept")
+    # The process umask determines the permissions of a new file in this directory.
+    ordinary_mode = stat.S_IMODE(kept.stat().st_mode)
     wasm_views.install(good_files("1"), [out])
     wasm_views.install(good_files("2"), [out])
-    assert sorted(p.name for p in out.iterdir()) == sorted([*wasm_views.FILES, "caliper-view.js"])
+    assert sorted(p.name for p in out.iterdir()) == sorted([*wasm_views.FILES, kept.name])
+    assert kept.read_text() == "kept"
     for name, data in good_files("2").items():
         assert (out / name).read_bytes() == data
-        if sys.platform != "win32":                       # readable by all, as a new file is
-            assert (out / name).stat().st_mode & 0o044 == 0o044
+        if sys.platform != "win32":  # Windows chmod only controls the read-only flag.
+            assert stat.S_IMODE((out / name).stat().st_mode) == ordinary_mode
 
 
 # ---- build_wasm.py ---------------------------------------------------------------
