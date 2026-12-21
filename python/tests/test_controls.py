@@ -25,6 +25,7 @@ import time
 import timeit
 import types
 import warnings
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -34,6 +35,7 @@ sys.path.insert(0, str(ROOT / "python"))
 import caliper  # noqa: E402
 from caliper import _controls as C  # noqa: E402
 from caliper import _wire as w  # noqa: E402
+from net_helpers import wait_for_controls_idle, wait_for_pending_value  # noqa: E402
 
 needs_anywidget = pytest.mark.skipif(importlib.util.find_spec("anywidget") is None,
                                      reason="anywidget is not installed (caliper[notebook])")
@@ -431,39 +433,73 @@ def test_forbidden(ctl):
     assert ctl.state == "pausing"
 
 
-def test_a_flood_of_values_from_several_threads(ctl):
+def test_a_flood_of_values_from_several_threads(ctl, timers):
     t = Fake()
     r = ctl.attach(t)
+    # Replay the four writers, disjoint input ranges and slider bounds of macOS Build run 50695555326.
+    batches = [range(base, base + 5000) for base in (0, 100000, 200000, 300000)]
     p = caliper.param("p", 0, min=0, max=10 ** 6)
+    # Each writer must hold a separate worker before the flood starts.
+    start = threading.Barrier(len(batches))
     caliper.step()
-    stop = threading.Event()
+    stop = False
 
     def loop():
-        while not stop.is_set():
+        while wait_for_pending_value(ctl, lambda: stop):
             caliper.step()
 
-    def flood(base):
-        for i in range(5000):
-            control(r, "set", conn=f"c{base}", name="p", value=base * 10 ** 5 + i)
+    def flood(writer):
+        start.wait()
+        for value in batches[writer]:
+            reply = control(r, "set", conn=f"c{writer}", name="p", value=value)
+            assert reply["status"] == "ok" and reply["value"] == value
 
-    lt = threading.Thread(target=loop, daemon=True)
-    lt.start()
-    try:
-        start = time.perf_counter()
-        threads = [threading.Thread(target=flood, args=(k,), daemon=True) for k in range(4)]
-        for th in threads:
-            th.start()
-        for th in threads:
-            th.join()
-        seconds = time.perf_counter() - start
-    finally:
-        stop.set()                                    # the stepping thread ends on every path
-        lt.join()
+    # The training thread needs a worker of its own while all writers submit values.
+    with ThreadPoolExecutor(max_workers=len(batches) + 1) as pool:
+        training = pool.submit(loop)
+        try:
+            list(pool.map(flood, range(len(batches))))
+        finally:
+            with ctl.cond:
+                stop = True
+                ctl.cond.notify_all()
+        training.result()
+        caliper.step()
+        assert p.value in {batch[-1] for batch in batches} and p.pending is None
+        assert ctl._npending == 0
+
+        # A report can become due after the last value takes effect. Only the next
+        # checkpoint can send it, even though the previous checkpoint was idle.
+        fire(timers, ctl._report)
+        assert ctl.busy and ctl._report_due
+        before = ctl._idle_version
+        report = pool.submit(caliper.step)
+        wait_for_controls_idle(ctl, after=before)
+        report.result()
+    assert t.controls()[-1]["run"]["step"] == ctl.n
+    assert ctl._npending == 0 and not ctl._report_due and not ctl.busy
+
+
+def test_idle_follows_a_report_due_during_publication(ctl, timers):
+    versions = []
+
+    class Transport(Fake):
+        def broadcast(self, type_, meta, after_data=False):
+            # A report during the first broadcast leaves work for the next checkpoint.
+            if not versions:
+                fire(timers, ctl._report)
+            versions.append(ctl._idle_version)
+            super().broadcast(type_, meta, after_data)
+
+    ctl.attach(Transport())
+    before = ctl._idle_version
     caliper.step()
-    print(f"20,000 set requests from 4 threads in {seconds:.2f} s while the loop stepped")
-    # The final state proves that every request was handled.
-    assert p.value in {k * 10 ** 5 + 4999 for k in range(4)} and p.pending is None
-    assert ctl._npending == 0 and not ctl.busy
+    assert ctl._report_due and ctl.busy and ctl._idle_version == before
+    caliper.step()
+    # Neither broadcast can announce its own completion. A late reader still sees it.
+    assert versions == [before, before]
+    wait_for_controls_idle(ctl, after=before)
+    assert not ctl._report_due and not ctl.busy
 
 
 # ---------------------------------------------------------------------------

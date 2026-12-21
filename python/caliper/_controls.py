@@ -179,6 +179,7 @@ class Controls(_SelectionMixin, _InterventionsMixin):
         self.cond = threading.Condition(self.lock)
         self._send = threading.RLock()
         self.busy = True
+        self._idle_version = 0  # Count idle checkpoints because script step numbers can repeat.
         self.n = 0
         self.state = RUN_NONE
         self.steps_left = 0
@@ -273,8 +274,13 @@ class Controls(_SelectionMixin, _InterventionsMixin):
             pause = self.state == RUN_PAUSING
         if pause:
             self._wait()
-        with self.lock:
+        with self.cond:
             self._update_busy()
+            # Only a completed checkpoint can announce idle. The flag can clear before
+            # publication or an action, and new work can arrive during either one.
+            if not self.busy:
+                self._idle_version += 1
+                self.cond.notify_all()
 
     def hold(self, seconds: float, done=None) -> None:
         """Hold the checkpoint for ``seconds`` while it serves requests (``caliper.watch(pace=)``).
