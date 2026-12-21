@@ -26,6 +26,8 @@
 #include "producer/producer_linux.h"
 #include "producer/cuda_pool.h"
 #include "gfx/vulkan_device.h"
+#else
+#include "gfx/metal_backend.h"
 #endif
 
 #include <algorithm>
@@ -142,7 +144,7 @@ nb::object output_capsule(id<MTLBuffer> buffer, uint64_t byte_offset, bool metal
         stride *= shape[i];
     }
     DLTensor& t = ctx->managed.dl_tensor;
-    t.data = metal ? (__bridge void*)buffer : [buffer contents];
+    t.data = metal ? ctx->retained : caliper_gfx::metal_buffer_contents(ctx->retained);
     t.device = DLDevice{metal ? kDLMetal : kDLCPU, 0};
     t.ndim = int(shape.size());
     t.dtype = dtype;
@@ -804,8 +806,7 @@ public:
         caliper_producer_error e{};
         const caliper_producer_status s = caliper_producer_read_resource(rt_, program, name.c_str(), &o, &e);
         if (s != CALIPER_PRODUCER_OK) raise(s, e);
-        id<MTLBuffer> buffer = (__bridge id<MTLBuffer>)o.buffer;
-        const char* base = buffer ? static_cast<const char*>([buffer contents]) : nullptr;
+        const char* base = static_cast<const char*>(caliper_gfx::metal_buffer_contents(o.buffer));
         nb::bytes data(base && o.byte_size ? base + o.byte_offset : "", base ? size_t(o.byte_size) : 0);
 #endif
         ++outputs_exported_;

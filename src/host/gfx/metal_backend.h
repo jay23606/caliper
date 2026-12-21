@@ -36,6 +36,10 @@ bool metal_precompile(void* mtl_device, const char* msl, const char* const* comp
 // read.
 void* metal_buffer(Backend& b, Buffer buffer);
 
+// The shared bytes of a borrowed id<MTLBuffer>. The caller must keep the buffer's
+// owner alive until the last use of the bytes.
+void* metal_buffer_contents(void* buffer);
+
 // Drops cached precompiled MSL libraries and compute pipelines when the host receives an OS
 // memory-pressure warning or critical notification. Safe from any thread.
 void metal_shrink_caches();
