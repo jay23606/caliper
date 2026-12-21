@@ -107,11 +107,17 @@ The app keeps the last 1,024 events in a ring. The command `events.wait` returns
 | `kinds` | Only these kinds. Every kind when absent. |
 | `panels` | Only the events of these panels or controls. An event without a panel never matches. |
 | `limit` | The most events returned, from 1 to 256. The default is 64. |
-| `timeout_s` | How long to wait for a first event, from 0 to 60 seconds. The default is 10. The value 0 answers at once. |
+| `snapshot` | Set to true for the [current job and app states](../reference/wire-protocol.md#command-events). The snapshot replaces cursor replay and ignores the limit because it must be complete. |
+| `follow` | Set to true to wait for a match, a gap or session close without a deadline. A snapshot always returns immediately. |
+| `timeout_s` | Without `follow`, how long to wait for a first event, from 0 to 60 seconds. The default is 10. The value 0 answers at once. |
 
 The result holds `events`, `cursor`, `lost` and `more`. The new `cursor` is past every event that the call looked at, also the events that did not match, thus the next call does not read them again. The key `lost` counts the events after the given cursor that the ring dropped before the call. The key `more` is true when more matching events wait beyond `limit`.
 
-When matching events wait, the call answers at once. Otherwise it holds the request until one arrives or `timeout_s` ends. Other commands run while the call waits. `caliper-mcp` waits for the answer up to `timeout_s` plus the margin of a Caliper API call. Hovers never enter the ring.
+The call returns immediately if an event matches. Otherwise the caller waits while other commands run.
+With `follow`, the call waits for a change because a job can take an unknown time.
+A disconnect releases the wait.
+Other calls use `timeout_s`, and Caliper MCP adds the transport margin.
+Hovers never enter the ring.
 
 Each event has the keys `seq`, `time`, `kind`, `panel`, `view` and `origin`. The key `seq` grows by one with each event, starting at 1. The key `time` is UTC ISO 8601 with milliseconds. The keys `panel` and `view` are null when they do not apply. The key `origin` is `ui` for the person, `script` for the running script, and otherwise the origin of the command. The kind adds its own keys.
 
@@ -127,6 +133,8 @@ Each event has the keys `seq`, `time`, `kind`, `panel`, `view` and `origin`. The
 | `approval` | A card asked or was decided | `approval`, `command`, `state`, `target` |
 | `program` | A program changed its state or issued a warning ([GPU Programs](gpu-programs.md#program-events)) | `program`, `change`, `host`, `half`, `pass`, `code`, `message`, `line`, `column` |
 | `chat` | An item of the side chat conversation appeared or changed its status, or the header of the chat changed ([Conversation Commands](side-chat.md#conversation-commands)) | `state`, `stamp` |
+| `job` | The job system reports a change | [Job fields](../reference/wire-protocol.md#command-events) |
+| `app` | The page, instrument, workspace or attachment changes | [App fields](../reference/wire-protocol.md#command-events) |
 
 A pick in a scene panel has the panel id in `panel` and the name of the scene in `view`. A pick or a selection in a live view outside a blueprint has `panel` null. The key `index` is the index of the item in the batch that the script sent. The key `row_id` is its row in the source tensor of the script, or null. The key `position` is the point that the click hit in scene coordinates, or null without depth. Each entry of `entities` in a selection has `entity`, `primitive`, `indices` and `row_ids`, and an empty list means that the selection was cleared. The key `truncated` is true when the selection held more than 32,768 items.
 

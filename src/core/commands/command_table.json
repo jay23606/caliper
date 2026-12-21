@@ -14090,8 +14090,12 @@
             "minimum": 0,
             "type": "integer"
           },
+          "follow": {
+            "description": "Wait until a matching event or session close. This takes precedence over timeout_s. A snapshot always answers immediately.",
+            "type": "boolean"
+          },
           "kinds": {
-            "description": "Only these kinds; every kind when absent.",
+            "description": "Only these kinds. Omit for all kinds.",
             "items": {
               "enum": [
                 "pick",
@@ -14103,11 +14107,13 @@
                 "program",
                 "state",
                 "cursor",
-                "chat"
+                "chat",
+                "job",
+                "app"
               ],
               "type": "string"
             },
-            "maxItems": 10,
+            "maxItems": 12,
             "minItems": 1,
             "type": "array"
           },
@@ -14130,6 +14136,10 @@
             "minItems": 1,
             "type": "array"
           },
+          "snapshot": {
+            "description": "Return the complete current job and app states at one cursor. Omit for changes after a cursor.",
+            "type": "boolean"
+          },
           "timeout_s": {
             "default": 10,
             "description": "How long to wait for a first event, in seconds, at most 60; 10 when absent, 0 to answer at once.",
@@ -14141,7 +14151,7 @@
         "required": [],
         "type": "object"
       },
-      "brief": "Waits for new pick, control, run, blueprint, program, state, or cursor events.",
+      "brief": "Reads session events, job results and app changes.",
       "destructive": false,
       "effect": "read",
       "examples": [
@@ -14168,7 +14178,7 @@
             "type": "integer"
           },
           "events": {
-            "description": "The events that match, oldest first.",
+            "description": "Matching events in sequence order. The limit applies to changes because a snapshot must be complete.",
             "items": {
               "additionalProperties": false,
               "properties": {
@@ -14181,8 +14191,12 @@
                   "type": "string"
                 },
                 "attached": {
-                  "description": "run with change attach: whether a script is attached now.",
+                  "description": "run with change attach: whether a script is attached now. True while a live source is attached, even before it sends its session ID.",
                   "type": "boolean"
+                },
+                "attachment": {
+                  "description": "Live session ID, or an empty string when absent.",
+                  "type": "string"
                 },
                 "bind": {
                   "description": "control: the control's target, such as param:lr.",
@@ -14330,12 +14344,16 @@
                   ]
                 },
                 "instrument": {
-                  "description": "blueprint: the open blueprint's instrument id.",
+                  "description": "blueprint: the open blueprint's instrument id. Instrument ID on display, or an empty string outside an instrument.",
                   "type": "string"
                 },
                 "item": {
                   "description": "pick of a piece's item: the element index in the item map's resource.",
                   "minimum": 0,
+                  "type": "integer"
+                },
+                "job": {
+                  "description": "Job ID. Caliper App reserves zero for submissions without an ID.",
                   "type": "integer"
                 },
                 "key": {
@@ -14354,8 +14372,14 @@
                     "program",
                     "state",
                     "cursor",
-                    "chat"
+                    "chat",
+                    "job",
+                    "app"
                   ],
+                  "type": "string"
+                },
+                "label": {
+                  "description": "Job name in the tray.",
                   "type": "string"
                 },
                 "latest": {
@@ -14368,7 +14392,7 @@
                   "type": "integer"
                 },
                 "message": {
-                  "description": "program with change warned, refused or stopped: one plain sentence that says why.",
+                  "description": "program with change warned, refused or stopped: one plain sentence that says why. Last job message.",
                   "type": "string"
                 },
                 "name": {
@@ -14383,7 +14407,7 @@
                   ]
                 },
                 "origin": {
-                  "description": "Who caused it: ui for the person in the app, script for the running script, else the origin of the command.",
+                  "description": "Source of the event. The app reports host state as ui.",
                   "enum": [
                     "ui",
                     "builder",
@@ -14394,8 +14418,18 @@
                   ],
                   "type": "string"
                 },
+                "page": {
+                  "description": "Page on display.",
+                  "enum": [
+                    "landing",
+                    "instrument",
+                    "live",
+                    "blueprint"
+                  ],
+                  "type": "string"
+                },
                 "panel": {
-                  "description": "The blueprint panel or control it happened in, or null.",
+                  "description": "Panel or control ID, or null outside a panel.",
                   "type": [
                     "string",
                     "null"
@@ -14456,6 +14490,20 @@
                   "description": "program: the program's id; pick of a piece's item: the program that drew it.",
                   "type": "string"
                 },
+                "progress": {
+                  "description": "Fraction complete, as caliper.jobs.v1 specifies. Zero before the first report.",
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "reason": {
+                  "description": "Cause of failure or cancellation. Empty for other states.",
+                  "type": "string"
+                },
+                "result": {
+                  "description": "Final message on success. A void callback can return no other value.",
+                  "type": "string"
+                },
                 "row_id": {
                   "description": "pick: the item's row in the script's source tensor, or null when the scene does not say.",
                   "type": [
@@ -14464,7 +14512,7 @@
                   ]
                 },
                 "run": {
-                  "description": "run with change runner: the managed run's id.",
+                  "description": "run with change runner: the managed run's id. Managed run ID, or an empty string for an independent script or no attachment.",
                   "type": "string"
                 },
                 "script": {
@@ -14472,7 +14520,7 @@
                   "type": "string"
                 },
                 "seq": {
-                  "description": "The event's number; it grows by one with each event the app records.",
+                  "description": "Event number. Zero marks the cursor before the first event.",
                   "minimum": 1,
                   "type": "integer"
                 },
@@ -14486,7 +14534,7 @@
                   "type": "integer"
                 },
                 "state": {
-                  "description": "state: the state variable's id; run with change state: the run's new state; approval: pending, approved, denied or expired; chat: the side chat's state, as chat.get gives it.",
+                  "description": "state: the state variable's id; run with change state: the run's new state; approval: pending, approved, denied or expired; chat: the side chat's state, as chat.get gives it. Job phase. Values for job are accepted, started, progress, done, failed, cancelled.",
                   "type": "string"
                 },
                 "status": {
@@ -14513,7 +14561,7 @@
                   "type": "string"
                 },
                 "time": {
-                  "description": "When the app recorded it, in UTC ISO 8601 with milliseconds.",
+                  "description": "UTC time in ISO 8601 format with milliseconds.",
                   "type": "string"
                 },
                 "truncated": {
@@ -14524,11 +14572,15 @@
                   "description": "control: the control's new value, which is a list for a range or a group with multiple; state: the state variable's new value; run with change param: the value the script applied."
                 },
                 "view": {
-                  "description": "pick and select: the live view, such as the scene's name; null otherwise.",
+                  "description": "Live view name for a pick or selection, or null.",
                   "type": [
                     "string",
                     "null"
                   ]
+                },
+                "workspace": {
+                  "description": "Workspace name without the local path.",
+                  "type": "string"
                 },
                 "writer": {
                   "description": "state: what wrote the value, such as a control id, a panel id or a command.",
@@ -14545,7 +14597,6 @@
               ],
               "type": "object"
             },
-            "maxItems": 256,
             "type": "array"
           },
           "lost": {
@@ -14566,7 +14617,7 @@
         ],
         "type": "object"
       },
-      "summary": "Returns the events that came after a cursor: picks and selections in the app's views and scene panels, changes of controls, changes of the running script (state, parameters, actions, attachment), edits of the open blueprint, approvals, the compile, refusal and stop of GPU programs, writes of state variables, moves of the cursor and changes of the side chat's conversation. It answers at once when events wait, and otherwise holds the call until one comes or timeout_s ends. Pass the cursor of each result to the next call. The app keeps the last 1024 events; lost counts those that were dropped before you read them. Hovers are not events. It changes nothing."
+      "summary": "Returns the events that came after a cursor: picks and selections in the app's views and scene panels, changes of controls, changes of the running script (state, parameters, actions, attachment), edits of the open blueprint, approvals, the compile, refusal and stop of GPU programs, writes of state variables, cursor moves, chat changes, job states and app changes. It answers at once when events wait, and otherwise holds the call until one comes or timeout_s ends. Pass the cursor of each result to the next call. The app keeps the last 1024 events; lost counts those that were dropped before you read them. Hovers are not events. It changes nothing."
     },
     {
       "agents": true,

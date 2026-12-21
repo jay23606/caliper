@@ -888,7 +888,7 @@ const std::vector<std::string> kPersonUiCommands = {
     "cursor.get", "cursor.set", "cursor.step", "run.state", "run.pause", "run.set_param", "run.action",
     "state.get", "state.set", "control.set", "selection.get", "selection.set", "blueprint.get", "panel.data",
     "run.eval", "run.list", "run.start", "run.fork", "run.stop", "instrument.list", "instrument.open",
-    "approval.decide"};
+    "approval.decide", "events.wait"};
 
 const std::string kUsed = "api_used_launch_code-0123456789abcd";  // the code the live session came from
 
@@ -995,7 +995,7 @@ TEST_CASE("api: the browser session token runs only the commands of the person's
                              "instrument.save", "instrument.remove", "loader.run", "data.import", "data.query",
                              "catalog.sample", "piece.save", "history.undo", "history.list", "intervene.set",
                              "trace.run", "patch.sweep", "capture.frame", "app.launch", "app.stop_instrument",
-                             "events.wait", "review.status", "camera.set", "provenance.approve"}) {
+                             "review.status", "camera.set", "provenance.approve"}) {
         CAPTURE(name);
         CHECK(check(req("POST", std::string("/v0/commands/") + name, {as_session, json, len}), t, true).status == 403);
     }

@@ -2,6 +2,7 @@
 #include <core/commands/registry.h>
 
 #include "protocol/caliper_versions.gen.h"
+#include "core/events_json.gen.h"
 
 #include <algorithm>
 #include <exception>
@@ -336,14 +337,8 @@ const std::pair<const char*, const char*> kFragments[] = {
         "error": {"type": ["string", "null"], "description": "Why the run failed, in one sentence; null otherwise."}}})json"},
 
     {"event", R"json({
-      "type": "object", "additionalProperties": false, "required": ["seq", "time", "kind", "panel", "view", "origin"],
+      "type": "object", "additionalProperties": false, "required": [],
       "properties": {
-        "seq": {"type": "integer", "minimum": 1, "description": "The event's number; it grows by one with each event the app records."},
-        "time": {"type": "string", "description": "When the app recorded it, in UTC ISO 8601 with milliseconds."},
-        "kind": {"type": "string", "enum": ["pick", "select", "control", "run", "blueprint", "approval", "program", "state", "cursor", "chat"], "description": "What happened."},
-        "panel": {"type": ["string", "null"], "description": "The blueprint panel or control it happened in, or null."},
-        "view": {"type": ["string", "null"], "description": "pick and select: the live view, such as the scene's name; null otherwise."},
-        "origin": {"type": "string", "enum": ["ui", "builder", "agent", "mcp", "api", "script"], "description": "Who caused it: ui for the person in the app, script for the running script, else the origin of the command."},
         "entity": {"type": "string", "description": "pick: the entity path of the item picked."},
         "primitive": {"type": "string", "description": "pick: the scene part of the item, such as points or boxes."},
         "index": {"type": ["integer", "array"], "items": {"type": "integer"}, "description": "pick: the item's index in the batch the script sent; for a pick of a piece's item, its item map's first four integer fields as tensor indices, -1 where there are fewer."},
@@ -2235,24 +2230,26 @@ const Row kRows[] = {
 
     // events (design/instruments.md)
     {"events.wait", false, false, false,
-     "Waits for new pick, control, run, blueprint, program, state, or cursor events.",
+     "Reads session events, job results and app changes.",
      "Returns the events that came after a cursor: picks and selections in the app's views and scene panels, "
      "changes of controls, changes of the running script (state, parameters, actions, attachment), edits of the open "
      "blueprint, approvals, the compile, refusal and stop of GPU programs, writes of state variables, "
-     "moves of the cursor and changes of the side chat's conversation. It answers at once when events "
+     "cursor moves, chat changes, job states and app changes. It answers at once when events "
      "wait, and otherwise holds the call until one comes or "
      "timeout_s ends. Pass the cursor of each result to the next call. The app keeps the last 1024 events; lost "
      "counts those that were dropped before you read them. Hovers are not events. It changes nothing.",
      R"json({"type": "object", "additionalProperties": false, "required": [],
       "properties": {
         "cursor": {"type": "integer", "minimum": 0, "default": 0, "description": "The cursor of the previous result; 0, the default, returns the oldest events the app still keeps."},
-        "kinds": {"type": "array", "minItems": 1, "maxItems": 10, "items": {"type": "string", "enum": ["pick", "select", "control", "run", "blueprint", "approval", "program", "state", "cursor", "chat"]}, "description": "Only these kinds; every kind when absent."},
+        "snapshot": {"type": "boolean", "description": "Return the complete current job and app states at one cursor. Omit for changes after a cursor."},
+        "follow": {"type": "boolean", "description": "Wait until a matching event or session close. This takes precedence over timeout_s. A snapshot always answers immediately."},
+        "kinds": {"$use": "event_filter", "description": "Only these kinds. Omit for all kinds."},
         "panels": {"type": "array", "minItems": 1, "maxItems": 64, "items": {"$use": "id"}, "description": "Only events of these panels or controls; events of every panel and of none when absent."},
         "timeout_s": {"type": "number", "minimum": 0, "maximum": 60, "default": 10, "description": "How long to wait for a first event, in seconds, at most 60; 10 when absent, 0 to answer at once."},
         "limit": {"type": "integer", "minimum": 1, "maximum": 256, "default": 64, "description": "The most events returned; 64 when absent."}}})json",
      R"json({"type": "object", "additionalProperties": false, "required": ["events", "cursor", "lost", "more"],
       "properties": {
-        "events": {"type": "array", "maxItems": 256, "items": {"$use": "event"}, "description": "The events that match, oldest first."},
+        "events": {"type": "array", "items": {"$use": "event"}, "description": "Matching events in sequence order. The limit applies to changes because a snapshot must be complete."},
         "cursor": {"type": "integer", "minimum": 0, "description": "The cursor to pass to the next call: past every event this call looked at, matching or not."},
         "lost": {"type": "integer", "minimum": 0, "description": "How many events after the given cursor the app dropped before this call, because the ring keeps 1024; 0 when none."},
         "more": {"type": "boolean", "description": "Whether more matching events wait after cursor, beyond limit."}}})json",
@@ -2894,6 +2891,26 @@ Table build() {
     try {
         std::map<std::string, json> fragments;
         for (const auto& f : kFragments) fragments[f.first] = parse_or_note(f.second, std::string("fragment ") + f.first, t.errors);
+        // A filter can name every registered kind. Both sides of the command
+        // use the same list because a reader must be able to request any kind.
+        auto& event = fragments.at("event");
+        auto& properties = event.at("properties");
+        const auto envelope = parse_or_note(kEventEnvelope, "event envelope", t.errors);
+        properties.update(envelope);
+        event["required"] = kEventRequired;
+        fragments["event_kind"] = {{"type", "string"}, {"enum", kEventKinds}};
+        fragments["event_filter"] = {{"type", "array"}, {"minItems", 1}, {"maxItems", std::size(kEventKinds)},
+                                     {"items", fragments.at("event_kind")}};
+        const auto state_fields = parse_or_note(kEventProperties, "event fields", t.errors);
+        for (const auto& [name, spec] : state_fields.items()) {
+            if (properties.contains(name)) {
+                // Older kinds share fields with state events. Keep both meanings.
+                properties[name]["description"] = properties[name]["description"].get<std::string>() + " " +
+                                                  spec["description"].get<std::string>();
+            } else {
+                properties[name] = spec;
+            }
+        }
         for (const Row& row : kRows) {
             CommandDescriptor d;
             d.name = row.name;

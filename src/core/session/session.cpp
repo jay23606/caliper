@@ -592,6 +592,7 @@ Session::Open Session::open(const std::string& workspace, SessionOptions options
     try {
         std::unique_ptr<Session> s(new Session());
         Impl& im = *s->impl_;
+        if (options.events) im.events = std::move(options.events);
         im.options = std::move(options);
         // The person's settings that set what an agent may do: no command
         // writes, replaces or removes them (loaders/paths.h).

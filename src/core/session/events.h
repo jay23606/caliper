@@ -22,6 +22,8 @@
 //   chat      an item of the side chat's conversation appeared or changed its
 //             status, or the chat's header changed; at most one in a frame,
 //             with the state and the stamp only (the app's chat pane)
+//   job       complete state of one job, through its single end
+//   app       page, workspace, instrument and run attachment
 // Hovers never enter the ring.
 //
 // A cursor is the seq of the last event a reader looked at; 0 reads from the
@@ -40,6 +42,8 @@
 // The blueprint runtime and its controls push picks, selections, control changes and
 // run changes through EventSink, which event.h declares with the event itself.
 #include "protocol/caliper_codes.gen.h"
+#include "core/jobs/job_events.h"
+#include <atomic>
 
 #include <core/session/event.h>   // EventKind, Event, EventSink
 
@@ -74,7 +78,7 @@ struct EventRead {
     bool more = false;                // more matching events wait beyond the limit
 };
 
-class EventRing : public EventSink {
+class EventRing : public EventSink, public JobEventSink, public std::enable_shared_from_this<EventRing> {
 public:
     static constexpr std::size_t kCapacity = 1024;
 
@@ -84,15 +88,25 @@ public:
     EventRing& operator=(const EventRing&) = delete;
 
     std::uint64_t push(Event event) override;
+    void report(const JobEvent& job) override;
+    void forget_job(std::uint64_t id) override;
+    void report(const AppEvent& app);
+    // State and cursor share one lock. Reads after this cursor cannot miss
+    // an update that arrived while the client received its snapshot.
+    EventRead snapshot(const EventFilter& filter = {}) const;
+
     // The events after `cursor` that match, at most `limit`.
     EventRead read(std::uint64_t cursor, const EventFilter& filter, std::size_t limit) const;
     // Blocks until an event after `cursor` matches, the deadline passes or
     // close() is called; true when one matches.
-    bool wait(std::uint64_t cursor, const EventFilter& filter, std::chrono::steady_clock::time_point deadline) const;
+    bool wait(std::uint64_t cursor, const EventFilter& filter, std::optional<std::chrono::steady_clock::time_point> deadline = {}) const;
     // As wait(), but when `max_waiting` callers are held already and no event
     // matches, it returns empty at once and holds nothing.
     std::optional<bool> wait_if_room(std::uint64_t cursor, const EventFilter& filter,
-                                     std::chrono::steady_clock::time_point deadline, std::size_t max_waiting) const;
+                                     std::optional<std::chrono::steady_clock::time_point> deadline,
+                                     std::size_t max_waiting, const std::atomic<bool>* cancelled = nullptr) const;
+    // A disconnected caller no longer owns a wait slot.
+    void cancel_wait(std::atomic<bool>& cancelled);
     // The seq of the newest event; 0 before the first.
     std::uint64_t latest() const;
     // The callers that wait() holds now, such as a long poll of events.wait;
@@ -102,6 +116,7 @@ public:
     void close();
 
 private:
+    std::uint64_t publish(Event event, std::optional<std::uint64_t> key);
     struct State;
     std::unique_ptr<State> state_;
 };
@@ -122,7 +137,8 @@ inline constexpr const char* kEventsTooManyWaits = caliper_codes::kEventsTooMany
 // then submits it again with timeout_s 0. When kMaxEventWaits calls wait
 // already, it answers kEventsTooManyWaits at once instead of the wait.
 // Caliper API serves events.wait through it.
-CommandResult wait_for_events(CommandQueue& queue, EventRing& ring, CommandInvocation invocation);
+CommandResult wait_for_events(CommandQueue& queue, EventRing& ring, CommandInvocation invocation,
+                              const std::atomic<bool>* cancelled = nullptr);
 
 // Holds EventRing::close(), and thus Session::close(), until it goes, as a
 // caller inside wait_for_events() does. A caller that hands events.wait to a

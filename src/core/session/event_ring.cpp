@@ -12,6 +12,7 @@
 // shuts its queue down before it closes the ring (Session::close()), thus a
 // caller that close() wakes gets its last answer from the queue at once.
 #include <core/session/events.h>
+#include "core/events_json.gen.h"
 
 #include <core/session/blueprint_edit.h>
 
@@ -45,6 +46,8 @@ bool matches(const Event& e, const EventFilter& f) {
 struct WaitArgs {
     std::uint64_t cursor = 0;
     EventFilter filter;
+    bool snapshot = false;  // Preserve cursor replay unless the reader requests current state.
+    bool follow = false;    // Older clients use the bounded long poll.
     double timeout_s = kDefaultTimeoutS;
     std::size_t limit = kDefaultLimit;
 };
@@ -52,6 +55,8 @@ struct WaitArgs {
 WaitArgs wait_args(const json& args) {
     WaitArgs w;
     if (!args.is_object()) return w;
+    w.snapshot = args.contains("snapshot") && args["snapshot"] == true;
+    w.follow = args.contains("follow") && args["follow"] == true;
     const auto cursor = args.find("cursor");
     if (cursor != args.end() && cursor->is_number_unsigned())
         w.cursor = cursor->get<std::uint64_t>();
@@ -111,6 +116,9 @@ struct EventRing::State {
     mutable std::mutex mutex;
     mutable std::condition_variable changed;
     std::deque<Event> events;    // oldest first, at most `capacity`
+    // Keep only one complete record per visible job and one for the app.
+    // Job IDs start at one because caliper.jobs.v1 reserves zero.
+    std::map<std::uint64_t, Event> current;
     std::uint64_t next = 1;      // the seq of the next push
     bool closed = false;
     std::vector<const EventFilter*> waiting;   // the filters of the callers blocked in wait()
@@ -127,14 +135,56 @@ EventRing::EventRing(std::size_t capacity) : state_(std::make_unique<State>()) {
 
 EventRing::~EventRing() { close(); }
 
+void EventRing::report(const JobEvent& job) {
+    Event event;
+    event.kind = EventKind::job;
+    event.fields = job;
+    publish(std::move(event), job.job);
+}
+
+void EventRing::forget_job(std::uint64_t id) {
+    std::lock_guard<std::mutex> lock(state_->mutex);
+    state_->current.erase(id);
+}
+
+void EventRing::report(const AppEvent& app) {
+    Event event;
+    event.kind = EventKind::app;
+    event.fields = app;
+    publish(std::move(event), 0);
+}
+
+EventRead EventRing::snapshot(const EventFilter& filter) const {
+    EventRead out;
+    {
+        std::lock_guard<std::mutex> lock(state_->mutex);
+        out.cursor = state_->next - 1;
+        for (const auto& entry : state_->current)
+            if (matches(entry.second, filter)) out.events.push_back(entry.second);
+    }
+    // State is indexed by job ID but clients consume events in publication order.
+    std::sort(out.events.begin(), out.events.end(), [](const Event& a, const Event& b) { return a.seq < b.seq; });
+    return out;
+}
+
 std::uint64_t EventRing::push(Event event) {
+    return publish(std::move(event), std::nullopt);
+}
+
+std::uint64_t EventRing::publish(Event event, std::optional<std::uint64_t> key) {
     std::uint64_t seq = 0;
     {
         std::lock_guard<std::mutex> lock(state_->mutex);
         if (state_->closed) return 0;
+        if (key && event.kind == EventKind::app) {
+            // A frame with no navigation or attachment change has no app event.
+            const auto last = state_->current.find(*key);
+            if (last != state_->current.end() && last->second.fields == event.fields) return last->second.seq;
+        }
         seq = state_->next++;
         event.seq = seq;
         event.time = command_utc_timestamp(std::chrono::system_clock::now());
+        if (key) state_->current[*key] = event;
         state_->events.push_back(std::move(event));
         while (state_->events.size() > state_->capacity) state_->events.pop_front();
     }
@@ -164,13 +214,13 @@ EventRead EventRing::read(std::uint64_t cursor, const EventFilter& filter, std::
 }
 
 bool EventRing::wait(std::uint64_t cursor, const EventFilter& filter,
-                     std::chrono::steady_clock::time_point deadline) const {
+                     std::optional<std::chrono::steady_clock::time_point> deadline) const {
     return *wait_if_room(cursor, filter, deadline, static_cast<std::size_t>(-1));
 }
 
 std::optional<bool> EventRing::wait_if_room(std::uint64_t cursor, const EventFilter& filter,
-                                            std::chrono::steady_clock::time_point deadline,
-                                            std::size_t max_waiting) const {
+                                            std::optional<std::chrono::steady_clock::time_point> deadline,
+                                            std::size_t max_waiting, const std::atomic<bool>* cancelled) const {
     std::unique_lock<std::mutex> lock(state_->mutex);
     std::uint64_t scanned = state_->start(cursor);
     auto found = [&] {
@@ -186,20 +236,20 @@ std::optional<bool> EventRing::wait_if_room(std::uint64_t cursor, const EventFil
     if (state_->closed) return false;
     if (state_->waiting.size() >= max_waiting) return std::nullopt;
     state_->waiting.push_back(&filter);
-    bool match = false;
-    for (;;) {
-        if (state_->changed.wait_until(lock, deadline) == std::cv_status::timeout) {
-            match = found();
-            break;
-        }
-        if (found()) {
-            match = true;
-            break;
-        }
-        if (state_->closed) break;
-    }
+    const auto ready = [&] { return state_->closed || (cancelled && cancelled->load()) || found(); };
+    if (deadline) state_->changed.wait_until(lock, *deadline, ready);
+    else state_->changed.wait(lock, ready);
     state_->waiting.erase(std::find(state_->waiting.begin(), state_->waiting.end(), &filter));
-    return match;
+    return found();
+}
+
+void EventRing::cancel_wait(std::atomic<bool>& cancelled) {
+    {
+        // Serialize the signal with the predicate to avoid a lost wakeup.
+        std::lock_guard<std::mutex> lock(state_->mutex);
+        cancelled.store(true);
+    }
+    state_->changed.notify_all();
 }
 
 std::size_t EventRing::waiting(std::optional<EventKind> kind) const {
@@ -232,7 +282,7 @@ void EventRing::close() {
 
 CommandOutput events_wait_command(const CommandContext& context, EventRing& ring) {
     const WaitArgs w = wait_args(context.invocation.args);
-    EventRead r = ring.read(w.cursor, w.filter, w.limit);
+    EventRead r = w.snapshot ? ring.snapshot(w.filter) : ring.read(w.cursor, w.filter, w.limit);
     json events = json::array();
     for (const Event& e : r.events) events.push_back(event_json(e));
     return CommandOutput::ok(
@@ -253,22 +303,25 @@ EventWaitHold::~EventWaitHold() {
     c.left.notify_all();
 }
 
-CommandResult wait_for_events(CommandQueue& queue, EventRing& ring, CommandInvocation invocation) {
+CommandResult wait_for_events(CommandQueue& queue, EventRing& ring, CommandInvocation invocation,
+                              const std::atomic<bool>* cancelled) {
     const EventWaitHold caller(ring);
 
     const WaitArgs w = wait_args(invocation.args);
-    const auto deadline = std::chrono::steady_clock::now() +
+    std::optional<std::chrono::steady_clock::time_point> deadline;
+    if (!w.follow) deadline = std::chrono::steady_clock::now() +
                           std::chrono::duration_cast<std::chrono::steady_clock::duration>(
                               std::chrono::duration<double>(w.timeout_s));
     CommandResult first = queue.submit(invocation).get();
-    if (!first.ok || w.timeout_s <= 0.0 || !first.result.is_object()) return first;
+    if (!first.ok || w.snapshot || (!w.follow && w.timeout_s <= 0.0) || !first.result.is_object()) return first;
     const auto events = first.result.find("events");
     if ((events != first.result.end() && events->is_array() && !events->empty()) ||
         first.result.value("lost", std::uint64_t(0)) > 0)
         return first;
     // Wait for a match after everything the first answer looked at, then ask
     // the same question again, which answers at once.
-    if (!ring.wait_if_room(first.result.value("cursor", w.cursor), w.filter, deadline, kMaxEventWaits))
+    const auto cursor = first.result.value("cursor", w.cursor);
+    if (!ring.wait_if_room(cursor, w.filter, deadline, kMaxEventWaits, cancelled))
         return CommandResult::failure(
             first.id,
             Error(kEventsTooManyWaits,
@@ -276,7 +329,10 @@ CommandResult wait_for_events(CommandQueue& queue, EventRing& ring, CommandInvoc
                       " calls of events.wait wait already, the most at once; call again after one answers, or with "
                       "timeout_s 0, which answers at once.",
                   "timeout_s"));
-    invocation.args["timeout_s"] = 0;
+    if (cancelled && cancelled->load()) return first;
+    // An old cursor can belong to a previous session. Resume at the position
+    // the first read actually reached, even if the old cursor was larger.
+    invocation.args["cursor"] = cursor;
     return queue.submit(std::move(invocation)).get();
 }
 
