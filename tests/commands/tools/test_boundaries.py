@@ -7,6 +7,7 @@ import unittest
 
 from tools.boundaries.check import compare
 from tools.boundaries.includes import check as includes
+from tools.boundaries.python import check as python_imports
 
 
 class BoundaryCases:
@@ -67,3 +68,21 @@ class Includes(BoundaryCases, unittest.TestCase):
     def test_app_cannot_use_private_headers_from_agent(self):
         self.write("src/app/probe.cpp", '#include "agent/mcp/codec.h"\n')
         self.assertIn(("src/app/probe.cpp", "agent/mcp/codec.h"), self.findings())
+
+
+class PythonImports(BoundaryCases, unittest.TestCase):
+    tool = python_imports
+    source = "sdk/python/caliper/base.py"
+    good = "import caliper\n"
+    bad = "from .interp import helper\n"
+    other = "import caliper.agent\n"
+    support = {
+        "sdk/python/caliper/__init__.py": "",
+        "sdk/python/caliper/agent/__init__.py": "",
+        "sdk/python/caliper/interp/__init__.py": "",
+        "sdk/python/caliper/interp/helper.py": "from .. import base\n",
+    }
+
+    def test_initializer_cannot_import_agent_modules(self):
+        self.write("sdk/python/caliper/__init__.py", self.other)
+        self.assertIn(("sdk/python/caliper/__init__.py", "caliper.agent"), self.findings())

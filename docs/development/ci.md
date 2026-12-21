@@ -184,11 +184,15 @@ Run the commands from the repository root in a Python environment.
 | Check | Setup | Command |
 |---|---|---|
 | C and C++ includes | `sh tools/boundaries/includes/install.sh` | `python -m tools.boundaries.check includes` |
+| Caliper Py imports | `python -m pip install -r tools/boundaries/python/requirements.txt` | `python -m tools.boundaries.check python` |
 
 Chromium `checkdeps` checks each include against the `DEPS` rules.
 The check also compares each file of rules with the Layers tables and the path map of the move.
 Use `python -m tools.boundaries.includes.deps` to generate these files after a change to the source of the rules.
 The path map identifies the public headers that left an `include/` folder.
+
+Import Linter checks [Caliper Py imports](code-conventions.md#file-placement-and-includes).
+The layers contract places `caliper.interp` above the base modules because the base must work without the optional dependencies.
 
 Each check reads `baseline.txt` beside its code.
 The file lists each path with a violation once, in sort order.

@@ -1,0 +1,2 @@
+# Pin the contract and report format that produces the migration list.
+import-linter==2.7
