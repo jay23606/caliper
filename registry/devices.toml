@@ -6,7 +6,7 @@ schema_version = 1
 value = 0
 dlpack = 1
 adapter = "host"
-exports = ["HostMemory"]
+object_buffer = false
 cpp = "CPU"
 description = "The CPU, which is the fallback when the host finds no other device."
 
@@ -14,7 +14,7 @@ description = "The CPU, which is the fallback when the host finds no other devic
 value = 1
 dlpack = 2
 adapter = "cuda"
-exports = ["HostMemory", "BackendBuffer", "Stream", "SharedHandle"]
+object_buffer = false
 cpp = "CUDA"
 description = "An NVIDIA GPU that the CUDA driver reports."
 
@@ -22,6 +22,7 @@ description = "An NVIDIA GPU that the CUDA driver reports."
 value = 2
 dlpack = 8
 adapter = "metal"
-exports = ["NativeBuffer", "Event"]
+# DLPack uses the buffer object as data and carries the byte offset separately.
+object_buffer = true
 cpp = "Metal"
 description = "The Metal memory and API domain of Apple GPUs."

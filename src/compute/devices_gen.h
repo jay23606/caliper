@@ -18,16 +18,13 @@ struct DeviceKind {
     CaliperDeviceKind kind;
     int dlpack;
     const char* adapter;
-    unsigned exports;
-    constexpr bool supports(unsigned mechanisms) const {
-        return (exports & mechanisms) == mechanisms;
-    }
+    bool object_buffer;
 };
 
 inline constexpr DeviceKind device_kinds[] = {
-    {CALIPER_DEV_CPU, 1, "host", Export::HostMemory},
-    {CALIPER_DEV_CUDA, 2, "cuda", Export::HostMemory | Export::BackendBuffer | Export::Stream | Export::SharedHandle},
-    {CALIPER_DEV_METAL, 8, "metal", Export::NativeBuffer | Export::Event},
+    {CALIPER_DEV_CPU, 1, "host", false},
+    {CALIPER_DEV_CUDA, 2, "cuda", false},
+    {CALIPER_DEV_METAL, 8, "metal", true},
 };
 
 constexpr const DeviceKind* description(CaliperDeviceKind kind) {
