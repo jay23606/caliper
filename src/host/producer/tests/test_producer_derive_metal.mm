@@ -10,6 +10,7 @@
 
 #include <doctest/doctest.h>
 
+#include "gfx/metal_backend.h"
 #include "producer/caliper_producer.h"
 #include "producer/caliper_producer_derive.h"
 
@@ -271,7 +272,7 @@ template <typename T>
 std::vector<T> read(caliper_producer* rt, uint32_t prog, const char* name, caliper_producer_output* out) {
     caliper_producer_error e{};
     REQUIRE(caliper_producer_read_resource(rt, prog, name, out, &e) == CALIPER_PRODUCER_OK);
-    const auto* base = static_cast<const uint8_t*>([(__bridge id<MTLBuffer>)out->buffer contents]);
+    const auto* base = static_cast<const uint8_t*>(caliper_gfx::metal_buffer_contents(out->buffer));
     std::vector<T> v(out->byte_size / sizeof(T));
     if (!v.empty()) std::memcpy(v.data(), base + out->byte_offset, out->byte_size);
     return v;
@@ -857,9 +858,23 @@ TEST_CASE("a resource and an input that no pass uses still compile, and a privat
     if (!compile_or_skip(f.rt, d, &prog, &e)) { caliper_producer_error_free(&e); return; }
     caliper_producer_frame frame{1, 0.0, 3};
     REQUIRE(caliper_producer_run(f.rt, &prog, 1, &frame, nullptr, &e) == CALIPER_PRODUCER_OK);
-    caliper_producer_output out{};
-    CHECK(read<float>(f.rt, prog, "a", &out)[0] == 2.0f);
-    CHECK(read<float>(f.rt, prog, "unused", &out).empty());   // counted, and nothing counted it
+    // Keep the caller's pool live through teardown. Neither read may extend the buffer's lifetime.
+    @autoreleasepool {
+        caliper_producer_output out{};
+        CHECK(read<float>(f.rt, prog, "a", &out)[0] == 2.0f);
+        void* first = out.buffer;
+        __weak id<MTLBuffer> written = (__bridge id<MTLBuffer>)first;
+        CHECK(read<float>(f.rt, prog, "unused", &out).empty());   // counted, and nothing counted it
+        __weak id<MTLBuffer> empty = (__bridge id<MTLBuffer>)out.buffer;
+        REQUIRE((written != nil));
+        REQUIRE((empty != nil));
+        // The second read does not end the first borrow. The shader wrote the first element.
+        CHECK(static_cast<const float*>(caliper_gfx::metal_buffer_contents(first))[0] == 2.0f);
+        caliper_producer_destroy(f.rt);
+        f.rt = nullptr;
+        CHECK((written == nil));
+        CHECK((empty == nil));
+    }
     caliper_producer_error_free(&e);
 }
 

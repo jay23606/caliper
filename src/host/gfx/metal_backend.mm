@@ -249,9 +249,11 @@ public:
                std::any_of(texture_writes_.begin(), texture_writes_.end(), pending);
     }
 
-    // A live buffer's Metal object (metal_buffer in metal_backend.h).
-    id<MTLBuffer> buffer_object(Buffer b) const {
-        return alive(b) && handle_slot(b.id) < buffers_.size() ? buffers_[handle_slot(b.id)] : nil;
+    // Only a live handle names an owned slot. Bridge that slot directly because an
+    // Objective-C return can keep the buffer in the caller's autorelease pool.
+    void* buffer_object(Buffer b) const {
+        if (!alive(b) || handle_slot(b.id) >= buffers_.size()) return nullptr;
+        return (__bridge void*)buffers_[handle_slot(b.id)];
     }
 
     // A backend waits for its last submit when it goes, because its submits hold no references
@@ -991,7 +993,14 @@ private:
 
 void* metal_buffer(Backend& b, Buffer buffer) {
     auto* m = dynamic_cast<MetalBackend*>(&b);
-    return m ? (__bridge void*)m->buffer_object(buffer) : nullptr;
+    return m ? m->buffer_object(buffer) : nullptr;
+}
+
+void* metal_buffer_contents(void* buffer) {
+    // MTLBuffer.contents returns an inner pointer. Give ARC a precise receiver lifetime
+    // or it retains the entire buffer until the caller's autorelease pool drains.
+    NS_VALID_UNTIL_END_OF_SCOPE id<MTLBuffer> b = (__bridge id<MTLBuffer>)buffer;
+    return b.contents;
 }
 
 void metal_shrink_caches() {

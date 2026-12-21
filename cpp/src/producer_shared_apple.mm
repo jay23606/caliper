@@ -4,14 +4,14 @@
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
 
+#include "gfx/metal_backend.h"
+
 #include <cstdint>
 
 extern "C" {
 
 void* caliper_producer_buffer_contents(void* mtl_buffer) {
-    if (!mtl_buffer) return nullptr;
-    id<MTLBuffer> buf = (__bridge id<MTLBuffer>)mtl_buffer;
-    return [buf contents];
+    return caliper_gfx::metal_buffer_contents(mtl_buffer);
 }
 
 uint64_t caliper_producer_buffer_length(void* mtl_buffer) {

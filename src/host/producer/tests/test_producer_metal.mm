@@ -8,6 +8,7 @@
 
 #include <doctest/doctest.h>
 
+#include "gfx/metal_backend.h"
 #include "producer/caliper_producer.h"
 
 #include <algorithm>
@@ -296,6 +297,34 @@ TEST_CASE("the runtime imports a tensor in place, runs a geometry pass and reads
     caliper_producer_remove(f.rt, prog);
     CHECK(caliper_producer_read_status(f.rt, prog, &st) == CALIPER_PRODUCER_ARGUMENT);
     caliper_producer_error_free(&e);
+}
+
+TEST_CASE("a borrowed Metal output ends at producer teardown with the caller pool still live") {
+    @autoreleasepool {
+        __weak id<MTLBuffer> positions;
+        {
+            Fixture f;
+            if (f.device == nil) { MESSAGE("no Metal device"); return; }
+            Desc d(kRowNorms, f.w);
+            uint32_t prog = 0;
+            caliper_producer_error e{};
+            if (!compile_or_skip(f.rt, d.d, &prog, &e)) { caliper_producer_error_free(&e); return; }
+            // Run one step. A nonzero step distinguishes the shader result from a cleared buffer.
+            caliper_producer_frame frame{1, 0.0, 1};
+            REQUIRE(caliper_producer_run(f.rt, &prog, 1, &frame, nullptr, &e) == CALIPER_PRODUCER_OK);
+            caliper_producer_output out{};
+            REQUIRE(caliper_producer_read_output(f.rt, prog, "positions", &out, &e) == CALIPER_PRODUCER_OK);
+            positions = (__bridge id<MTLBuffer>)out.buffer;
+            REQUIRE((positions != nil));
+            REQUIRE(out.count == kRows);
+            // kRowNorms writes the frame step into the z coordinate of each point.
+            const auto* data = static_cast<const float*>(caliper_gfx::metal_buffer_contents(out.buffer));
+            REQUIRE(data != nullptr);
+            CHECK(data[2] == frame.step);
+            caliper_producer_error_free(&e);
+        }
+        CHECK((positions == nil));
+    }
 }
 
 TEST_CASE("an input bound again to new storage of the same size runs without a compile") {
