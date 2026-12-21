@@ -4,7 +4,7 @@ An agent that uses only Caliper MCP (`caliper-mcp`) can write the graphics of an
 
 The sandbox checks both halves before anything runs. Every access of a piece to a buffer stays bounds-checked. A piece never writes a model tensor, and it never adds a message per training step. [GPU Programs](gpu-programs.md) describes the one-pass programs, the sandbox and the shared cadence that the derive half uses. [Piece Format Reference](../reference/piece-format.md) lists the generated manifest schema, resource limits, and check codes.
 
-A piece can add `ui.luau` for interactive panels over Dear ImGui, ImPlot, and a 2-D vector surface through `canvas` ([UI Pieces](../development/ui-pieces.md)). Scripts in `ui.luau` draw paths, Bezier curves, nested transforms, and hit-tested shapes inside `canvas.begin`, and they submit custom model inputs through `cmd.run("run.eval", ...)`. A panel that needs only class scores sends `reply = "scores"` and reads the one source `live:eval.reply` ([Scores Reply](../development/ui-pieces.md#scores-reply)). Two such panels of one instrument send two keys and read `live:eval.reply.<key>`, so that neither panel replaces the request of the other ([Requests by Key](../development/ui-pieces.md#requests-by-key)).
+A piece can add `ui.luau` for interactive panels over Dear ImGui, ImPlot, and a 2-D vector surface through `canvas` ([UI Pieces](../development/piece-interfaces.md)). Scripts in `ui.luau` draw paths, Bezier curves, nested transforms, and hit-tested shapes inside `canvas.begin`, and they submit custom model inputs through `cmd.run("run.eval", ...)`. A panel that needs only class scores sends `reply = "scores"` and reads the one source `live:eval.reply` ([Scores Reply](../development/piece-interfaces.md#scores-reply)). Two such panels of one instrument send two keys and read `live:eval.reply.<key>`, so that neither panel replaces the request of the other ([Requests by Key](../development/piece-interfaces.md#requests-by-key)).
 
 ## Piece Folder
 
@@ -184,7 +184,7 @@ A piece may not name a resource, input or draw buffer `params`, `counts`, `shape
 
 ## Shader Imports
 
-A shader module is a WGSL file of helpers that pieces import by name and version. The built-in modules live in `src/builder/programs/library/lib/<name>/<version>.wgsl`. A released version never changes, and a change makes the next version. A module may use the bindings of the prelude, and it declares no binding of its own.
+A shader module is a WGSL file of helpers that pieces import by name and version. The built-in modules live in `src/compute/programs/library/lib/<name>/<version>.wgsl`. A released version never changes, and a change makes the next version. A module may use the bindings of the prelude, and it declares no binding of its own.
 
 | Module | Items |
 |---|---|
@@ -225,7 +225,7 @@ No agent, MCP tool, or API caller can approve a foreign piece. Any agent or MCP 
 
 A program names the source of its piece with `from`.
 
-- `library` is the default. It is the read-only built-in library under `src/builder/programs/library/`. It holds four shader modules (`camera@1`, `colormap@1`, `easing@1`, `pick@1`) and 15 library pieces in `src/builder/programs/library/pieces/<name>/<version>/`: 11 scene pieces (`arrows@1`, `boxes@1`, `depth@1`, `frustum@1`, `image@1`, `lines@1`, `mesh@1`, `path@1`, `points@1`, `segmentation@1`, `surface@1`) and four interpretability pieces (`attribution_graph@1`, `heat_grid@1`, `logit_bars@1`, `token_strip@1`). See [Piece Format Reference](../reference/piece-format.md) for the generated schema and limits.
+- `library` is the default. It is the read-only built-in library under `src/compute/programs/library/`. It holds four shader modules (`camera@1`, `colormap@1`, `easing@1`, `pick@1`) and 15 library pieces in `src/compute/programs/library/pieces/<name>/<version>/`: 11 scene pieces (`arrows@1`, `boxes@1`, `depth@1`, `frustum@1`, `image@1`, `lines@1`, `mesh@1`, `path@1`, `points@1`, `segmentation@1`, `surface@1`) and four interpretability pieces (`attribution_graph@1`, `heat_grid@1`, `logit_bars@1`, `token_strip@1`). See [Piece Format Reference](../reference/piece-format.md) for the generated schema and limits.
 - `workspace` is the folder `<workspace>/pieces/`, which the piece commands write.
 - `inline` is the array `piece` of the open blueprint.
 
@@ -303,7 +303,7 @@ The editor checks each binding against the catalog. It checks the dtype and rank
 
 A buffer input makes the programs of a blueprint a graph. Only the draw half reads a buffer input. The viewer gives it the version of the other resource at the cursor.
 
-This example is the piece `confusion_grid` of `tests/programmable_graphics/pieces/`. It draws a 10x10 row-normalized MNIST confusion matrix with one cell for each true and predicted digit pair. Its derive half computes the matrix from live probe logits and labels. It also places one label anchor for each true-digit row along the left margin. Its draw half has one full-screen pass, and its text table holds the ten row labels.
+This example is the piece `confusion_grid` of `tests/acceptance/programmable_graphics/pieces/`. It draws a 10x10 row-normalized MNIST confusion matrix with one cell for each true and predicted digit pair. Its derive half computes the matrix from live probe logits and labels. It also places one label anchor for each true-digit row along the left margin. Its draw half has one full-screen pass, and its text table holds the ten row labels.
 
 ```toml
 name = "confusion_grid"
@@ -401,11 +401,11 @@ params = { digit = { state = "digit" }, picked = { selection = "digits", field =
 
 ### UI Piece Panels
 
-A piece can add `ui.luau` and a `[ui]` manifest table to draw custom controls, charts, and overlays on a `primitive = "ui"` panel. Use a UI piece when declarative panels and controls cannot express a custom layout, readout, or pointer tool. A `ui` panel accepts at most one `[ui]` program plus up to 16 `[draw]` programs, or one hybrid piece with both halves. `piece.check` runs the strict Luau checker on `ui.luau`, and [UI Pieces](../development/ui-pieces.md) lists every module signature, option key, and record type. [Instrument Design](instrument-design.md) covers visual choices, continuous gestures, linked updates, and the UI lint rules of `piece.check`.
+A piece can add `ui.luau` and a `[ui]` manifest table to draw custom controls, charts, and overlays on a `primitive = "ui"` panel. Use a UI piece when declarative panels and controls cannot express a custom layout, readout, or pointer tool. A `ui` panel accepts at most one `[ui]` program plus up to 16 `[draw]` programs, or one hybrid piece with both halves. `piece.check` runs the strict Luau checker on `ui.luau`, and [UI Pieces](../development/piece-interfaces.md) lists every module signature, option key, and record type. [Instrument Design](instrument-design.md) covers visual choices, continuous gestures, linked updates, and the UI lint rules of `piece.check`.
 
 ### Continuous Frame Interaction
 
-Controls inside `ui.luau` drive GPU views and step history without review cards or undo entries. Call `state.set(id, value)` to update a blueprint state variable bound to WGSL `params`. In a live panel, the runtime applies the write with the complete frame. Bound views can read the new value on their next eligible draw. See [Continuous Channel](../development/ui-pieces.md#continuous-channel).
+Controls inside `ui.luau` drive GPU views and step history without review cards or undo entries. Call `state.set(id, value)` to update a blueprint state variable bound to WGSL `params`. In a live panel, the runtime applies the write with the complete frame. Bound views can read the new value on their next eligible draw. See [Continuous Channel](../development/piece-interfaces.md#continuous-channel).
 
 Set `history` on `[[source]]` and `keep` on `[[resources]]` to retain step snapshots for cursor scrub. Call `cursor.get()` to read the history bounds. Call `cursor.set(target)` or `cursor.step(delta)` to scrub, and call `cursor.follow()` to resume live mode. Use `cmd.run(name, args?)` for run changes such as `run.pause` or `run.set_param` that require `CommandQueue` and review gates.
 
@@ -651,9 +651,9 @@ A person drags a piece row onto the middle of a scene panel, or focuses a scene 
 
 ## MNIST Probe Instrument
 
-The MNIST probe instrument verifies the full piece pipeline through `caliper-mcp` alone. An agent starts `python/caliper/examples/mnist.py` (`python -m caliper.examples.mnist`) as a managed run. The script trains the canonical PyTorch MNIST CNN and publishes `live:loss`, `live:accuracy`, `live:probe.images`, `live:probe.labels`, and `live:probe.logits`. The instrument puts two custom graphics in two scene panels with no built-in primitives, a multi-line chart with a legend, a two-tab curve strip, and an intervention toggle.
+The MNIST probe instrument verifies the full piece pipeline through `caliper-mcp` alone. An agent starts `sdk/python/caliper/examples/mnist.py` (`python -m caliper.examples.mnist`) as a managed run. The script trains the canonical PyTorch MNIST CNN and publishes `live:loss`, `live:accuracy`, `live:probe.images`, `live:probe.labels`, and `live:probe.logits`. The instrument puts two custom graphics in two scene panels with no built-in primitives, a multi-line chart with a legend, a two-tab curve strip, and an intervention toggle.
 
-The workspace pieces live in `tests/programmable_graphics/pieces/`. The piece `digit_ring` computes per-digit probe accuracy, error counts, and confidence in its derive half. Its draw half renders ten 3-D columns on a ring with picks and digit labels. The piece `confusion_grid` computes the 10x10 row-normalized confusion matrix and draws it with a fragment-only pass and row labels. Its parameters follow the `digit` state and the last pick in `digits`.
+The workspace pieces live in `tests/acceptance/programmable_graphics/pieces/`. The piece `digit_ring` computes per-digit probe accuracy, error counts, and confidence in its derive half. Its draw half renders ten 3-D columns on a ring with picks and digit labels. The piece `confusion_grid` computes the 10x10 row-normalized confusion matrix and draws it with a fragment-only pass and row labels. Its parameters follow the `digit` state and the last pick in `digits`.
 
 The agent writes both pieces with `piece_check` and `piece_update`, and places them with `program_create`. After training improves probe accuracy, `cursor_set` scrubs between the first kept step and the live step. A pick with `selection_set` returns the digit fields, updates the `digit` state, and highlights the selected row in `confusion_grid`. An ablation on `fc1` drops probe accuracy, and a clear restores it. `run_fork` refuses with `run.fork_unavailable`.
 
@@ -672,4 +672,4 @@ Two points need care when a piece is written. Without multisampling, geometry th
 
 ## Tests
 
-[Testing](../development/testing.md) lists the tests of pieces. The test `tests/piece_path/driver.py` follows one piece from its command to a pick on MNIST `live:fc1.weight`. The test `tests/draw_parity/` compares Caliper App and Caliper Web on a recorded MNIST instrument (`tests/draw_parity/dashboard/`). The tests `caliper_programmable_graphics_acceptance` and `caliper_dashboard_viewer_acceptance` build and inspect the MNIST probe instrument through `caliper-mcp`. Each refusal of this page has a test in `src/builder/programs/tests/test_pieces.cpp` or in the suite of the runtime that gives it.
+[Testing](../development/testing.md) lists the tests of pieces. The test `tests/acceptance/piece_path/driver.py` follows one piece from its command to a pick on MNIST `live:fc1.weight`. The test `tests/interface/draw_parity/` compares Caliper App and Caliper Web on a recorded MNIST instrument (`tests/interface/draw_parity/dashboard/`). The tests `caliper_programmable_graphics_acceptance` and `caliper_dashboard_viewer_acceptance` build and inspect the MNIST probe instrument through `caliper-mcp`. Each refusal of this page has a test in `src/compute/programs/tests/test_pieces.cpp` or in the suite of the runtime that gives it.

@@ -4,11 +4,11 @@ Service id `caliper.metrics.v1` is a write-only metrics log that uses the Tensor
 
 ## Calls
 
-<!-- c-api calls sdk/include/caliper/services/metrics_v1.h -->
+<!-- c-api calls sdk/instrument/include/caliper/services/metrics_v1.h -->
 
 ## Ids
 
-<!-- c-api ids sdk/include/caliper/services/metrics_v1.h -->
+<!-- c-api ids sdk/instrument/include/caliper/services/metrics_v1.h -->
 
 ## Semantics
 
@@ -38,11 +38,11 @@ Metrics is an optional service, thus probe for it and stream only when it is pre
 
 ### Calls
 
-<!-- c-api calls sdk/include/caliper/services/metrics_v1_1.h -->
+<!-- c-api calls sdk/instrument/include/caliper/services/metrics_v1_1.h -->
 
 ### Ids
 
-<!-- c-api ids sdk/include/caliper/services/metrics_v1_1.h -->
+<!-- c-api ids sdk/instrument/include/caliper/services/metrics_v1_1.h -->
 
 ### Query Rules
 

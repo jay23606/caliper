@@ -1,8 +1,8 @@
 // The element with Caliper's real WebAssembly views (not the stub): the
 // producer, mock_server.py, also serves the three files of web/wasm's build,
 // as caliper.serve() does from the Python package. The files come from
-// CALIPER_WASM_DIR, else from python/caliper/_web, where scripts/build_wasm.py
-// and scripts/fetch_wasm.py put them; without them these tests are skipped,
+// CALIPER_WASM_DIR, else from sdk/python/caliper/_web, where tools/build_wasm.py
+// and tools/fetch_wasm.py put them; without them these tests are skipped,
 // and fallback.spec.ts checks the element without them.
 //
 // CALIPER_VIEWS_COMPAT=1 asks every mount for a compatibility-mode WebGPU
@@ -21,7 +21,7 @@ import { readColormapCases } from './colormap_cases.js';
 import { decodePng, drawn, expect, REPO, roundTrip, serve, shotPath, WEB, wireModule } from './util.js';
 
 const PYTHON = process.env.CALIPER_PYTHON ?? path.join(REPO, '.venv', 'bin', 'python');
-const WASM = process.env.CALIPER_WASM_DIR ?? path.join(REPO, 'python', 'caliper', '_web');
+const WASM = process.env.CALIPER_WASM_DIR ?? path.join(REPO, 'sdk', 'python', 'caliper', '_web');
 const FILES = ['caliper-views-loader.js', 'caliper-views.js', 'caliper-views.wasm'];
 const COMPAT = process.env[CALIPER_VIEWS_COMPAT] === '1';
 
@@ -726,7 +726,7 @@ test.describe('selections in the WebAssembly views', () => {
       await page.mouse.down();
       await page.mouse.move(qx + 80, qy);
       await page.mouse.up();
-      // PointsScene::pan shifts center[0] by dx * (2 * half_height / avail.y) (src/host/live/live_points.cpp:628-631);
+      // PointsScene::pan shifts center[0] by dx * (2 * half_height / avail.y) (src/runtime/live/live_points.cpp:628-631);
       // avail.y is float32 (live_views_draw.cpp:1226), bounding round-off to IEEE 754 float32 precision.
       const shift = ((g1.geo.window[3] - g1.geo.window[2]) * 80) / g1.geo.area[3];
       await expect.poll(async () => Math.abs((w0 - (await geometry(page, 'p')).geo.window[0]) - shift))
@@ -751,7 +751,7 @@ test.describe('selections in the WebAssembly views', () => {
       const ev = (await selects(page)).at(-1) as { type: string; detail: { steps: number[] } };
       expect(ev.type).toBe('select');
       // draw_series maps drag endpoints [xStart, xEnd] via area/window to [ceil(d0x), floor(d1x) + 1)
-      // (src/host/live/live_views_draw.cpp:1842-1843).
+      // (src/runtime/live/live_views_draw.cpp:1842-1843).
       const [ax, , aw] = s.geo.area, [wx0, wx1] = s.geo.window;
       const toStep = (px: number) => wx0 + ((px - s.box.x - ax) / aw) * (wx1 - wx0);
       expect(ev.detail.steps).toEqual([Math.ceil(toStep(xStart)), Math.floor(toStep(xEnd)) + 1]);
@@ -1022,7 +1022,7 @@ test('a scene\'s entity transform arrives intact through the stream, and the fit
     await plates(page, 7);
     expect((await state(page, 'world')).drawer).toBe('wasm');
     const geo = async () => JSON.parse(String((await wasmStats(page, 'world')).geometry ?? '{}')).world ?? null;
-    // SceneView uses sphere fit (box_fit_ = false, src/host/scene/camera.cpp:202-217):
+    // SceneView uses sphere fit (box_fit_ = false, src/runtime/scene/camera.cpp:202-217):
     // moved bounds [9, 11] x [1, 3] x [0, 0.5] -> centre (10, 2, 0.25), radius hypot(1, 1, 0.25),
     // fovy = 45 deg, kDefaultFitMargin = 1.15.
     const movedRadius = Math.hypot(1, 1, 0.25);
@@ -1032,7 +1032,7 @@ test('a scene\'s entity transform arrives intact through the stream, and the fit
       const halfFovX = Math.atan(Math.tan(halfFovY) * aspect);
       return (movedRadius / Math.sin(Math.min(halfFovY, halfFovX))) * 1.15;
     };
-    // Exact 1-2-5 rule from src/host/scene/scale_bar.cpp:84-96 (kScaleBarShare = 0.2).
+    // Exact 1-2-5 rule from src/runtime/scene/scale_bar.cpp:84-96 (kScaleBarShare = 0.2).
     const expectedScaleBarMetres = (unitsPerPx: number, widthPx: number) => {
       const most = unitsPerPx * widthPx * 0.2;
       let k = Math.floor(Math.log10(most));

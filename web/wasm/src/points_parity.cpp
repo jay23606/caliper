@@ -1,8 +1,8 @@
 // points_parity.cpp: points@1 against the initial payload draw of the points view (points_parity.h).
 #include "points_parity.h"
 
-#include "live/live_points.h"
-#include "scene/scene.h"   // kPalette, default_point_size
+#include "runtime/live/live_points.h"
+#include "runtime/scene/scene.h"   // kPalette, default_point_size
 
 #include <algorithm>
 #include <cmath>

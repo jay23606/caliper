@@ -1,8 +1,8 @@
 // scene_parity.cpp: the browser's side of the scene comparison (scene_parity.h).
 #include "scene_parity.h"
 
-#include "../../../tests/draw_parity/scene_parity.h"
-#include "../../../tests/scene/primitive_rows.h"
+#include "../../../tests/interface/draw_parity/scene_parity.h"
+#include "../../../tests/support/scene/batch_kind_rows.h"
 
 #include <memory>
 

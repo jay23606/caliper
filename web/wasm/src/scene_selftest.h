@@ -5,7 +5,7 @@
 // App/browser parity tests compare the targets.
 #pragma once
 
-#include "gfx/gfx.h"
+#include "compute/gfx/gfx.h"
 
 #include <cstdint>
 #include <string>

@@ -122,7 +122,7 @@ When a behavior gets a command-level test, the same pull request removes its old
 
 ### One Name per Concept
 
-Each concept gets one name in the code, the commands, the formats, the docs and the interface. Workspace replaces project, and session means only the state of one open workspace. The terms panel, view, piece, program, entity and primitive overlap, and they become fewer concepts. Blueprint format 5 comes with a reader for format 4. Today `scripts/registry.py` checks product names and retired terms in the listed copies, but older names such as project and widget remain in files and types.
+Each concept gets one name in the code, the commands, the formats, the docs and the interface. Workspace replaces project, and session means only the state of one open workspace. The terms panel, view, piece, program, entity and primitive overlap, and they become fewer concepts. Blueprint format 5 comes with a reader for format 4. Today `tools/registry.py` checks product names and retired terms in the listed copies, but older names such as project and widget remain in files and types.
 
 Each MNIST piece keeps one version in the tree, and the demo blueprints pin that version. Blueprint format 5 rewrites the pins in the same step. Test names state behaviors in the words of the [Glossary](../reference/glossary.md). Today jscpd finds 37,600 repeated lines, and about 29,000 of them are in the numbered copies of the MNIST pieces.
 

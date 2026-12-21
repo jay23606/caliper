@@ -3,10 +3,10 @@
 // The report holds the fixture name, piece count, nonempty pixels, notes, and device level.
 #include "scene_selftest.h"
 
-#include "../../../src/caliper_codes.gen.h"
-#include "../../../tests/scene/primitive_rows.h"
-#include "renderer/webgpu_backend.h"
-#include "draw/draw_runtime.h"
+#include "protocol/caliper_codes.gen.h"
+#include "../../../tests/support/scene/batch_kind_rows.h"
+#include "compute/gfx/webgpu_backend.h"
+#include "runtime/draw/draw_runtime.h"
 
 #include <algorithm>
 #include <memory>

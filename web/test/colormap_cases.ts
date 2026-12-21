@@ -1,6 +1,6 @@
 // The colormap's boundary cases as the C++ writes them (caliper_colormap_cases, from
-// tests/shaders/colormap_cases.h): for each range its name, the Cmap block with the keys of the
-// shared derivation (src/host/gfx/colormap_keys.h) and the test table (the range, the flip, then
+// tests/support/shaders/colormap_cases.h): for each range its name, the Cmap block with the keys of the
+// shared derivation (src/gpu/colormaps/colormap_keys.h) and the test table (the range, the flip, then
 // one 16-byte entry per level: its first key, the next level's first key, its colour), the inputs
 // as f32 bits, and the RGBA that the reference map_f32_to_rgba8 gives each.
 

@@ -36,7 +36,7 @@ concurrency:
 # native jobs. Each native job runs tools/sanitize.sh with its flags, sanitizer options, labels, CPU-capped
 # worker counts. The job builds the tests, then runs the CPU and Metal suites.
 #
-# The rule of each job (scripts/sanitizer_expectations.py):
+# The rule of each job (tools/sanitizer_expectations.py):
 #   - Any UBSan, TSan, or unexpected ASan report (including third-party undefined behavior) fails the job
 #     even when ctest exits zero. The summary retains its full stack and first Caliper frame. Only deliberate
 #     crash-guard zero-page signals in test_crash_guard.cpp are expected under ASan.
@@ -53,7 +53,7 @@ concurrency:
 # preprocessed source, thus sanitizer objects stay separate from release objects.
 env:
   # LIBTORCH_VERSION and ACCEPTANCE_TORCH_VERSION are the same as in build.yml (LIBTORCH_VERSION is checked by
-  # scripts/registry.py).
+  # tools/registry.py).
   LIBTORCH_VERSION: 2.5.1
   ACCEPTANCE_TORCH_VERSION: 2.15.0
 
@@ -195,7 +195,7 @@ jobs:
           rc=$?
           echo "sanitize.sh exit status $rc. The check of the known failures and sanitizer reports decides the result."
           set -e
-          python3 scripts/sanitizer_expectations.py "$SANITIZER" tools/sanitizer-expectations.txt \
+          python3 tools/sanitizer_expectations.py "$SANITIZER" tools/sanitizer-expectations.txt \
             "cmake-build-$SANITIZER/sanitize-junit-test-cpu.xml" \
             --reports-dir "cmake-build-$SANITIZER/sanitizer-reports-test-cpu" \
             --ctest-exit-code "$rc"
@@ -210,7 +210,7 @@ jobs:
           rc=$?
           echo "sanitize.sh exit status $rc. The check of the known failures, GPU coverage, and sanitizer reports decides the result."
           set -e
-          python3 scripts/sanitizer_expectations.py "$SANITIZER" tools/sanitizer-expectations.txt \
+          python3 tools/sanitizer_expectations.py "$SANITIZER" tools/sanitizer-expectations.txt \
             "cmake-build-$SANITIZER/sanitize-junit-$GPU_STEP.xml" \
             --reports-dir "cmake-build-$SANITIZER/sanitizer-reports-$GPU_STEP" \
             --require-gpu "$GPU_PART" \
@@ -230,7 +230,7 @@ jobs:
           rc=$?
           echo "sanitize.sh exit status $rc. The check of the last pass and of the sanitizer reports decides the result."
           set -e
-          python3 scripts/sanitizer_expectations.py "$SANITIZER" tools/sanitizer-expectations.txt \
+          python3 tools/sanitizer_expectations.py "$SANITIZER" tools/sanitizer-expectations.txt \
             "cmake-build-$SANITIZER/sanitize-junit-test-stress.xml" \
             --reports-dir "cmake-build-$SANITIZER/sanitizer-reports-test-stress" \
             --ctest-exit-code "$rc"
@@ -266,7 +266,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/ctest-junit"
           cp cmake-build-"$SANITIZER"/sanitize-junit-*.xml "$RUNNER_TEMP/ctest-junit/" 2>/dev/null || true
-          python3 scripts/ctest_summary.py "$RUNNER_TEMP/ctest-junit"
+          python3 tools/ctest_summary.py "$RUNNER_TEMP/ctest-junit"
       # Use !cancelled() to keep diagnostics after a test failure without delaying cancellation.
       - id: upload
         if: ${{ !cancelled() }}

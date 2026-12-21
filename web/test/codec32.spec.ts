@@ -1,5 +1,5 @@
 // The codec against the golden frames of the protocol 3.2 draft's scenes subset
-// (tests/fixtures/wire_v3/v3_2): every frame decodes to what its .json says,
+// (tests/support/fixtures/wire_v3/v3_2): every frame decodes to what its .json says,
 // every invalid frame is refused as expect.json says, and every frame but the
 // one that carries a section the subset ignores encodes back at minor 2 to the
 // same metadata and sections, and to the same bytes when its metadata text is
@@ -78,7 +78,7 @@ function catchError(fn: () => unknown): unknown {
 }
 
 test('the 3.2 golden frames are there', () => {
-  // The fixture is fixed: tests/fixtures/wire_v3/v3_2 holds 203 frames.
+  // The fixture is fixed: tests/support/fixtures/wire_v3/v3_2 holds 203 frames.
   expect(names.length).toBe(203);
   expect(names).toContain('scene_update_mesh');
   expect(names).toContain('scene_transforms_stamps');
@@ -301,7 +301,7 @@ test('a null key of a scene means the same as an absent one, as in the golden VI
 });
 
 test('the 3.2 constants agree with include/caliper/live_net.h', () => {
-  const text = fs.readFileSync(path.join(REPO, 'include', 'caliper', 'live_net.h'), 'utf8');
+  const text = fs.readFileSync(path.join(REPO, 'sdk', 'c', 'include', 'caliper', 'live_net.h'), 'utf8');
   const block = text.slice(text.indexOf('PROTOCOL 3.2 DRAFT: THE SCENES SUBSET'));
   expect(block.length).toBeGreaterThan(100);
   const defs: Record<string, string | number> = {};
@@ -449,7 +449,7 @@ test('the 3.2 constants agree with include/caliper/live_net.h', () => {
   expect(Object.keys(PART_KEYS).sort()).toEqual([...SCENE_PARTS].sort());
 });
 
-// --- the rules and golden values of the other parts, mirroring python/tests/test_wire_32.py ---
+// --- the rules and golden values of the other parts, mirroring sdk/python/tests/test_wire_32.py ---
 
 const frame32 = (name: string) => decode(read(`${name}.bin`));
 const upd = (name: string) => frame32(name) as SceneUpdateMsg;
@@ -1197,7 +1197,7 @@ test('full textures use 32 parts while buffers retain their 128 MiB limit', () =
   expect(MAX_PIECES).toBe(16);
 });
 
-// --- the piece form of SCENE_UPDATE and the ids scene.<n>, mirroring python/tests/test_wire_32.py ---
+// --- the piece form of SCENE_UPDATE and the ids scene.<n>, mirroring sdk/python/tests/test_wire_32.py ---
 
 const PIECE_BASE = { sub: 2, view: 's', seq: 1, stamp_ns: 1, path: 'p' };
 const PIECE_KEYS = { program: 'scene.1', piece: { name: 'points', version: 1 }, resources: { points: 3 }, arrays: ['positions', 'values'] };

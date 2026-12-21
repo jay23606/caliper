@@ -2,7 +2,7 @@
 // must report an explicit refusal for each piece that requires vertex storage. draw_parity.spec.ts compares
 // the app and browser color, ID, and depth targets for the same fixtures.
 //
-// The files come from CALIPER_WASM_DIR, else from python/caliper/_web, where scripts/build_wasm.py
+// The files come from CALIPER_WASM_DIR, else from sdk/python/caliper/_web, where tools/build_wasm.py
 // puts them; without them these tests are skipped.
 
 import { test, expect } from '@playwright/test';
@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { REPO, serve, shotPath, WEB } from './util.js';
 
-const WASM = process.env.CALIPER_WASM_DIR ?? path.join(REPO, 'python', 'caliper', '_web');
+const WASM = process.env.CALIPER_WASM_DIR ?? path.join(REPO, 'sdk', 'python', 'caliper', '_web');
 const FILES = ['caliper-views-loader.js', 'caliper-views.js', 'caliper-views.wasm'];
 const FIXTURES = ['arrows', 'boxes', 'edges', 'mesh', 'cameras', 'through', 'images'];
 

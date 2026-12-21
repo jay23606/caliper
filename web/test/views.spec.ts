@@ -182,7 +182,7 @@ test.describe('heatmap', () => {
   });
 
   test('a drag pans from the first pixel of motion, and a press released within 2 pixels is a pick that puts the window back', async ({ harness: page }) => {
-    // The rule of the app's camera press (src/host/live/camera_drag.h), which web/src/views/interact.ts follows.
+    // The rule of the app's camera press (src/runtime/live/camera_drag.h), which web/src/views/interact.ts follows.
     await mount(page, 'h', 'heatmap');
     await push(page, 'h', { data: values(1), shape: [R, Cn], vmin: 0, vmax: 31 });
     const d = await dbg(page, 'h');

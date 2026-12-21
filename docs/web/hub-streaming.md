@@ -74,7 +74,7 @@ Use `<port>:127.0.0.1:<port>` when the remote hub or `caliper.serve()` listens o
 
 ## Static File and Origin Rules
 
-`caliper serve` serves both static browser assets and the `/v3/stream` WebSocket through the same loopback HTTP door (`src/host/net/http_door.h`). Every request follows these checks:
+`caliper serve` serves both static browser assets and the `/v3/stream` WebSocket through the same loopback HTTP door (`src/protocol/net/http_door.h`). Every request follows these checks:
 
 - The server binds to `127.0.0.1` only and refuses any `Host` header other than `127.0.0.1:<port>` or `localhost:<port>` with HTTP 403.
 - Static files accept `GET` requests without a token and return `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`. They use fixed content types (`application/wasm` for `.wasm`, `text/javascript; charset=utf-8` for `.js`).

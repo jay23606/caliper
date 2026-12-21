@@ -38,8 +38,8 @@ set(_bundle_iconset "${_bundle_stage}/Caliper.iconset")
 set(_bundle_icns "${_bundle_stage}/Caliper.icns")
 set(_bundle_app "${CMAKE_BINARY_DIR}/Caliper.app")
 set(_bundle_contents "${_bundle_app}/Contents")
-set(_bundle_install_script "${CMAKE_SOURCE_DIR}/scripts/install.sh")
-set(_bundle_demos_json "${CMAKE_SOURCE_DIR}/src/host/demos.gen.json")
+set(_bundle_install_script "${CMAKE_SOURCE_DIR}/tools/install.sh")
+set(_bundle_demos_json "${CMAKE_SOURCE_DIR}/src/cli/demos.gen.json")
 
 file(MAKE_DIRECTORY "${_bundle_stage}")
 configure_file("${CMAKE_SOURCE_DIR}/cmake/Info.plist.in" "${_bundle_plist}" @ONLY)
@@ -100,7 +100,7 @@ set(_bundle_commands
     COMMAND /bin/chmod 0755 "${_bundle_contents}/Resources/install.sh"
     COMMAND "${CMAKE_COMMAND}" -E copy "${_bundle_demos_json}" "${_bundle_contents}/Resources/demos.json"
     COMMAND "${CMAKE_COMMAND}" -E copy ${_bundle_font_files} "${_bundle_contents}/Resources/fonts"
-    # The start screen's rail shows the icon in full colour (src/host/pages/app_icon.h).
+    # The start screen's rail shows the icon in full colour (src/app/pages/app_icon.h).
     COMMAND "${CMAKE_COMMAND}" -E copy "${_bundle_icon_256}" "${_bundle_contents}/Resources/icons"
 )
 
@@ -113,8 +113,8 @@ endif()
 
 if(IS_DIRECTORY "${CMAKE_SOURCE_DIR}/docs")
     list(APPEND _bundle_commands
-        COMMAND "${CMAKE_COMMAND}" -E copy_directory
-            "${CMAKE_SOURCE_DIR}/docs" "${_bundle_contents}/Resources/docs"
+        COMMAND "${CMAKE_COMMAND}" "-DOUTPUT=${_bundle_contents}/Resources/docs"
+            -P "${CMAKE_SOURCE_DIR}/cmake/CaliperBundleDocs.cmake"
     )
 endif()
 
@@ -177,8 +177,8 @@ endif()
 
 set(_bundle_agent_locks)
 foreach(_lock_file IN ITEMS
-        "${CMAKE_SOURCE_DIR}/src/builder/agent/uv.lock"
-        "${CMAKE_SOURCE_DIR}/src/builder/agent/requirements.lock")
+        "${CMAKE_SOURCE_DIR}/src/agent/sidecar/uv.lock"
+        "${CMAKE_SOURCE_DIR}/src/agent/sidecar/requirements.lock")
     if(EXISTS "${_lock_file}")
         list(APPEND _bundle_agent_locks "${_lock_file}")
     endif()
@@ -191,9 +191,9 @@ if(_bundle_agent_locks)
 endif()
 
 file(GLOB _bundle_web_files CONFIGURE_DEPENDS
-    "${CMAKE_SOURCE_DIR}/python/caliper/_web/*.js"
-    "${CMAKE_SOURCE_DIR}/python/caliper/_web/*.html"
-    "${CMAKE_SOURCE_DIR}/python/caliper/_web/*.wasm"
+    "${CMAKE_SOURCE_DIR}/sdk/python/caliper/_web/*.js"
+    "${CMAKE_SOURCE_DIR}/sdk/python/caliper/_web/*.html"
+    "${CMAKE_SOURCE_DIR}/sdk/python/caliper/_web/*.wasm"
 )
 if(_bundle_web_files)
     list(APPEND _bundle_commands
@@ -271,7 +271,7 @@ if(BUILD_TESTS)
         endif()
         add_test(
             NAME caliper_app_bundle
-            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tests/test_app_bundle.py" ${_bundle_test_args}
+            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tests/install/test_app_bundle.py" ${_bundle_test_args}
         )
         set_tests_properties(caliper_app_bundle PROPERTIES LABELS "cli;packaging" TIMEOUT 0 RESOURCE_LOCK gpu)
         unset(_bundle_test_args)

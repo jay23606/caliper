@@ -3,8 +3,8 @@
 
 #include "program_frames.h"
 
-#include <caliper_builder/programs/pieces.h>
-#include <caliper_builder/blueprint/piece.h>
+#include <compute/programs/pieces.h>
+#include <compute/programs/piece.h>
 
 #include <algorithm>
 #include <cstdio>

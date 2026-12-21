@@ -10,12 +10,12 @@ nav:
       - Module Map: module-map.md
       - Data Flow and Threads: data-flow-and-threads.md
       - Graphics and Pieces: graphics-and-pieces.md
-      - UI Pieces: ui-pieces.md
+      - UI Pieces: piece-interfaces.md
   - Extensions:
       - Library Piece Addition: library-piece-addition.md
       - Command Addition: command-addition.md
       - Control Kind Addition: control-kind-addition.md
-      - Panel Primitive Addition: panel-primitive-addition.md
+      - Panel Primitive Addition: panel-kind-addition.md
       - Data Source Addition: data-source-addition.md
       - Model Family Addition: model-family-addition.md
   - CI and Platforms:

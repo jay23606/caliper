@@ -2,11 +2,11 @@ name: Interpretability
 on:
   push:
     branches: [main]
-    paths: ['python/**', 'tools/interp/**', 'tests/interp/**', 'src/builder/programs/library/pieces/**', 'pyproject.toml', '.github/workflows/interp.yml']
+    paths: ['sdk/python/**', 'tools/interp/**', 'tests/commands/interp/**', 'src/compute/programs/library/pieces/**', 'pyproject.toml', '.github/workflows/interp.yml']
   pull_request:
     # A draft pull request starts no job (each job checks the draft flag), and marking it ready starts them.
     types: [opened, synchronize, reopened, ready_for_review]
-    paths: ['python/**', 'tools/interp/**', 'tests/interp/**', 'src/builder/programs/library/pieces/**', 'pyproject.toml', '.github/workflows/interp.yml']
+    paths: ['sdk/python/**', 'tools/interp/**', 'tests/commands/interp/**', 'src/compute/programs/library/pieces/**', 'pyproject.toml', '.github/workflows/interp.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -27,7 +27,7 @@ jobs:
         os: ${{ fromJSON(github.event_name == 'pull_request' && '["macos-15"]' || '["macos-15","windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     env:
-      PYTHONPATH: python
+      PYTHONPATH: sdk/python
       CALIPER_AGENT_OFFLINE: '1'
       CALIPER_TEST_RUN: '1'
       HF_HUB_OFFLINE: '1'
@@ -62,7 +62,7 @@ jobs:
           "circuit-tracer @ git+https://github.com/decoderesearch/circuit-tracer.git@82996f144b3371ae858ea5713590d004c218f0c2"
           safetensors numpy "pytest>=9.2.0" "pytest-xdist>=3.8.0" websockets Pillow psutil datasets jsonschema
       - name: CPU Fixture Checks
-        run: python -m pytest -q -n auto --dist worksteal tests/interp -m "not local_model and not gpu" --strict-markers
+        run: python -m pytest -q -n auto --dist worksteal tests/commands/interp -m "not local_model and not gpu" --strict-markers
       - name: Save the pip cache
         if: >-
           ${{ success() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule') &&

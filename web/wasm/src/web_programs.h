@@ -16,14 +16,14 @@
 // WebPrograms keeps the programs and the newest version of each resource (the
 // module keeps no history: Decisions, No history in the browser) and is the
 // DrawFeed of each scene view whose name is a program's panel. The scene view
-// owns the runtimes (src/host/live/live_scene.h). Everything runs on the
+// owns the runtimes (src/runtime/live/live_scene.h). Everything runs on the
 // page's main thread.
 #pragma once
 
-#include "draw/draw_host.h"   // DrawFeed and PanelProgram
-#include "draw/draw_runtime.h"
-#include "net/json.h"
-#include "net/wire.h"
+#include "runtime/draw/draw_host.h"   // DrawFeed and PanelProgram
+#include "runtime/draw/draw_runtime.h"
+#include "protocol/net/json.h"
+#include "protocol/net/wire.h"
 
 #include <webgpu/webgpu.h>
 

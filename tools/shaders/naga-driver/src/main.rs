@@ -4,7 +4,7 @@
 //!
 //! It exists because Naga's command line has no way to pass a Metal binding map: without one,
 //! Naga's MSL writer gives every resource the placeholder attribute [[user(fake0)]], which
-//! Metal refuses. The driver applies Caliper's rule (src/host/gfx/gfx.h, decision 5):
+//! Metal refuses. The driver applies Caliper's rule (src/compute/gfx/gfx.h, decision 5):
 //!
 //! - every binding that an entry point uses gets one Metal index, the same in every stage;
 //! - buffers (uniform and storage), textures and samplers are numbered separately, each from

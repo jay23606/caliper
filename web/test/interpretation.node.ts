@@ -6,7 +6,7 @@ import test from 'node:test';
 import { canonicalJson, decode, decodeFrame, encode, encodeFrame, HEADER_BYTES, MessageError } from '../src/protocol/codec.js';
 import { CAP, INTERPRET_LIMITS, MSG, type InterpretationRequest, type Message } from '../src/protocol/messages.js';
 
-const fixtures = process.env.CALIPER_WIRE_FIXTURES ?? fileURLToPath(new URL('../../tests/fixtures/wire_v3/', import.meta.url));
+const fixtures = process.env.CALIPER_WIRE_FIXTURES ?? fileURLToPath(new URL('../../tests/support/fixtures/wire_v3/', import.meta.url));
 const plain = (value: unknown) => JSON.parse(JSON.stringify(value));
 const request = (method: string, params: unknown = {}, extra = {}) => ({
   request_id: 1, op: 'interpret', interpretation: { version: 1, method, params, ...extra },
@@ -53,7 +53,7 @@ test('Shared Control Fixture Bytes', () => {
 
 test('Native Interpretation Metadata Cases', () => {
   // Read the native literals without a JS parse that would erase token types.
-  const source = readFileSync(join(fixtures, '../../test_net_wire.cpp'), 'utf8');
+  const source = readFileSync(join(fixtures, '../../../../src/protocol/net/tests/test_net_wire.cpp'), 'utf8');
   const cases = [...source.matchAll(/CHECK\(status\(CALIPER_NET_MSG_(CONTROL(?:_REPLY)?), R"\(([^\n]+)\)"\) == (valid|bad)\);/g)];
   assert.equal(cases.length, 11);
   for (const [, kind, json, status] of cases) {
@@ -270,7 +270,7 @@ test('Legacy Control Bounds', () => {
 });
 
 test('Native M8 Interpretation Literals', () => {
-  const source = readFileSync(join(fixtures, '../../test_net_wire.cpp'), 'utf8');
+  const source = readFileSync(join(fixtures, '../../../../src/protocol/net/tests/test_net_wire.cpp'), 'utf8');
   const cases = [...source.matchAll(/CHECK(_FALSE)?\(accepted\(R"\(([^\n]+)\)"\)\);/g)];
   assert.equal(cases.length, 5);
   for (const [, invalid, json] of cases) {

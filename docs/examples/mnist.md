@@ -81,7 +81,7 @@ During live updates or playback, the plot can blend between probe frames for up 
 
 ### Data Pipeline and Step History
 
-The instrument binds to three views that `python/caliper/examples/mnist.py` offers:
+The instrument binds to three views that `sdk/python/caliper/examples/mnist.py` offers:
 
 - `probe_logits` binds to `live:probe.class_separation.logits` (`[512, 10]` `f32` log probabilities). The wire sample limit and the StepHistory source budget set its retained depth.
 - `probe_labels` binds to `live:probe.class_separation.labels` (`[1, 512]` class indices `0..9`). It takes the first row and uses `history = 0`.
@@ -95,7 +95,7 @@ A late viewer receives up to 2,048 complete probe frames at the default 512-digi
 
 ### Interactive Views
 
-Two Luau UI pieces ([UI Pieces](../development/ui-pieces.md)) in `examples/mnist/pieces/` render the instrument beside a step transport bar and a pause control. Both pieces read the shared `selected_digit` and `projection_space` states and stay synchronized when you click a digit or move the step cursor.
+Two Luau UI pieces ([UI Pieces](../development/piece-interfaces.md)) in `examples/mnist/pieces/` render the instrument beside a step transport bar and a pause control. Both pieces read the shared `selected_digit` and `projection_space` states and stay synchronized when you click a digit or move the step cursor.
 
 | Panel or Control | Implementation | Role |
 |---|---|---|
@@ -189,7 +189,7 @@ Open `instruments/spatial_robustness/spatial_robustness.blueprint.toml` in the M
 
 ## Stroke Evidence
 
-Start `python/caliper/examples/mnist.py` in `--mode app`, then open Caliper App with `--workspace examples/mnist` and attach to the run:
+Start `sdk/python/caliper/examples/mnist.py` in `--mode app`, then open Caliper App with `--workspace examples/mnist` and attach to the run:
 
 ```sh
 python -m caliper.examples.mnist --mode app
@@ -247,7 +247,7 @@ python -m caliper.examples.mnist --mode none --steps 50
 Start the local hub with the web assets bundled inside the repository to view runs in a browser tab:
 
 ```sh
-caliper serve --assets python/caliper/_web
+caliper serve --assets sdk/python/caliper/_web
 ```
 
 Scripts connect to the hub through `caliper.connect()` or serve one run directly through `caliper.serve()`. For a direct run, `--mode app` prints a private stream link. Open it in a browser on the same machine.
@@ -263,7 +263,7 @@ cmake --preset release
 cmake --build cmake-build-release --target mnist_train
 
 # Serve the bundled web assets and wait for a viewer to attach
-./cmake-build-release/examples/mnist/mnist_train --mode app --assets python/caliper/_web
+./cmake-build-release/examples/mnist/mnist_train --mode app --assets sdk/python/caliper/_web
 
 # Render live views in a native macOS window or an offscreen PNG with Caliper::Embed
 ./cmake-build-release/examples/mnist/mnist_train --mode window
@@ -286,7 +286,7 @@ Run `tests/acceptance/agent_instrument.py` to build a live analysis instrument a
 python tests/acceptance/agent_instrument.py
 ```
 
-The script launches a hidden Caliper App instance and starts `python/caliper/examples/mnist.py` as a managed run. Through Caliper MCP, it creates four live components:
+The script launches a hidden Caliper App instance and starts `sdk/python/caliper/examples/mnist.py` as a managed run. Through Caliper MCP, it creates four live components:
 
 1. A row-normalized `10x10` confusion matrix on the GPU built from a WGSL compute program and a `heatmap` panel.
 2. A paginated `image_grid@1` misclassified-digit grid inside a `scene` panel wired to a `page` state slider.
@@ -297,7 +297,7 @@ After 80 training steps, the script pauses the run and captures the baseline ins
 
 ## Visual Signals
 
-Inspect the seven views from `python/caliper/examples/mnist.py` alongside the Class Separation, Stroke Evidence, Decision Boundary, and agent panels during a run. Early steps show noisy `conv1.filters`, mixed digit clouds in `embedding`, and high `loss`. Within two epochs, filters sharpen into oriented edge detectors, `embedding` separates into 10 digit clusters, and `accuracy` rises steeply.
+Inspect the seven views from `sdk/python/caliper/examples/mnist.py` alongside the Class Separation, Stroke Evidence, Decision Boundary, and agent panels during a run. Early steps show noisy `conv1.filters`, mixed digit clouds in `embedding`, and high `loss`. Within two epochs, filters sharpen into oriented edge detectors, `embedding` separates into 10 digit clusters, and `accuracy` rises steeply.
 
 During the agent intervention, watch the confusion matrix diagonal and off-diagonal cells when `conv1#3` switches off. Digits that rely on the stroke direction of that filter lose recall on the diagonal. Off-diagonal confusion cells grow, and new wrong predictions appear in the `image_grid@1` panel. After the script clears `conv1#3`, diagonal values recover and those added errors disappear.
 
@@ -320,23 +320,23 @@ During the agent intervention, watch the confusion matrix diagonal and off-diago
 
 ## Model and Training Views
 
-Run the complete example with `python -m caliper.examples.mnist`. The model below comes from `python/caliper/examples/mnist.py`.
+Run the complete example with `python -m caliper.examples.mnist`. The model below comes from `sdk/python/caliper/examples/mnist.py`.
 
 ```python
---8<-- "python/caliper/examples/mnist.py:imports"
---8<-- "python/caliper/examples/mnist.py:model"
+--8<-- "sdk/python/caliper/examples/mnist.py:imports"
+--8<-- "sdk/python/caliper/examples/mnist.py:model"
 ```
 
 The watch publishes the training loss and learning rate. It also lets Caliper App control the run.
 
 ```python
---8<-- "python/caliper/examples/mnist.py:watch"
+--8<-- "sdk/python/caliper/examples/mnist.py:watch"
 ```
 
 The training loop uses `caliper.show` for the first convolution's filters and `caliper.histogram` for the first linear layer's weights.
 
 ```python
---8<-- "python/caliper/examples/mnist.py:views"
+--8<-- "sdk/python/caliper/examples/mnist.py:views"
 ```
 
 ## Class Separation Blueprint Source

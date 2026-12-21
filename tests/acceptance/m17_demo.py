@@ -56,7 +56,7 @@ PACKAGED_SUITE_BUDGET_S = 600.0           # tests/CMakeLists.txt caliper_finishe
 SETUP_OFFER_LIMIT_S = 30                  # tests/acceptance/finished_stock.py "setup until offered 30"
 SETUP_PYTHON_LIMIT_S = 300                # tests/acceptance/finished_stock.py "setup until done 300"
 SETUP_FEATURES_LIMIT_S = 600              # tests/acceptance/finished_stock.py "setup until done 600"
-APP_SHUTDOWN_WAIT_S = 20.0                # tests/test_api.cpp p.wait(20000) and finished_stock.py app.wait(20)
+APP_SHUTDOWN_WAIT_S = 20.0                # src/app/api/tests/test_api.cpp p.wait(20000) and finished_stock.py app.wait(20)
 MCP_SHUTDOWN_WAIT_S = 10.0                # tests/acceptance/finished_stock.py mcp.p.wait(10) after SIGTERM
 KILL_REAP_WAIT_S = 5.0                    # tests/acceptance/class_separation_instrument.py stop_proc after kill
 POLL_FAST_S = 0.05                        # tests/acceptance/class_separation_instrument.py startup poll
@@ -114,7 +114,7 @@ EXPECTED_UNDO_STEPS = [
     ("instrument.copy", 1, "ui"),         # copying the original
     ("instrument.open", 1, "ui"),         # opening the selected original
 ]
-EXPECTED_SIGKILL_REASON = f"Instrument process exited ({-int(signal.SIGKILL)})."  # src/host/instrument_process/session.mm
+EXPECTED_SIGKILL_REASON = f"Instrument process exited ({-int(signal.SIGKILL)})."  # src/runtime/instrument_process/surface.mm
 
 META = {
     "io.modelcontextprotocol/protocolVersion": "2026-07-28",
@@ -514,7 +514,7 @@ def drive(a) -> dict:
         ("--app", Path(a.app)),
         ("--app instrument host", app_path.parent / "caliper-instrument-host"),
         ("--mcp", Path(a.mcp)),
-        ("--root Python source", Path(a.root) / "python"),
+        ("--root Python source", Path(a.root) / "sdk" / "python"),
     ]
     bundle = next((path for path in app_path.parents if path.suffix == ".app"), None)
     if bundle is not None:
@@ -560,7 +560,7 @@ def drive(a) -> dict:
     if packaged:
         base_env.pop("PYTHONPATH", None)
     else:
-        base_env["PYTHONPATH"] = str(root / "python") + os.pathsep + base_env.get("PYTHONPATH", "")
+        base_env["PYTHONPATH"] = str(root / "sdk" / "python") + os.pathsep + base_env.get("PYTHONPATH", "")
         pre = subprocess.run([runner_python, "-c", "import torch, torchvision, caliper, caliper._netio, caliper._producer"],
                              check=False, env=base_env, capture_output=True, text=True,
                              timeout=budget.timeout("Python preflight"))
@@ -793,7 +793,7 @@ def drive(a) -> dict:
             check_ui_panel_ready(mcp, pid)
         report["live_panels_ready"] = True
 
-        # Follow src/builder/mcp/tests/test_app_e2e.cpp: change turn IDs on one MCP
+        # Follow src/agent/mcp/tests/test_app_e2e.cpp: change turn IDs on one MCP
         # connection with no intervening user command. Without IDs these edits coalesce.
         for turn_id, turn_edits in zip(TURN_IDS, (edits[1:], edits[:1])):
             for kind, id_, _ in turn_edits:

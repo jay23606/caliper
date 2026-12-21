@@ -47,7 +47,7 @@ import caliper
 try:
     from caliper.examples import mnist
 except ModuleNotFoundError:
-    _py_pkg = Path(__file__).resolve().parents[4] / "python" / "caliper"
+    _py_pkg = Path(__file__).resolve().parents[4] / "sdk" / "python" / "caliper"
     if _py_pkg.is_dir() and str(_py_pkg) not in caliper.__path__:
         caliper.__path__.append(str(_py_pkg))
     from caliper.examples import mnist
@@ -1067,8 +1067,8 @@ def compile_helper(work_dir: Path, repo_root: Path, build_dir: Path) -> Path:
 
     cmd = [
         "clang++", "-std=c++17", "-fobjc-arc", "-O2", "-dynamiclib",
-        "-I", str(repo_root / "include"),
-        "-I", str(repo_root / "sdk" / "include"),
+        "-I", str(repo_root / "sdk" / "c" / "include"),
+        "-I", str(repo_root / "sdk" / "instrument" / "include"),
         str(src_path),
         "-o", str(dylib_path),
         "-L", str(build_dir), f"-Wl,-rpath,{build_dir}", "-lcaliper_embed",

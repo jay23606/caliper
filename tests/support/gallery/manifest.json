@@ -1,0 +1,197 @@
+{
+  "width": 960,
+  "height": 600,
+  "tolerance_ratio": 0.005,
+  "entries": [
+    {
+      "id": "exemplars/class_separation",
+      "kind": "exemplar",
+      "workspace": "examples/mnist",
+      "blueprint": "examples/mnist/instruments/class_separation/class_separation.blueprint.toml",
+      "reference": "exemplars/class_separation.png"
+    },
+    {
+      "id": "exemplars/stroke_evidence",
+      "kind": "exemplar",
+      "workspace": "examples/mnist",
+      "blueprint": "examples/mnist/instruments/stroke_evidence/stroke_evidence.blueprint.toml",
+      "reference": "exemplars/stroke_evidence.png"
+    },
+    {
+      "id": "exemplars/decision_boundary",
+      "kind": "exemplar",
+      "workspace": "examples/mnist",
+      "blueprint": "examples/mnist/instruments/decision_boundary/decision_boundary.blueprint.toml",
+      "reference": "exemplars/decision_boundary.png"
+    },
+    {
+      "id": "exemplars/spatial_robustness",
+      "kind": "exemplar",
+      "workspace": "examples/mnist",
+      "blueprint": "examples/mnist/instruments/spatial_robustness/spatial_robustness.blueprint.toml",
+      "reference": "exemplars/spatial_robustness.png"
+    },
+    {
+      "id": "exemplars/digit_occlusion",
+      "kind": "exemplar",
+      "workspace": "examples/mnist",
+      "blueprint": "examples/mnist/instruments/digit_occlusion/digit_occlusion.blueprint.toml",
+      "reference": "exemplars/digit_occlusion.png"
+    },
+    {
+      "id": "gesture_replay/before",
+      "kind": "gesture_replay",
+      "workspace": "tests/support/gallery/gesture_replay",
+      "blueprint": "tests/support/gallery/gesture_replay/gesture_replay.blueprint.toml",
+      "gestures": "tests/support/gallery/gesture_replay/gestures.json",
+      "step": 0,
+      "reference": "gesture_replay/before.png"
+    },
+    {
+      "id": "gesture_replay/after",
+      "kind": "gesture_replay",
+      "workspace": "tests/support/gallery/gesture_replay",
+      "blueprint": "tests/support/gallery/gesture_replay/gesture_replay.blueprint.toml",
+      "gestures": "tests/support/gallery/gesture_replay/gestures.json",
+      "step": 1,
+      "reference": "gesture_replay/after.png"
+    },
+    {
+      "id": "motion/mid_flight",
+      "kind": "motion",
+      "workspace": "tests/support/gallery/motion",
+      "blueprint": "tests/support/gallery/motion/motion.blueprint.toml",
+      "gestures": "tests/support/gallery/motion/gestures.json",
+      "step": 1,
+      "reference": "motion/mid_flight.png"
+    },
+    {
+      "id": "motion/settled",
+      "kind": "motion",
+      "workspace": "tests/support/gallery/motion",
+      "blueprint": "tests/support/gallery/motion/motion.blueprint.toml",
+      "gestures": "tests/support/gallery/motion/gestures.json",
+      "step": 2,
+      "reference": "motion/settled.png"
+    },
+    {
+      "id": "unified_drawing/reference",
+      "kind": "gesture_replay",
+      "workspace": "tests/support/gallery/unified_drawing",
+      "blueprint": "tests/support/gallery/unified_drawing/unified_drawing.blueprint.toml",
+      "gestures": "tests/support/gallery/unified_drawing/gestures.json",
+      "step": 3,
+      "reference": "unified_drawing/reference.png"
+    },
+    {
+      "id": "host_gestures/baseline",
+      "kind": "gesture_replay",
+      "workspace": "tests/support/gallery/host_gestures",
+      "blueprint": "tests/support/gallery/host_gestures/host_gestures.blueprint.toml",
+      "gestures": "tests/support/gallery/host_gestures/gestures.json",
+      "step": 0,
+      "reference": "host_gestures/baseline.png"
+    },
+    {
+      "id": "host_gestures/path_drag",
+      "kind": "gesture_replay",
+      "workspace": "tests/support/gallery/host_gestures",
+      "blueprint": "tests/support/gallery/host_gestures/host_gestures.blueprint.toml",
+      "gestures": "tests/support/gallery/host_gestures/gestures.json",
+      "step": 1,
+      "reference": "host_gestures/path_drag.png"
+    },
+    {
+      "id": "host_gestures/plot_brush",
+      "kind": "gesture_replay",
+      "workspace": "tests/support/gallery/host_gestures",
+      "blueprint": "tests/support/gallery/host_gestures/host_gestures.blueprint.toml",
+      "gestures": "tests/support/gallery/host_gestures/gestures.json",
+      "step": 2,
+      "reference": "host_gestures/plot_brush.png"
+    },
+    {
+      "id": "host_gestures/scene_lasso",
+      "kind": "gesture_replay",
+      "workspace": "tests/support/gallery/host_gestures",
+      "blueprint": "tests/support/gallery/host_gestures/host_gestures.blueprint.toml",
+      "gestures": "tests/support/gallery/host_gestures/gestures.json",
+      "step": 9,
+      "reference": "host_gestures/scene_lasso.png"
+    },
+    {
+      "id": "furniture/empty",
+      "kind": "furniture",
+      "workspace": "tests/support/gallery/furniture",
+      "blueprint": "tests/support/gallery/furniture/empty.blueprint.toml",
+      "reference": "furniture/reference_empty.png"
+    },
+    {
+      "id": "furniture/nan_data",
+      "kind": "furniture",
+      "workspace": "tests/support/gallery/furniture",
+      "blueprint": "tests/support/gallery/furniture/nan_data.blueprint.toml",
+      "reference": "furniture/reference_nan.png"
+    },
+    {
+      "id": "furniture/constant_data",
+      "kind": "furniture",
+      "workspace": "tests/support/gallery/furniture",
+      "blueprint": "tests/support/gallery/furniture/constant_data.blueprint.toml",
+      "reference": "furniture/reference_constant.png"
+    },
+    {
+      "id": "furniture/oversized_data",
+      "kind": "furniture",
+      "workspace": "tests/support/gallery/furniture",
+      "blueprint": "tests/support/gallery/furniture/oversized_data.blueprint.toml",
+      "reference": "furniture/reference_oversized.png"
+    },
+    {
+      "id": "linked_picks/baseline",
+      "kind": "gesture_replay",
+      "workspace": "tests/support/gallery/linked_picks",
+      "blueprint": "tests/support/gallery/linked_picks/linked_picks.blueprint.toml",
+      "gestures": "tests/support/gallery/linked_picks/gestures.json",
+      "step": 0,
+      "reference": "linked_picks/baseline.png"
+    },
+    {
+      "id": "linked_picks/hovered",
+      "kind": "gesture_replay",
+      "workspace": "tests/support/gallery/linked_picks",
+      "blueprint": "tests/support/gallery/linked_picks/linked_picks.blueprint.toml",
+      "gestures": "tests/support/gallery/linked_picks/gestures.json",
+      "step": 1,
+      "reference": "linked_picks/hovered.png"
+    },
+    {
+      "id": "loading_gate/loading",
+      "kind": "loading_gate",
+      "workspace": "tests/support/gallery/loading_gate",
+      "blueprint": "tests/support/gallery/loading_gate/loading_gate.blueprint.toml",
+      "reference": "loading_gate/loading.png"
+    },
+    {
+      "id": "loading_gate/live_held",
+      "kind": "loading_gate",
+      "workspace": "tests/support/gallery/loading_gate",
+      "blueprint": "tests/support/gallery/loading_gate/loading_gate.blueprint.toml",
+      "reference": "loading_gate/live_held.png"
+    },
+    {
+      "id": "loading_gate/live_swap",
+      "kind": "loading_gate",
+      "workspace": "tests/support/gallery/loading_gate",
+      "blueprint": "tests/support/gallery/loading_gate/loading_gate.blueprint.toml",
+      "reference": "loading_gate/live_swap.png"
+    },
+    {
+      "id": "loading_gate/empty",
+      "kind": "loading_gate",
+      "workspace": "tests/support/gallery/loading_gate",
+      "blueprint": "tests/support/gallery/loading_gate/loading_gate.blueprint.toml",
+      "reference": "loading_gate/empty.png"
+    }
+  ]
+}

@@ -4,7 +4,7 @@ Caliper renders GPU-resident tensors without CPU staging on Apple Silicon Metal 
 
 ## Metal Unified Memory
 
-Apple Silicon shares one unified memory pool between CPU and GPU. A PyTorch MPS tensor already resides in an `MTLBuffer`, thus `src/host/renderer/metal_renderer.mm` reads that buffer in place without a copy. The adapter checks that the tensor is contiguous with `storage_offset() == 0`. It then casts the storage pointer to `id<MTLBuffer>` for a colormap compute pass (f32) or a blit (u8).
+Apple Silicon shares one unified memory pool between CPU and GPU. A PyTorch MPS tensor already resides in an `MTLBuffer`, thus `src/runtime/renderer/metal_renderer.mm` reads that buffer in place without a copy. The adapter checks that the tensor is contiguous with `storage_offset() == 0`. It then casts the storage pointer to `id<MTLBuffer>` for a colormap compute pass (f32) or a blit (u8).
 
 The Metal backend submits tensor updates and frame draws onto one `MTLCommandQueue`. Because Metal starts command buffers on one queue in commit order, draw passes always sample finished texels. Released resources stay alive until completion, and rapid re-updates serialize without per-texture sync objects. An `MTLSharedEvent` enters only when a stream-ordered producer passes a second queue in `CaliperTensor.stream`. See [Rendering](../instruments/rendering.md#metal-queue-commit-ordering) and [Zero-Copy Tensors](../python/zero-copy-tensors.md#sync-ladder) for the full handoff contract.
 
@@ -19,7 +19,7 @@ frame p50 0.116 p99 0.472 max 0.924 (364); copies 224 (344024 bytes)
 [](){#vulkan-and-cuda}
 ## Windows Vulkan and CUDA Interoperability
 
-On Windows with an NVIDIA GPU, Caliper App renders through Vulkan (`src/host/renderer/vulkan_renderer.cpp`) and shares VRAM with CUDA. The app loads the CUDA driver interface from `nvcuda.dll` at run time (`src/host/renderer/cuda_driver.h`) and loads the Vulkan loader (`vulkan-1.dll`) through `volk`. Thus a build requires neither the CUDA Toolkit nor a preinstalled `Vulkan-Headers` package. A machine without an NVIDIA GPU runs the same binary through CPU-staged Vulkan paths.
+On Windows with an NVIDIA GPU, Caliper App renders through Vulkan (`src/runtime/renderer/vulkan_renderer.cpp`) and shares VRAM with CUDA. The app loads the CUDA driver interface from `nvcuda.dll` at run time (`src/protocol/base/cuda_driver.h`) and loads the Vulkan loader (`vulkan-1.dll`) through `volk`. Thus a build requires neither the CUDA Toolkit nor a preinstalled `Vulkan-Headers` package. A machine without an NVIDIA GPU runs the same binary through CPU-staged Vulkan paths.
 
 ```mermaid
 flowchart LR
@@ -44,7 +44,7 @@ Interop separates shared memory from cross-queue work order. See [Rendering](../
 
 The first rung gives CUDA direct write access to the Vulkan image. Each texture allocates an exportable dedicated `VkImage`, imports it into CUDA once, maps it with `cuExternalMemoryGetMappedMipmappedArray`, and binds a surface object. Each update launches one CUDA kernel on the producer stream to read the tensor in place and write the image. No copy occurs, and no Vulkan compute pass runs.
 
-- **Checked-in PTX kernels:** `src/host/renderer/kernels/cmap_direct.ptx` (built from `src/host/renderer/kernels/cmap_direct.cu`) embeds at build time and loads with `cuModuleLoadData`, so builds need no CUDA Toolkit. The kernels compile without fused multiply-add and without fast math to stay byte-exact to `map_f32_to_rgba8`.
+- **Checked-in PTX kernels:** `src/runtime/renderer/kernels/cmap_direct.ptx` (built from `src/runtime/renderer/kernels/cmap_direct.cu`) embeds at build time and loads with `cuModuleLoadData`, so builds need no CUDA Toolkit. The kernels compile without fused multiply-add and without fast math to stay byte-exact to `map_f32_to_rgba8`.
 - **Accepted tensors:** The direct path accepts a 4-byte-aligned f32 tensor of shape `(H, W)` with a colormap, or a u8 tensor of shape `(H, W, 4)`. The tensor shape must match the texture, and the image format must support CUDA arrays such as RGBA8. The caller checks tensor bounds against the CUDA allocation first so a bad read cannot poison PyTorch's context.
 - **Double-buffered image swap:** After a frame samples a texture, the next update writes a second image and swaps them while `ImTextureID` stays stable. One image alone forces the producer stream to wait on the swapchain frame. A texture that no frame sampled yet stays single-buffered.
 - **Offscreen canvas exclusion:** The offscreen canvas stays on the buffer path because it composites without frame timeline waits.
@@ -93,12 +93,12 @@ Two environment variables control Vulkan runtime behavior and telemetry:
 - `CALIPER_VULKAN_NO_DIRECT`: Any value disables the direct image path so every update runs on the buffer path.
 - `CALIPER_VULKAN_STATS`: Any value records frame intervals and update stalls and prints `[vulkan] stats: N frames, ms p50 .. p99 .. max ..; updates direct .. buffer ..; kernel waits on a frame ..; retire blocks .. (.. ms total)` at exit.
 
-Caliper has no fallback renderer. When Metal on macOS or Vulkan on Windows cannot start, the app prints the backend failure reason and exits with status 1 (see [Rendering](../instruments/rendering.md#no-fallback-renderer)). On WebGPU in Caliper Web (`src/host/renderer/webgpu_renderer.cpp`), Caliper destroys released textures once their last submit completes. It also releases texture views at frame end after ImGui drops bind groups and pools released point buffers by power-of-two capacity.
+Caliper has no fallback renderer. When Metal on macOS or Vulkan on Windows cannot start, the app prints the backend failure reason and exits with status 1 (see [Rendering](../instruments/rendering.md#no-fallback-renderer)). On WebGPU in Caliper Web (`src/runtime/renderer/webgpu_renderer.cpp`), Caliper destroys released textures once their last submit completes. It also releases texture views at frame end after ImGui drops bind groups and pools released point buffers by power-of-two capacity.
 
 [](){#windows-verification}
 ## Windows Hardware Verification
 
-Run this checklist on a Windows machine with an NVIDIA GPU after changes to Vulkan, CUDA, or torch adapters. Specifically, test edits to `src/host/renderer/vulkan_renderer.cpp`, `src/host/tensor_bridge.cpp`, and CUDA kernels because macOS excludes those paths.
+Run this checklist on a Windows machine with an NVIDIA GPU after changes to Vulkan, CUDA, or torch adapters. Specifically, test edits to `src/runtime/renderer/vulkan_renderer.cpp`, `src/runtime/tensor_bridge/tensor_bridge.cpp`, and CUDA kernels because macOS excludes those paths.
 
 ```mermaid
 flowchart LR
@@ -195,19 +195,19 @@ macOS has one PID namespace and no file locks on POSIX shared memory. There, the
 
 ### Protocol Constants and Shared Structs
 
-All constants, enums, flags, and append-only shared structs live in `include/caliper/live.h`.
+All constants, enums, flags, and append-only shared structs live in `sdk/c/include/caliper/live.h`.
 
-<!-- c-api ids include/caliper/live.h CALIPER_LIVE_PROTOCOL_VERSION CALIPER_LIVE_*_MAGIC CALIPER_LIVE_MAX_VIEWS CALIPER_LIVE_SLOTS CALIPER_LIVE_NAME_MAX CALIPER_LIVE_SEGNAME_MAX CALIPER_LIVE_SESSION_MAX CALIPER_LIVE_SCRIPT_MAX CALIPER_LIVE_STATS_BYTES CALIPER_LIVE_SLOT_NONE CALIPER_LIVE_ATTACH_WINDOW_NS -->
+<!-- c-api ids sdk/c/include/caliper/live.h CALIPER_LIVE_PROTOCOL_VERSION CALIPER_LIVE_*_MAGIC CALIPER_LIVE_MAX_VIEWS CALIPER_LIVE_SLOTS CALIPER_LIVE_NAME_MAX CALIPER_LIVE_SEGNAME_MAX CALIPER_LIVE_SESSION_MAX CALIPER_LIVE_SCRIPT_MAX CALIPER_LIVE_STATS_BYTES CALIPER_LIVE_SLOT_NONE CALIPER_LIVE_ATTACH_WINDOW_NS -->
 
-<!-- c-api types include/caliper/live.h CaliperLiveKind CaliperLiveEntryState CaliperLiveSessionState level=4 -->
+<!-- c-api types sdk/c/include/caliper/live.h CaliperLiveKind CaliperLiveEntryState CaliperLiveSessionState level=4 -->
 
 Snapshot slot flags occupy the `flags` field of each slot header:
 
-<!-- c-api ids include/caliper/live.h CALIPER_LIVE_SNAP_* -->
+<!-- c-api ids sdk/c/include/caliper/live.h CALIPER_LIVE_SNAP_* -->
 
 The control segment and view segments carry these append-only structs:
 
-<!-- c-api types include/caliper/live.h CaliperLiveControl CaliperLiveViewEntry CaliperLiveSlotMeta CaliperLiveSegmentHeader level=4 -->
+<!-- c-api types sdk/c/include/caliper/live.h CaliperLiveControl CaliperLiveViewEntry CaliperLiveSlotMeta CaliperLiveSegmentHeader level=4 -->
 
 ### Lock-Free Slot Synchronization
 
@@ -231,7 +231,7 @@ Slot retention duration depends on how each view kind consumes payload memory.
 [](){#versions}
 ### Protocol Versions and Threading
 
-The live shared-memory protocol is version 2 in `include/caliper/live.h`, and embed typed views are version 1.3 in `include/caliper/live_views.h`. Shared structs are append-only, and readers reject mismatched magic, mismatched protocol version, or smaller `struct_size`. Dtype codes match `CaliperDType` in `sdk/include/caliper/tensor.h`.
+The live shared-memory protocol is version 2 in `sdk/c/include/caliper/live.h`, and embed typed views are version 1.3 in `sdk/c/include/caliper/live_views.h`. Shared structs are append-only, and readers reject mismatched magic, mismatched protocol version, or smaller `struct_size`. Dtype codes match `CaliperDType` in `sdk/instrument/include/caliper/tensor.h`.
 
 The session client and reader share one POSIX implementation on macOS and Linux.
 On Linux, the client reserves space in an unnamed file in `/dev/shm` before the first write.
@@ -257,13 +257,13 @@ Client calls run from one thread at a time per client and serialize under the Py
 
 | Component | Identifier | Source |
 |---|---|---|
-| Snapshot Ring | `SnapshotRing` | `python/caliper/_ring.py` |
-| Session Transport | `SessionTransport` | `python/caliper/live.py` |
-| Window Transport | `WindowTransport` | `python/caliper/_inproc.py` |
-| Session Reader | `ShmSource` | `src/host/live/live_session.cpp`, `src/host/live/live_source.h` |
-| Viewer Core | `live_core` | `src/host/live/live_core.cpp` |
-| Hosted Viewer | Hosted Caliper C++ view part | `src/host/live/live_attach.h` |
-| Caliper C++ | `caliper_core_live_apply()` | `include/caliper/live_views.h` |
+| Snapshot Ring | `SnapshotRing` | `sdk/python/caliper/_ring.py` |
+| Session Transport | `SessionTransport` | `sdk/python/caliper/live.py` |
+| Window Transport | `WindowTransport` | `sdk/python/caliper/_inproc.py` |
+| Session Reader | `ShmSource` | `src/compute/live/live_run.cpp`, `src/compute/live/live_source.h` |
+| Viewer Core | `live_core` | `src/runtime/live/live_core.cpp` |
+| Hosted Viewer | Hosted Caliper C++ view part | `src/runtime/live/live_attach.h` |
+| Caliper C++ | `caliper_core_live_apply()` | `sdk/c/include/caliper/live_views.h` |
 
 ## Performance and Memory Budgets
 
@@ -272,7 +272,7 @@ This section summarizes measured host, Python, and GPU costs alongside the expli
 [](){#python-calls}
 ### Host and Python Call Cost
 
-With no viewer attached, 100,000 calls per benchmark row (`python/bench/bench_call_cost.py` on Apple Silicon with MPS tensors) measure sub-microsecond cost for view calls. Scene calls cost a few microseconds because they validate host metadata only. `caliper.histogram` bins with `index_add_` rather than `torch.histc`, because `torch.histc` on MPS triggers a 15 to 53 ms queue drain.
+With no viewer attached, 100,000 calls per benchmark row (`tools/bench/bench_call_cost.py` on Apple Silicon with MPS tensors) measure sub-microsecond cost for view calls. Scene calls cost a few microseconds because they validate host metadata only. `caliper.histogram` bins with `index_add_` rather than `torch.histc`, because `torch.histc` on MPS triggers a 15 to 53 ms queue drain.
 
 | Call or Path | Median Cost | Tail or Notes |
 |---|---|---|
@@ -287,9 +287,9 @@ With no viewer attached, 100,000 calls per benchmark row (`python/bench/bench_ca
 [](){#live-streaming-overhead}
 ### Live Streaming
 
-Benchmarks in `python/bench/` (M5 Max, 18 cores, 64 GB RAM, `TinyCNN` plus an in-place f32 weight) compare live streaming against a commit-matched control. Because `torch.mps.Event.record()` commits PyTorch's command buffer early, a plain baseline without events understates baseline throughput by 40 to 75 percent. Against the commit-matched control at 60 Hz, Caliper keeps 98.3 to 99.5 percent throughput in own-window mode and 98.1 to 99.4 percent in attach mode. Median step-to-screen latency is 19 to 40 ms (mostly PyTorch queue depth) with 0.000 MB extra `torch.mps.current_allocated_memory()`.
+Benchmarks in `tools/bench/` (M5 Max, 18 cores, 64 GB RAM, `TinyCNN` plus an in-place f32 weight) compare live streaming against a commit-matched control. Because `torch.mps.Event.record()` commits PyTorch's command buffer early, a plain baseline without events understates baseline throughput by 40 to 75 percent. Against the commit-matched control at 60 Hz, Caliper keeps 98.3 to 99.5 percent throughput in own-window mode and 98.1 to 99.4 percent in attach mode. Median step-to-screen latency is 19 to 40 ms (mostly PyTorch queue depth) with 0.000 MB extra `torch.mps.current_allocated_memory()`.
 
-`python/bench/probe_foreign_mtlbuffer.py` verified foreign `MTLBuffer` import via `torch.from_dlpack` (`kDLMetal`). A 1024 × 1024 snapshot costs 0.057 ms on CPU compared with 3.6 ms for a synchronous drain. On Caliper API (`src/host/api/api_server.h`, `src/host/api/app_api.h`, `src/host/builder/app_session.h`, `src/host/api/session_gateway.h`), one hub thread answers requests without waits on the app. The frame thread drains commands, and a worker thread encodes PNG captures. On persistent `caliper.data.v1` stores, repeated `CREATE OR REPLACE TABLE` calls grow the write-ahead log and slow rebuilds from 80 ms to 500 ms. Use `TEMP` tables for transient updates instead, and see [View Calls](../python/view-calls.md#call-cost) for user call budgets.
+`tools/bench/probe_foreign_mtlbuffer.py` verified foreign `MTLBuffer` import via `torch.from_dlpack` (`kDLMetal`). A 1024 × 1024 snapshot costs 0.057 ms on CPU compared with 3.6 ms for a synchronous drain. On Caliper API (`src/app/api/api_server.h`, `src/app/api/app_api.h`, `src/app/builder/app_session.h`, `src/app/api/session_gateway.h`), one hub thread answers requests without waits on the app. The frame thread drains commands, and a worker thread encodes PNG captures. On persistent `caliper.data.v1` stores, repeated `CREATE OR REPLACE TABLE` calls grow the write-ahead log and slow rebuilds from 80 ms to 500 ms. Use `TEMP` tables for transient updates instead, and see [View Calls](../python/view-calls.md#call-cost) for user call budgets.
 
 ### Vulkan and CUDA Costs
 
@@ -297,12 +297,12 @@ Measured on an RTX 500 Ada laptop GPU (driver 596.47, Release build):
 
 - **Direct versus buffer path:** On `MNIST Example` (`ai.caliperapp.mnist`, 20 s per run), training throughput stays flat across both paths. The direct path removes 2.5 to 3.5 s frame-thread stalls in `retire()`. Frame time p99 drops from 19.8–22.5 ms to 12.8–19.3 ms, while p50 stays at 8.3 ms under vsync.
 - **Double buffering:** One image per texture forces about 97 percent of kernels to wait on a frame. Thirty-second training then drops from 1,407 steps to 880–897 steps.
-- **Update cost by size (call / done):** `256 × 256` takes 57 / 265 µs on buffer and 30 / 65 µs on direct. `4096 × 4096` takes 100 / 1971 µs on buffer and 51 / 1391 µs on direct (`tests/test_torch_adapter.cpp` and `gfx/Vulkan+CUDA`).
+- **Update cost by size (call / done):** `256 × 256` takes 57 / 265 µs on buffer and 30 / 65 µs on direct. `4096 × 4096` takes 100 / 1971 µs on buffer and 51 / 1391 µs on direct (`sdk/instrument/tests/test_torch_adapter.cpp` and `gfx/Vulkan+CUDA`).
 - **Texture lifecycle:** Texture create and release cost about 1 ms at instrument sizes, and release waits for queue idle.
 
 ### DuckDB Sizing
 
-DuckDB defaults to all hardware threads and 80 percent of physical RAM per database instance. Because Caliper App opens three stores (`metrics`, `artifacts`, and `data`) beside UI rendering, jobs, and ML workloads, `src/host/duckdb_sizing.h` computes bounded defaults. `src/host/duckdb_config.h` applies those RAM and core-based limits to `DBConfig`.
+DuckDB defaults to all hardware threads and 80 percent of physical RAM per database instance. Because Caliper App opens three stores (`metrics`, `artifacts`, and `data`) beside UI rendering, jobs, and ML workloads, `src/core/stores/duckdb_sizing.h` computes bounded defaults. `src/core/stores/duckdb_config.h` applies those RAM and core-based limits to `DBConfig`.
 
 | Store | RAM Share | Memory Range (Decimal MB/GB) | Thread Share | Thread Range |
 |---|---|---|---|---|
@@ -314,11 +314,11 @@ If physical RAM cannot be read, the memory floor applies. Global overrides `CALI
 
 ### Interpretability Memory Budgets
 
-TransformerLens, SAE, and circuit-tracing workloads use `MemoryGuard` in `python/caliper/interp/_memory.py`. On MPS, the default limit is Metal's recommended working set. `MemoryGuard` sets the Torch memory fraction to the limit divided by the working set, with a maximum of one. On discrete CUDA, the default device limit is total device memory. The separate host limit defaults to 80 percent of physical RAM. The CPU limit uses the same RAM share.
+TransformerLens, SAE, and circuit-tracing workloads use `MemoryGuard` in `sdk/python/caliper/interp/_memory.py`. On MPS, the default limit is Metal's recommended working set. `MemoryGuard` sets the Torch memory fraction to the limit divided by the working set, with a maximum of one. On discrete CUDA, the default device limit is total device memory. The separate host limit defaults to 80 percent of physical RAM. The CPU limit uses the same RAM share.
 
 On Linux, a request for `cuda` uses the current Torch device for the shared pool decision. If that device is integrated, the guard keeps it for all checks. For other devices and on Windows, Torch resolves `cuda` at each check. An explicit device index stays fixed on both platforms.
 
-The two pageable-memory attributes identify access through host page tables on Linux. The integrated attribute identifies a shared physical memory pool. For an integrated device, `MemoryGuard` uses one limit of 80 percent of physical RAM after the cgroup v2 `memory.max` cap. An explicit `limit_gb` takes precedence over `CALIPER_INTERP_MEMORY_BUDGET`, which takes precedence over the default. Caliper App derives the same limit in `src/host/machine_budget.h`. `MachineBudget::shared_limit_bytes` holds it for an integrated device, and `shared_headroom_bytes` gives the room that stays after resident memory and CUDA reservations. That room is never more than `MemAvailable` or the room in a cgroup. A cgroup limit of zero is a capacity of zero.
+The two pageable-memory attributes identify access through host page tables on Linux. The integrated attribute identifies a shared physical memory pool. For an integrated device, `MemoryGuard` uses one limit of 80 percent of physical RAM after the cgroup v2 `memory.max` cap. An explicit `limit_gb` takes precedence over `CALIPER_INTERP_MEMORY_BUDGET`, which takes precedence over the default. Caliper App derives the same limit in `src/protocol/base/machine_budget.h`. `MachineBudget::shared_limit_bytes` holds it for an integrated device, and `shared_headroom_bytes` gives the room that stays after resident memory and CUDA reservations. That room is never more than `MemAvailable` or the room in a cgroup. A cgroup limit of zero is a capacity of zero.
 
 The shared pool estimate adds process RSS and the device bytes that the standard Torch allocator reserves. RSS already includes resident shared mappings. A reservation compares only the requested increase with Linux `MemAvailable` and the space left under each visible cgroup limit. Each finite limit and its `memory.current` give the available space for that cgroup. A zero limit or zero available space prevents any increase. If a measurement is unavailable, the other limits and pressure checks still apply.
 

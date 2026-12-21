@@ -4,15 +4,15 @@ Service id `caliper.log.v1` sends timestamped log lines from an instrument to Ca
 
 ## Types
 
-<!-- c-api types sdk/include/caliper/services/log_v1.h CaliperLogLevel level=0 -->
+<!-- c-api types sdk/instrument/include/caliper/services/log_v1.h CaliperLogLevel level=0 -->
 
 ## Calls
 
-<!-- c-api calls sdk/include/caliper/services/log_v1.h -->
+<!-- c-api calls sdk/instrument/include/caliper/services/log_v1.h -->
 
 ## Ids
 
-<!-- c-api ids sdk/include/caliper/services/log_v1.h -->
+<!-- c-api ids sdk/instrument/include/caliper/services/log_v1.h -->
 
 ## Semantics
 

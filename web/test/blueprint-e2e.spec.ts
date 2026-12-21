@@ -1,7 +1,7 @@
 // The blueprint page end to end against the real app: `caliper --hidden --api
 // --api-port 0 --workspace <tmp>` with a command script that imports a small
 // Parquet file and a small safetensors file, runs their loaders, builds the
-// dashboard of src/builder/blueprint/tests/fixtures/dashboard.blueprint.toml and saves
+// dashboard of src/core/blueprint/tests/fixtures/dashboard.blueprint.toml and saves
 // it as an instrument; then headless Chromium opens the blueprint page from the
 // app's blueprint_url (the API file) and the test checks that the three panels drew
 // and that the page's link opens nothing else.
@@ -67,7 +67,7 @@ async function startApp(root: string): Promise<App> {
   const ws = path.join(root, 'workspace');
   const dataDir = path.join(root, 'app-data');
   fs.mkdirSync(dataDir, { recursive: true });
-  const fixture = fs.readFileSync(path.join(REPO, 'src', 'builder', 'blueprint', 'tests', 'fixtures', 'dashboard.blueprint.toml'), 'utf8');
+  const fixture = fs.readFileSync(path.join(REPO, 'src', 'core', 'blueprint', 'tests', 'fixtures', 'dashboard.blueprint.toml'), 'utf8');
   const script = [
     { name: 'data.import', args: { paths: [path.join(data, 'run42_metrics.parquet'), path.join(data, 'attn.safetensors')], run: true } },
     { name: 'blueprint.new', args: {} },

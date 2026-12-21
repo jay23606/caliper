@@ -1,7 +1,7 @@
 // The colormap tables and the categorical palette, generated exactly as the
-// native app generates them (src/host/tensor_bridge.cpp and
-// src/host/gfx/colormap_tables.h for the colormaps,
-// src/host/live/live_views_draw.cpp for the palette), so a value is drawn with
+// native app generates them (src/runtime/tensor_bridge/tensor_bridge.cpp and
+// src/gpu/colormaps/colormap_tables.h for the colormaps,
+// src/runtime/live/live_views_draw.cpp for the palette), so a value is drawn with
 // the same colour in the browser and in the app.
 
 import type { ColormapName } from '../protocol/messages.js';
@@ -39,7 +39,7 @@ export function paletteLut(): Uint8Array {
 
 /**
  * The table index of a value for the range [vmin, vmax], exactly as the native
- * reference map_f32_to_rgba8 (src/host/tensor_bridge.cpp) computes it, in
+ * reference map_f32_to_rgba8 (src/runtime/tensor_bridge/tensor_bridge.cpp) computes it, in
  * float32: NaN is index 0; otherwise t = (v - vmin) / (vmax - vmin), or 0 for
  * a zero width, clamped to [0, 1], and the index is t * 255 + 0.5 truncated.
  * A t that is NaN (an infinite or NaN width, or an infinite v over an

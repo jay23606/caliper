@@ -1,5 +1,5 @@
 // The pixel comparison of UI piece panels between the app and Caliper Web, where both draw them with the app's
-// own blueprint runtime. The app's side, tests/ui_parity/ui_parity_app.cpp (ctest caliper_ui_parity_app), draws
+// own blueprint runtime. The app's side, tests/interface/ui_parity/ui_parity_app.cpp (ctest caliper_ui_parity_app), draws
 // four blueprints with the runtime on Metal and writes, beside each picture, the answer of page.snapshot that
 // the runtime drew from (report.json: snapshot_healthy, snapshot_error, interaction.snapshot, vector.snapshot).
 // Here the browser module's instrument page (session-page.ts) applies each answer and draws it with the same

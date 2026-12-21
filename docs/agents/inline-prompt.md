@@ -24,7 +24,7 @@ The prompt row shows the model and effort that the session reports. A click on t
 **Session lifecycle.** The surface opens one widget session for each prompt:
 
 1. When you submit the first request, the app sends `preview.begin` from the `ui` origin, scoped to the panel, with an id that starts with `widget-`.
-2. The app builds the [Context Bundle](widget-session-protocol.md#context-bundle) on that preview.
+2. The app builds the [Context Bundle](inline-chat-protocol.md#context-bundle) on that preview.
 3. The app opens the session with `session/new`, whose `_meta.caliper.widget` holds the target, preview, and bundle scope.
 4. The app sends the request as `session/prompt`. On the first prompt only, the bundle blocks precede the request.
 5. When the turn ends, the app reads `preview.diff` and draws the panel from the preview.

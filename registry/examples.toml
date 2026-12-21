@@ -1,5 +1,5 @@
 # Canonical registry of external Caliper examples.
-# scripts/registry.py validates every entry and checks listed media and playback paths.
+# tools/registry.py validates every entry and checks listed media and playback paths.
 # The MkDocs and Pages builds generate the documentation and site pages from this file.
 
 schema_version = 1

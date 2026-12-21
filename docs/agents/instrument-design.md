@@ -8,7 +8,7 @@ Give a direct answer to a quick factual question such as “what's the loss righ
 
 Keep any temporary analysis you write to answer a question as an instrument.
 
-The [Custom Interface Call Card](../reference/ui-call-card.md) lists every public call and its signature. The generator reads the same declarations that the Luau type checker uses. [UI Pieces](../development/ui-pieces.md) defines option records, source bindings, and runtime behavior.
+The [Custom Interface Call Card](../reference/ui-call-card.md) lists every public call and its signature. The generator reads the same declarations that the Luau type checker uses. [UI Pieces](../development/piece-interfaces.md) defines option records, source bindings, and runtime behavior.
 
 ## Design Method
 
@@ -58,7 +58,7 @@ Connect motion directly to state, picks, the cursor, or model evaluation. A defe
 
 Give related marks the same key space and row key. Source-bound marks use their source as the default key space. `picks.hovered` and `picks.selection` expose the shared result and its version. Update dependent geometry when the version changes.
 
-Use `state.set` for a shared parameter and `cursor.set` for a shared step. A source transform can slice data with `{ state = "selected_digit" }`. Live companion panels read accepted updates on their next eligible draw. Offscreen gesture replay checks the visible result in the frame of the input event. See [Complete Frames](../development/ui-pieces.md#complete-frames).
+Use `state.set` for a shared parameter and `cursor.set` for a shared step. A source transform can slice data with `{ state = "selected_digit" }`. Live companion panels read accepted updates on their next eligible draw. Offscreen gesture replay checks the visible result in the frame of the input event. See [Complete Frames](../development/piece-interfaces.md#complete-frames).
 
 The native check does not establish browser parity. In Caliper Web, `ctx.viewer_only` is true and `cmd.run` sends no commands. Thus an instrument that needs `run.eval` needs Caliper App. Check browser behavior separately before you promise it.
 
@@ -112,7 +112,7 @@ Measure labels with `canvas.text_size` and keep them inside their region. Prefer
 
 Draw a defined state for absent, empty, non-finite, constant, and truncated data. Name a missing source and the action that supplies it. Keep valid evaluation results visible during a later request.
 
-Use the [resource limits](../development/ui-pieces.md#resource-limits) as runaway guards. A guard preserves the last good frame, retries after collection, then shows an error card if the retry fails. The 16 ms rule is a check of frame quality. No time limit stops a slow frame: it draws and shows the slow-frame mark.
+Use the [resource limits](../development/piece-interfaces.md#resource-limits) as runaway guards. A guard preserves the last good frame, retries after collection, then shows an error card if the retry fails. The 16 ms rule is a check of frame quality. No time limit stops a slow frame: it draws and shows the slow-frame mark.
 
 ## Offscreen Self-Check
 
@@ -145,7 +145,7 @@ Replay returns an image and `linked_changed` for each step. A broken link emits 
 
 The checker also reports peak heap, post-GC heap growth, and the highest use of each guard. Four heap samples, 20 frames apart, detect sustained growth above the 2 KiB allowance. This bounded check does not replace the longer exemplar soak test.
 
-Each panel targets its declared quality budget, up to 16 ms. A slow-frame warning reports the measured time, the budget, and a remedy. Runtime errors block reveal. Timing tests use a deterministic clock. Reference images live in `tests/gallery/`. Native and browser suites verify their respective render paths.
+Each panel targets its declared quality budget, up to 16 ms. A slow-frame warning reports the measured time, the budget, and a remedy. Runtime errors block reveal. Timing tests use a deterministic clock. Reference images live in `tests/support/gallery/`. Native and browser suites verify their respective render paths.
 
 Reveal only after `ok` is true and every image shows the intended result. Update the pin hash after a piece changes. Keep concurrent MCP calls at four or fewer.
 

@@ -1,5 +1,5 @@
-// The binary codec of wire protocol v3 (include/caliper/live_net.h,
-// python/caliper/_wire.py). One frame is a 24-byte little-endian header,
+// The binary codec of wire protocol v3 (sdk/c/include/caliper/live_net.h,
+// sdk/python/caliper/_wire.py). One frame is a 24-byte little-endian header,
 // section_count uint32 section lengths, a UTF-8 JSON metadata object, then the
 // payload sections, each at an offset from the frame start that is a multiple
 // of 8. Framing, controls, scenes, timelines, and programs live in sibling

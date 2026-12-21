@@ -4,11 +4,11 @@ The service runs SQL over the embedded analytical store of Caliper App. Datasets
 
 ## Calls
 
-<!-- c-api calls sdk/include/caliper/services/data_v1.h -->
+<!-- c-api calls sdk/instrument/include/caliper/services/data_v1.h -->
 
 ## Ids
 
-<!-- c-api ids sdk/include/caliper/services/data_v1.h -->
+<!-- c-api ids sdk/instrument/include/caliper/services/data_v1.h -->
 
 ## Semantics
 

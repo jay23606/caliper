@@ -4,15 +4,15 @@ Service id `caliper.jobs.v1` provides background compute with progress and cance
 
 ## Types
 
-<!-- c-api types sdk/include/caliper/services/jobs_v1.h CaliperJobControl CaliperJobFn level=3 -->
+<!-- c-api types sdk/instrument/include/caliper/services/jobs_v1.h CaliperJobControl CaliperJobFn level=3 -->
 
 ## Calls
 
-<!-- c-api calls sdk/include/caliper/services/jobs_v1.h CaliperJobsV1 -->
+<!-- c-api calls sdk/instrument/include/caliper/services/jobs_v1.h CaliperJobsV1 -->
 
 ## Ids
 
-<!-- c-api ids sdk/include/caliper/services/jobs_v1.h -->
+<!-- c-api ids sdk/instrument/include/caliper/services/jobs_v1.h -->
 
 ## Semantics
 

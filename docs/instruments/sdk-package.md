@@ -18,7 +18,7 @@ The package records the version and the absolute path of the libtorch of the bui
 
 | Path under the prefix | Contents |
 |---|---|
-| `include/caliper/` | Instrument ABI headers, interchange types, service headers, C++ sugar, and adapters |
+| `sdk/c/include/caliper/` | Instrument ABI headers, interchange types, service headers, C++ sugar, and adapters |
 | `include/caliper-testing/` | The fixture host (`caliper/fixture_host.h`) and doctest (`doctest/doctest.h`) |
 | `share/caliper-sdk/ui_stack/` | The pinned sources of ImGui, ImPlot, ImPlot3D and ImGuiFileDialog with their licenses, and `ui_stack.txt`, the inputs of the [UI-stack hash](#ui-stack-hash) |
 | `share/caliper-sdk/examples/` | The `hello_world` and `mnist` example instrument sources (`examples/hello_world/` and `examples/mnist/`) |
@@ -54,7 +54,7 @@ cmake --build build
 
 | Target | What it gives |
 |---|---|
-| `caliper::sdk` | The headers under `include/caliper/`. It compiles nothing. |
+| `caliper::sdk` | The headers under `sdk/c/include/caliper/`. It compiles nothing. |
 | `caliper::ui_stack` | A static library compiled inside the build of the instrument from the pinned sources, with position-independent code and the UI-stack definitions of Caliper App. It holds no GLFW or ImGui backend. An instrument draws into the ImGui context of the app and never talks to a window or a graphics backend. |
 | `caliper::sdk_testing` | The fixture host and doctest, for the tests of an instrument without a window. See [C++ Sugar](cpp-sugar.md). |
 

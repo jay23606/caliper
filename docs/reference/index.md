@@ -37,7 +37,7 @@ Caliper records shared versions, epochs, command tables, piece limits, and depen
 
 ## Caliper Net
 
-The Caliper Net wire protocol carries live data from a script to viewers over one WebSocket. [Caliper Net](wire-protocol.md) defines the producer, viewer, and hub roles, message types, and versioning. [Wire Frames](wire-frames.md) defines the binary frame layout. Separate pages specify [Session Messages](session-messages.md), [Data Messages](data-messages.md), [Data View Messages](data-view-messages.md), [Run Control Messages](run-control-messages.md), and [Linked Selection Messages](linked-selection-messages.md). [Caliper Net 3.2](wire-protocol-3-2.md) specifies scenes, GPU programs, piece resources, and the draft 3.2 extensions.
+The Caliper Net wire protocol carries live data from a script to viewers over one WebSocket. [Caliper Net](wire-protocol.md) defines the producer, viewer, and hub roles, message types, and versioning. [Wire Frames](wire-frames.md) defines the binary frame layout. Separate pages specify [Session Messages](connection-messages.md), [Data Messages](data-messages.md), [Data View Messages](data-view-messages.md), [Run Control Messages](run-control-messages.md), and [Linked Selection Messages](linked-selection-messages.md). [Caliper Net 3.2](wire-protocol-3-2.md) specifies scenes, GPU programs, piece resources, and the draft 3.2 extensions.
 
 ## Files and Settings
 

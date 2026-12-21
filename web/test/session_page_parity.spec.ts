@@ -1,8 +1,8 @@
 // The pixel comparison of a whole instrument page between the app and Caliper Web, where both draw it with
 // the app's own blueprint runtime: the MNIST probe dashboard as a short seeded run left it, recorded once into
-// tests/draw_parity/dashboard. The app's side, tests/draw_parity/dashboard_parity_app.cpp (ctest
+// tests/interface/draw_parity/dashboard. The app's side, tests/interface/draw_parity/dashboard_parity_app.cpp (ctest
 // caliper_draw_parity_dashboard_app), draws the recording with the runtime on Metal at 1280 by 750, as the app's
-// blueprint page draws an open instrument (with its loading surfaces, project_loading.h), and writes
+// blueprint page draws an open instrument (with its loading surfaces, workspace_loading.h), and writes
 // what it drew from as an answer of page.snapshot (app/snapshot.json). Here the browser module's instrument page
 // (session-page.ts) applies that answer and draws it with the same runtime, compiled to WebAssembly, on WebGPU,
 // in a canvas whose instrument area is 1280 by 750. Nothing trains: both sides draw the recorded lines and the
@@ -19,7 +19,7 @@
 // A second test draws the two pictures with the run paused (paused.rgba and paused_cover.rgba): the run's
 // status strip above the panels and the run's state on the panel class_scores, which has no data, and the
 // run's state over the whole instrument when no panel has data. Both sides draw these loading surfaces with
-// the same code (src/host/pages/project_loading.h); the browser reads the run and what the surfaces read from
+// the same code (src/runtime/loading/workspace_loading.h); the browser reads the run and what the surfaces read from
 // the snapshot. The same rules apply, and the browser's page must be covered exactly when the app's is.
 // The pictures and their difference are saved as parity-session-page.png under the shots folder and
 // CALIPER_DRAW_PARITY_CAPTURES, and the figures as parity-metrics-session-page-<project>.json. Without the
@@ -85,7 +85,7 @@ test("the MNIST dashboard draws in Caliper Web with the app's own runtime as in 
 
   // Every program draws the recorded step, with the app's draws and instances.
   const drawsApp: Record<string, { draws: number; instances: number; step: number }> = {};
-  const programIds = (JSON.parse(fs.readFileSync(path.join(REPO, 'tests/draw_parity/dashboard/blueprint.json'), 'utf8')).program as Json[])
+  const programIds = (JSON.parse(fs.readFileSync(path.join(REPO, 'tests/interface/draw_parity/dashboard/blueprint.json'), 'utf8')).program as Json[])
     .map((p) => p.id).sort();
   expect((report.programs as Json[]).map((p) => p.id).sort(), 'native program IDs match the recording').toEqual(programIds);
   for (const { id, draw } of report.programs as Json[]) {

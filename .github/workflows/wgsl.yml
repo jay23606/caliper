@@ -3,13 +3,13 @@ name: WGSL Library
 on:
   push:
     branches: [main]
-    paths: ['tools/shaders/caliper-wgsl/**', 'cmake/CaliperWgsl.cmake', 'tests/wgsl/**',
-            'src/host/gfx/shaders/generated/**', '.github/workflows/wgsl.yml']
+    paths: ['tools/shaders/caliper-wgsl/**', 'cmake/CaliperWgsl.cmake', 'src/compute/programs/tests/**',
+            'src/gpu/shaders/generated/**', '.github/workflows/wgsl.yml']
   pull_request:
     # A draft pull request starts no job (each job checks the draft flag), and marking it ready starts them.
     types: [opened, synchronize, reopened, ready_for_review]
-    paths: ['tools/shaders/caliper-wgsl/**', 'cmake/CaliperWgsl.cmake', 'tests/wgsl/**',
-            'src/host/gfx/shaders/generated/**', '.github/workflows/wgsl.yml']
+    paths: ['tools/shaders/caliper-wgsl/**', 'cmake/CaliperWgsl.cmake', 'src/compute/programs/tests/**',
+            'src/gpu/shaders/generated/**', '.github/workflows/wgsl.yml']
   workflow_dispatch:
     inputs:
       publish:
@@ -27,7 +27,7 @@ concurrency:
 jobs:
   # The runtime WGSL compiler (tools/shaders/caliper-wgsl) is a Rust static library that Caliper's
   # build takes prebuilt, so that it needs no Rust (cmake/CaliperWgsl.cmake). This job builds the
-  # library on each platform with build_library.py, runs its C test (tests/wgsl) through the
+  # library on each platform with build_library.py, runs its C test (src/compute/programs/tests) through the
   # tree's CMake with CALIPER_WGSL_LIBRARY, and uploads the archive with its SHA-256. Linux is
   # left out because Caliper does not build there yet.
   build:

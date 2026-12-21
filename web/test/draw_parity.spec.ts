@@ -1,5 +1,5 @@
 // The pixel comparison between the app and the browser module (design/programmable-graphics.md,
-// Pixel Comparison). The app's side (tests/draw_parity/draw_parity_app.mm, ctest
+// Pixel Comparison). The app's side (tests/interface/draw_parity/draw_parity_app.mm, ctest
 // caliper_draw_parity_app) wrote a fixture of wire frames, two instances of pieces
 // (attention_field and ring_arcs) as PROGRAM sets and one recorded version of each resource
 // as RESOURCE, and drew it with the app's draw runtime on its Metal device. Here the WebAssembly
@@ -42,13 +42,13 @@
 // util.ts).
 //
 // The fixture comes from CALIPER_DRAW_PARITY_DIR (the folder the tool wrote), the WebAssembly views
-// from CALIPER_WASM_DIR, else python/caliper/_web. Where the app's side had no Metal device it wrote
+// from CALIPER_WASM_DIR, else sdk/python/caliper/_web. Where the app's side had no Metal device it wrote
 // the frames only. The browser then draws them and checks its refusals and the size of its pictures,
 // and the test ends as below, because no count of the app exists to compare. A test without the
 // fixture, the views or the app's pictures is reported as skipped with the reason, and it fails
 // with CALIPER_REQUIRE_PARITY_APP=1, as in CI.
 //
-// The live path: tests/draw_parity/serve_fixture.py serves the same frames as a producer of a run
+// The live path: tests/support/draw_parity/serve_fixture.py serves the same frames as a producer of a run
 // relays them to a viewer that announced resources, with a scene view for each panel. The module's
 // network source takes PROGRAM and RESOURCE, checks each draw half, and its scene view "tower" draws
 // the arcs; the refused programs report their codes. The view is saved as parity-live-tower.png.
@@ -67,7 +67,7 @@ import zlib from 'node:zlib';
 import { appSideMissing, recordParityMetrics, REPO, serve, shotPath, WEB } from './util.js';
 import { ColorStats, DELTA_E_JND, pixelDeltaE, sameColor } from './color.js';
 
-const WASM = process.env.CALIPER_WASM_DIR ?? path.join(REPO, 'python', 'caliper', '_web');
+const WASM = process.env.CALIPER_WASM_DIR ?? path.join(REPO, 'sdk', 'python', 'caliper', '_web');
 const FILES = ['caliper-views-loader.js', 'caliper-views.js', 'caliper-views.wasm'];
 const FIXTURE = process.env.CALIPER_DRAW_PARITY_DIR ?? '';
 const CAPTURES = process.env.CALIPER_DRAW_PARITY_CAPTURES ?? '';
@@ -392,8 +392,8 @@ test('the module draws the draw halves that PROGRAM and RESOURCE bring over its 
   // app's counts of each program that the shown view holds are the live counts too. Null when the app drew nothing.
   const counts = appCounts();
   const metrics: Record<string, unknown> = {};
-  const proc = spawn(PYTHON, [path.join(REPO, 'tests', 'draw_parity', 'serve_fixture.py'), '--fixture', FIXTURE],
-    { stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, PYTHONPATH: path.join(REPO, 'python') } });
+  const proc = spawn(PYTHON, [path.join(REPO, 'tests', 'support', 'draw_parity', 'serve_fixture.py'), '--fixture', FIXTURE],
+    { stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, PYTHONPATH: path.join(REPO, 'sdk', 'python') } });
   const site = await serve(WEB, (name) => (FILES.includes(name.slice(1)) ? path.join(WASM, name.slice(1)) : null));
   try {
     const url = await new Promise<string>((ok, fail) => {
@@ -539,8 +539,8 @@ test('the module draws the draw halves that PROGRAM and RESOURCE bring over its 
   }
 });
 
-// The scene comparison (tests/draw_parity/scene_parity.h). caliper_scene_parity_app drew the scene
-// fixtures of the scene rows (tests/scene/primitive_fixtures.h and "through-pieces") through the app's
+// The scene comparison (tests/interface/draw_parity/scene_parity.h). caliper_scene_parity_app drew the scene
+// fixtures of the scene rows (tests/support/scene/batch_kind_fixtures.h and "through-pieces") through the app's
 // scene view, whose shapes the library pieces draw, on Metal into <fixture>/scene. Here the module
 // draws each fixture through its own scene view on WebGPU, and the test compares the first frame of
 // each: the picture and the pieces' IDs under the rules above, where a pixel without a piece's ID (the

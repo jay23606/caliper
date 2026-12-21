@@ -18,7 +18,7 @@ To preserve Instrument ABI stability, Caliper keeps all graphics backends out of
 
 Instruments written in C++ render only through ImGui and ImPlot and never issue raw Metal, Vulkan, or WebGPU calls. An instrument passes a [`CaliperTensor`](tensor-and-arrow-headers.md#tensor-header) to the tensor bridge and receives an opaque `CaliperTextureId`. Caliper App keeps an internal table from each `CaliperTextureId` to a backend texture handle. Thus the identifier is never a raw Metal or Vulkan pointer. Because the contract hides the backend completely, backend changes require no epoch bump and no instrument rebuild.
 
-`HostRenderer` (`src/host/renderer/host_renderer.h`) is a host-internal interface invisible to Instrument ABI. The app selects one platform backend at startup.
+`HostRenderer` (`src/runtime/renderer/host_renderer.h`) is a host-internal interface invisible to Instrument ABI. The app selects one platform backend at startup.
 
 ## Backends
 
@@ -44,9 +44,9 @@ Caliper App and `caliper shot` print the refusal to standard error and exit with
 
 ## WebGPU Backend
 
-Caliper JS compiles the native view layer to WebAssembly, and `src/host/renderer/webgpu_renderer.cpp` runs it behind `HostRenderer` through standard `webgpu.h`. The custom elements perform all WebGPU rendering in the browser. The TypeScript `<caliper-view>` element uses Canvas 2D when the WebGPU module does not run ([Renderer Selection](../web/browser-elements.md#renderer-selection)). The renderer owns only the canvas surface, the frame loop, and ImGui calls through `imgui_impl_wgpu` with nearest sampling for magnified heatmap cells. Every live-view resource and draw passes through the [Graphics Layer](../development/graphics-and-pieces.md#graphics-layer), whose WebGPU backend (`src/host/renderer/webgpu_backend.cpp`) shares the renderer's device and queue:
+Caliper JS compiles the native view layer to WebAssembly, and `src/runtime/renderer/webgpu_renderer.cpp` runs it behind `HostRenderer` through standard `webgpu.h`. The custom elements perform all WebGPU rendering in the browser. The TypeScript `<caliper-view>` element uses Canvas 2D when the WebGPU module does not run ([Renderer Selection](../web/browser-elements.md#renderer-selection)). The renderer owns only the canvas surface, the frame loop, and ImGui calls through `imgui_impl_wgpu` with nearest sampling for magnified heatmap cells. Every live-view resource and draw passes through the [Graphics Layer](../development/graphics-and-pieces.md#graphics-layer), whose WebGPU backend (`src/compute/gfx/webgpu_backend.cpp`) shares the renderer's device and queue:
 
-- **Textures:** Image and heatmap views use layer `RGBA8` textures. Because browser snapshots arrive in host memory, the bridge calls `tex_update_mapped_from_host` (native backends leave this hook `false`). The renderer uploads values to a layer buffer and dispatches one WGSL compute pass (`src/host/renderer/webgpu_programs.h`) whose threshold tests match `map_f32_to_rgba8` byte for byte.
+- **Textures:** Image and heatmap views use layer `RGBA8` textures. Because browser snapshots arrive in host memory, the bridge calls `tex_update_mapped_from_host` (native backends leave this hook `false`). The renderer uploads values to a layer buffer and dispatches one WGSL compute pass (`src/gpu/shaders/webgpu_programs.h`) whose threshold tests match `map_f32_to_rgba8` byte for byte.
 - **Points:** The points view draws through `points@1` on the graphics layer, identical to native Metal. Because browsers cannot import host memory in place, the backend copies each payload buffer, counts its bytes, and reports `points-cpu-staged` ([Points View](../development/graphics-and-pieces.md#points-view)).
 - **Lifetimes:** The layer destroys a released texture after its final submit completes. It also holds the texture view until frame end so ImGui drops temporary bind groups first. Module self-checks use asynchronous layer readbacks.
 
@@ -103,7 +103,7 @@ gpu ms update p50 0.014 p99 0.114 max 0.270 (480), view draw p50 0.119 p99 0.390
 frame p50 0.116 p99 0.472 max 0.924 (364); copies 224 (344024 bytes)
 ```
 
-The first frame usually sets `max` because pipeline compilation runs there. Caliper Viewer (`caliper-viewer --stats`) enables Metal statistics and prints a summary line every 2 s. That line reports window copy counts, frame percentiles, GPU percentiles (`gpu_update_ms_p50`, `gpu_draw_ms_p50`, `gpu_frame_ms_p50` with `p99` and `_n`), per-path `upd_<path>` counts, `now_ns`, and per-view copies. In Caliper Py, `view_info` and `live_view_info` return `copies`, `copy_bytes`, `last_copies`, and `last_copy_bytes`. `frame_stats(reset)` returns core frame and GPU statistics, and benchmarks in `python/bench/` report these metrics on every row (`python/bench/README.md`).
+The first frame usually sets `max` because pipeline compilation runs there. Caliper Viewer (`caliper-viewer --stats`) enables Metal statistics and prints a summary line every 2 s. That line reports window copy counts, frame percentiles, GPU percentiles (`gpu_update_ms_p50`, `gpu_draw_ms_p50`, `gpu_frame_ms_p50` with `p99` and `_n`), per-path `upd_<path>` counts, `now_ns`, and per-view copies. In Caliper Py, `view_info` and `live_view_info` return `copies`, `copy_bytes`, `last_copies`, and `last_copy_bytes`. `frame_stats(reset)` returns core frame and GPU statistics, and benchmarks in `tools/bench/` report these metrics on every row (`tools/bench/README.md`).
 
 ## Metal Queue Commit Ordering
 

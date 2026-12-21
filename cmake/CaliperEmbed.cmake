@@ -23,7 +23,7 @@
 # one file, needs none of the libraries or frameworks behind it, and keeps its
 # own copy of ImGui, GLFW or DuckDB apart from the core's.
 #
-# The include root is include/caliper-embed, not the SDK's include/, so an
+# The include root is include/caliper-embed, not the SDK's sdk/c/include/, so an
 # instrument that links caliper::sdk cannot reach caliper/embed.h even when both
 # packages are installed into one prefix.
 #
@@ -40,7 +40,7 @@ if(NOT (APPLE OR WIN32))
     return()
 endif()
 
-set(_embed_include "${CMAKE_SOURCE_DIR}/include/caliper")
+set(_embed_include "${CMAKE_SOURCE_DIR}/sdk/c/include/caliper")
 
 function(_caliper_embed_define header name out)
     file(STRINGS "${header}" line REGEX "^#define ${name}[ \t]+[0-9]+")
@@ -92,8 +92,8 @@ add_library(caliper_embed SHARED "${_embed_generated}/caliper_embed_library.cpp"
 add_library(caliper::embed ALIAS caliper_embed)
 target_link_libraries(caliper_embed PRIVATE libcaliper)
 target_include_directories(caliper_embed INTERFACE
-    $<BUILD_INTERFACE:${CMAKE_SOURCE_DIR}/include>
-    $<BUILD_INTERFACE:${CMAKE_SOURCE_DIR}/sdk/include>
+    $<BUILD_INTERFACE:${CMAKE_SOURCE_DIR}/sdk/c/include>
+    $<BUILD_INTERFACE:${CMAKE_SOURCE_DIR}/sdk/instrument/include>
     $<INSTALL_INTERFACE:include/caliper-embed>)
 set_target_properties(caliper_embed PROPERTIES
     OUTPUT_NAME caliper_embed
@@ -129,11 +129,11 @@ install(TARGETS caliper_embed EXPORT CaliperEmbedTargets
     LIBRARY DESTINATION lib COMPONENT embed
     ARCHIVE DESTINATION lib COMPONENT embed
     RUNTIME DESTINATION bin COMPONENT embed)
-install(DIRECTORY include/caliper/
+install(DIRECTORY sdk/c/include/caliper/
     DESTINATION include/caliper-embed/caliper COMPONENT embed)
-install(FILES sdk/include/caliper/tensor.h sdk/include/caliper/arrow_c.h
+install(FILES sdk/instrument/include/caliper/tensor.h sdk/instrument/include/caliper/arrow_c.h
     DESTINATION include/caliper-embed/caliper COMPONENT embed)
-install(DIRECTORY sdk/include/caliper/services/
+install(DIRECTORY sdk/instrument/include/caliper/services/
     DESTINATION include/caliper-embed/caliper/services COMPONENT embed)
 install(EXPORT CaliperEmbedTargets NAMESPACE caliper::
     DESTINATION lib/cmake/caliper-embed COMPONENT embed)

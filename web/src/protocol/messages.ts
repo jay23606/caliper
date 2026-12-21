@@ -1,4 +1,4 @@
-// Decoded messages of wire protocol v3 (include/caliper/live_net.h). Field
+// Decoded messages of wire protocol v3 (sdk/c/include/caliper/live_net.h). Field
 // names are the JSON metadata keys, so the codec maps them one to one; payload
 // sections arrive as typed arrays. Everything outside protocol/codec.ts works
 // on these objects only.
@@ -306,7 +306,7 @@ export type ParamValue = number | boolean | string;
 export type ControlOp = 'pause' | 'resume' | 'step' | 'set' | 'run' | 'intervene' | 'interpret';
 export const CONTROL_OPS: readonly ControlOp[] = ['pause', 'resume', 'step', 'set', 'run', 'intervene', 'interpret'];
 
-/** Structured metadata limits (python/caliper/_interpret_protocol.py). */
+/** Structured metadata limits (sdk/python/caliper/_interpret_protocol.py). */
 export const INTERPRET_LIMITS = {
   maxBytes: 262144, maxString: 4096, maxList: 512, maxFields: 64, maxDepth: 8, maxValues: 16384,
 } as const;
@@ -398,7 +398,7 @@ export function snapshotRange(s: SnapshotMsg): [number, number] {
   return [lo, hi];
 }
 
-// --- protocol 3.2 draft: the scenes subset (proposals: minor 2, capability "scenes", kind 6, 0x0070 to 0x0073, dtype u16; see the 3.2 block of include/caliper/live_net.h) ---
+// --- protocol 3.2 draft: the scenes subset (proposals: minor 2, capability "scenes", kind 6, 0x0070 to 0x0073, dtype u16; see the 3.2 block of sdk/c/include/caliper/live_net.h) ---
 
 export const PROTOCOL_MINOR_3_2 = WIRE_PROTOCOL_MINOR;
 export const KIND_SCENE = 6;
@@ -726,7 +726,7 @@ export const MIN_SPEED = 0.0625;
 export const MAX_SPEED = 64;
 export const RECORDING_LINGER_MS = 600000;
 
-// --- 3.2 draft: audio live view kind (include/caliper/live_net.h, capability "audio") ---
+// --- 3.2 draft: audio live view kind (sdk/c/include/caliper/live_net.h, capability "audio") ---
 
 export const CAP_AUDIO = 'audio';
 export const KIND_AUDIO = 9;
@@ -735,7 +735,7 @@ export const AUDIO_MAX_RATE_HZ = 192000;
 export const AUDIO_MAX_CHANNELS = 2;
 export const AUDIO_MAX_FRAMES = 16760832;
 
-// --- 3.2 draft: GPU programs and interventions (include/caliper/live_net.h, capabilities "programs" and "interventions") ---
+// --- 3.2 draft: GPU programs and interventions (sdk/c/include/caliper/live_net.h, capabilities "programs" and "interventions") ---
 
 /** Capability: a viewer sends PROGRAM only to a producer that announced it, and the producer answers with PROGRAM_STATE. */
 export const CAP_PROGRAMS = 'programs';
@@ -780,7 +780,7 @@ export const PROGRAM_EVERY_MAX = 10000;
 /** Most of each of the three "workgroups". */
 export const PROGRAM_WORKGROUPS_MAX = 65535;
 
-// --- 3.2 draft: programmable graphics (include/caliper/live_net.h, capability "resources") ---
+// --- 3.2 draft: programmable graphics (sdk/c/include/caliper/live_net.h, capability "resources") ---
 
 /** Capability: RESOURCE, and PROGRAM of an instance of a piece with the sections "derive", "draw" and "common". */
 export const CAP_RESOURCES = 'resources';
@@ -844,7 +844,7 @@ export const PROGRAM_STATES: readonly string[] = ['waiting', 'review', 'compiled
 export const PROGRAM_ARRAYS: readonly string[] = ['positions', 'colors', 'values', 'radii'];
 /** The states of an entry of CONTROLS "interventions" "active". */
 export const INTERVENTION_STATES: readonly string[] = ['pending', 'active', 'ended'];
-/** Intervention specification limits (python/caliper/_intervention_protocol.py). */
+/** Intervention specification limits (sdk/python/caliper/_intervention_protocol.py). */
 export const INTERVENTION_LIMITS = { maxVector: 16384, maxPositions: 32, maxBytes: 262144 } as const;
 
 type InterventionTag<K extends string> = { kind: K; op?: K | null } | { op: K; kind?: K | null };

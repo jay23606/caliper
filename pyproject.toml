@@ -82,16 +82,16 @@ cmake.build-type = "Release"
 # component (the root's SDK install rules stay out of the wheel).
 build.targets = ["_native", "_live", "_netio", "_producer", "caliper-viewer"]
 install.components = ["python"]
-wheel.packages = ["python/caliper"]
-# The browser's WebAssembly views (python/caliper/_web/caliper-views*) are git-ignored
+wheel.packages = ["sdk/python/caliper"]
+# The browser's WebAssembly views (sdk/python/caliper/_web/caliper-views*) are git-ignored
 # build outputs; naming them includes them in the sdist and the wheel whenever they are
-# there (python/check_web_views.cmake warns, or fails in CI, when a wheel lacks them).
+# there (sdk/python/check_web_views.cmake warns, or fails in CI, when a wheel lacks them).
 sdist.include = [
-    "python",
+    "sdk/python",
     "pyproject.toml",
-    "python/caliper/_web/caliper-views*",
-    "src/builder/commands/command_table.json",
-    "src/builder/commands/widget_scopes.json",
+    "sdk/python/caliper/_web/caliper-views*",
+    "src/core/commands/command_table.json",
+    "src/core/commands/inline_chat_scopes.json",
 ]
 sdist.exclude = ["build", "dist", ".venv", "cmake-build-*", "site", "dump"]
 
@@ -104,7 +104,7 @@ cmake.define.CALIPER_WITH_SECRET_SERVICE = "OFF"
 
 [tool.scikit-build.metadata.version]
 provider = "scikit_build_core.metadata.regex"
-input = "python/caliper/_versions_gen.py"
+input = "sdk/python/caliper/_versions_gen.py"
 regex = '^PYTHON_PACKAGE = "(?P<value>[^"]+)"$'
 
 [tool.scikit-build.cmake.define]
@@ -120,7 +120,7 @@ USE_CUDA = "OFF"
 CMAKE_OSX_DEPLOYMENT_TARGET = "14.0"
 # caliper._producer runs the derive halves of programs and pieces only with the sandbox
 # (caliper_builder_programs, which comes with the builder) and the runtime WGSL compiler, as
-# the developer build has them; python/CMakeLists.txt refuses a package build without them.
+# the developer build has them; sdk/python/CMakeLists.txt refuses a package build without them.
 # As in the developer build, libcaliper then also links the draw layer of programs, and
 # DuckDB links its json extension. The builder's other targets are not built
 # (build.targets) or installed (install.components).
@@ -130,7 +130,7 @@ CALIPER_WITH_BUILDER = "ON"
 CALIPER_WGSL_FROM_SOURCE = "ON"
 
 [tool.pytest.ini_options]
-testpaths = ["python/tests", "tests/interp"]
+testpaths = ["sdk/python/tests", "tests/commands/interp"]
 markers = [
     "local_model: requires a downloaded model and never runs in CI",
     "gpu: requires an explicit accelerator test run",

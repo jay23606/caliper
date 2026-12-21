@@ -26,7 +26,7 @@ Caliper builds native C++ and Objective-C++ binaries, Python extensions, Rust sh
 
 ### Native Toolchains
 
-Every platform requires Git, CMake 3.25 or later, Ninja, and a C++20 compiler. A manual configure without presets accepts CMake 3.20, but `CMakePresets.json` uses Ninja and requires CMake 3.25 or later. Caliper App targets (`caliper` and `caliper_host_lib`) compile as C++20, while portable libraries (`caliper_net`, `caliper_gfx`, `caliper_scene`, and `src/builder/`) compile as C++17.
+Every platform requires Git, CMake 3.25 or later, Ninja, and a C++20 compiler. A manual configure without presets accepts CMake 3.20, but `CMakePresets.json` uses Ninja and requires CMake 3.25 or later. Caliper App targets (`caliper` and `caliper_host_lib`) compile as C++20, while portable libraries (`caliper_net`, `caliper_gfx`, `caliper_scene`, and `src/core/`) compile as C++17.
 
 On macOS, build on macOS 14 (Sonoma) or later on Apple Silicon with Xcode, Command Line Tools, and `xcrun --find metal`. Every Apple binary targets macOS 14.0 (`cmake/CaliperMacOSTarget.cmake`). Set `-DCMAKE_OSX_DEPLOYMENT_TARGET=<version>` or `MACOSX_DEPLOYMENT_TARGET` to choose a different minimum version.
 
@@ -97,8 +97,8 @@ The core build compiles no instruments by default. External C++ instruments buil
 | `CALIPER_WGSL_FROM_SOURCE` | `OFF` (`ON` in presets) | Builds `caliper_wgsl` with `cargo` via `tools/shaders/caliper-wgsl/build_library.py` |
 | `CALIPER_WGSL_LIBRARY` | Empty | Uses a prebuilt `libcaliper_wgsl.a` or `caliper_wgsl.lib` directly |
 | `CALIPER_WGSL_DOWNLOAD` | `OFF` | Downloads the SHA-256 pinned `caliper_wgsl` archive from `CALIPER_WGSL_URL` |
-| `CALIPER_WITH_BUILDER` | `ON` (`OFF` on Windows) | Builds `src/builder/`, Caliper MCP (`caliper-mcp`), builder UI, and DuckDB `json` extension |
-| `CALIPER_BUILD_PYTHON` | `OFF` | Builds the nanobind Caliper Py extensions under `python/` |
+| `CALIPER_WITH_BUILDER` | `ON` (`OFF` on Windows) | Builds `src/core/`, Caliper MCP (`caliper-mcp`), builder UI, and DuckDB `json` extension |
+| `CALIPER_BUILD_PYTHON` | `OFF` | Builds the nanobind Caliper Py extensions under `sdk/python/` |
 | `CALIPER_BUILD_INSTRUMENTS` | `OFF` | Builds `examples/hello_world` and (with LibTorch) `examples/mnist` in the core tree |
 | `CALIPER_WITH_TORCH` | `ON` (`OFF` in `release-notorch`) | Resolves LibTorch 2.5.1 for instruments, Caliper SDK metadata, and Torch tests by default |
 | `CALIPER_TORCH_DIR` | Empty (or env var) | Uses a local LibTorch root or CMake prefix and skips the shared-cache download |
@@ -112,7 +112,7 @@ The core build compiles no instruments by default. External C++ instruments buil
 | `CALIPER_BUILDER_TEST_PYTHON` | Auto-detected | Python interpreter for loader, session, and Caliper AI (`caliper-agent`) tests |
 | `CALIPER_ACCEPTANCE_PYTHON` | Empty | Python interpreter with `torch` and Caliper Py for acceptance and runner tests |
 
-When `CALIPER_BUILDER_TEST_PYTHON` is empty, `src/builder/CMakeLists.txt` probes `src/builder/agent/.venv`, `.venv`, and `CALIPER_ACCEPTANCE_PYTHON` in order. It selects the first interpreter that imports `numpy`, `pydantic_ai`, `anthropic`, `openai`, `pytest`, and `acp.schema`. When you pass `-DCALIPER_BUILDER_TEST_PYTHON` explicitly, CMake stops at configure time if any package is absent. Pass both variables together to match the macOS CI lane.
+When `CALIPER_BUILDER_TEST_PYTHON` is empty, `src/core/CMakeLists.txt` probes `src/agent/sidecar/.venv`, `.venv`, and `CALIPER_ACCEPTANCE_PYTHON` in order. It selects the first interpreter that imports `numpy`, `pydantic_ai`, `anthropic`, `openai`, `pytest`, and `acp.schema`. When you pass `-DCALIPER_BUILDER_TEST_PYTHON` explicitly, CMake stops at configure time if any package is absent. Pass both variables together to match the macOS CI lane.
 
 ```sh
 cmake --preset release \
@@ -154,24 +154,24 @@ On macOS, the wheel includes `_native`, `_live`, `_netio`, `_producer`, and `cal
 
 The Linux wheel includes `_netio` for network streams, `_live` for local sessions, and `_producer` for headless GPU programs. It also includes the Python modules, the MNIST example, the Caliper JS bundles, and the agent's JSON data files. Both wheels include the optional WebAssembly views when those files are present at build time.
 
-Use `scripts/build_netio.py` to build `caliper._netio` on its own during work on `caliper.serve()` or `src/host/net/`. The script configures `python/netio/CMakeLists.txt`, compiles `python/src/_netio.cpp` and `caliper_net` in seconds without DuckDB, and copies `_netio` into `python/caliper/` and any installed package. Pass `--asan` for an AddressSanitizer debug build.
+Use `tools/build_netio.py` to build `caliper._netio` on its own during work on `caliper.serve()` or `src/protocol/net/`. The script configures `sdk/python/netio/CMakeLists.txt`, compiles `sdk/python/src/_netio.cpp` and `caliper_net` in seconds without DuckDB, and copies `_netio` into `sdk/python/caliper/` and any installed package. Pass `--asan` for an AddressSanitizer debug build.
 
 ```sh
-.venv/bin/python scripts/build_netio.py
+.venv/bin/python tools/build_netio.py
 ```
 
 `pyproject.toml` builds wheels through `scikit-build-core` in a persistent `build/{wheel_tag}` directory. It configures with `CALIPER_WITH_BUILDER=ON`, `CALIPER_WITH_TORCH=OFF`, and `BUILD_TESTS=OFF`. The Linux wheel also sets `CALIPER_WITH_SECRET_SERVICE=OFF`. Its modules have no key store, thus the wheel needs no libsecret headers. The Linux build also needs `CALIPER_WITH_VULKAN=ON` and the WGSL compiler. Both are on by default for this wheel. On macOS, the build also compiles DuckDB and the dependencies of the Metal extensions.
 
-On macOS, run `scripts/py_stage.sh` to stage the extensions and `caliper-viewer` from a CMake build directory. The script creates symlinks to `python/caliper/*.py` and the binaries inside `<build-dir>/py/caliper`.
+On macOS, run `tools/py_stage.sh` to stage the extensions and `caliper-viewer` from a CMake build directory. The script creates symlinks to `sdk/python/caliper/*.py` and the binaries inside `<build-dir>/py/caliper`.
 
 ```sh
 cmake --preset release-notorch -DCALIPER_BUILD_PYTHON=ON -DPython_EXECUTABLE="$PWD/.venv/bin/python"
 cmake --build --preset release-notorch --target _native _live _netio _producer caliper-viewer
-scripts/py_stage.sh cmake-build-notorch
+tools/py_stage.sh cmake-build-notorch
 PYTHONPATH=cmake-build-notorch/py .venv/bin/python -c "import caliper"
 ```
 
-When you need `_producer` beside a full `release` build, configure a second persistent folder (`cmake-build-python`). Pass `-DCALIPER_WITH_TORCH=OFF`, `-DCALIPER_BUILD_PYTHON=ON`, and `-DCALIPER_WGSL_LIBRARY="$PWD/cmake-build-release/caliper-wgsl/source/lib/libcaliper_wgsl.a"`. That separate directory leaves `cmake-build-release` untouched, avoids a second Cargo build of `caliper_wgsl`, and preserves DuckDB objects across builds. Copy `_producer`, `_native`, and `_live` into `python/caliper/` beside `_netio` to test with `PYTHONPATH=python`. See [Caliper Py Reference](../python/caliper-lib-api.md) and [Testing](testing.md) for Python test commands.
+When you need `_producer` beside a full `release` build, configure a second persistent folder (`cmake-build-python`). Pass `-DCALIPER_WITH_TORCH=OFF`, `-DCALIPER_BUILD_PYTHON=ON`, and `-DCALIPER_WGSL_LIBRARY="$PWD/cmake-build-release/caliper-wgsl/source/lib/libcaliper_wgsl.a"`. That separate directory leaves `cmake-build-release` untouched, avoids a second Cargo build of `caliper_wgsl`, and preserves DuckDB objects across builds. Copy `_producer`, `_native`, and `_live` into `sdk/python/caliper/` beside `_netio` to test with `PYTHONPATH=sdk/python`. See [Caliper Py Reference](../python/caliper-lib-api.md) and [Testing](testing.md) for Python test commands.
 
 ## Linux Training Build
 
@@ -254,34 +254,34 @@ Caliper JS assets and graphics-layer shaders use dedicated generator scripts so 
 
 ### Caliper JS Bundles
 
-`scripts/build_web.py` runs `npm ci` and `npm run build` (`node build.mjs` with `esbuild`) inside `web/`. It then copies `caliper-view.js`, `caliper-widget.js`, `caliper-controls-widget.js`, `index.html`, and `blueprint.html` into `python/caliper/_web/`. Those five bundles stay committed so Python users need no Node.js, and CMake embeds `python/caliper/_web/blueprint.html` into `caliper_blueprint_page`.
+`tools/build_web.py` runs `npm ci` and `npm run build` (`node build.mjs` with `esbuild`) inside `web/`. It then copies `caliper-view.js`, `caliper-widget.js`, `caliper-controls-widget.js`, `index.html`, and `blueprint.html` into `sdk/python/caliper/_web/`. Those five bundles stay committed so Python users need no Node.js, and CMake embeds `sdk/python/caliper/_web/blueprint.html` into `caliper_blueprint_page`.
 
 ```sh
-python3 scripts/build_web.py
-python3 scripts/build_web.py --check --no-install
+python3 tools/build_web.py
+python3 tools/build_web.py --check --no-install
 ```
 
-Pass `--check` to exit with status 1 on drift without edits. Pass `--no-install` when `node_modules` under `web/` is already installed. The script leaves the three WebAssembly files in `python/caliper/_web/` untouched.
+Pass `--check` to exit with status 1 on drift without edits. Pass `--no-install` when `node_modules` under `web/` is already installed. The script leaves the three WebAssembly files in `sdk/python/caliper/_web/` untouched.
 
 ### WebAssembly Views
 
 The Emscripten project in `web/wasm/` compiles Caliper's C++ view layer (`caliper_view_layer`, `caliper_wire`, and `caliper-views`) to WebAssembly with WebGPU via `--use-port=emdawnwebgpu`. See `web/wasm/README.md` for architecture, memory budgets, and Playwright checks.
 
-Two scripts place the three git-ignored outputs (`caliper-views-loader.js`, `caliper-views.js`, and `caliper-views.wasm`) into `python/caliper/_web/` and any installed `caliper` package.
+Two scripts place the three git-ignored outputs (`caliper-views-loader.js`, `caliper-views.js`, and `caliper-views.wasm`) into `sdk/python/caliper/_web/` and any installed `caliper` package.
 
 ```sh
 # Build locally with Emscripten 6.0.13 (or set EMSDK=<emsdk-dir>)
-python3 scripts/build_wasm.py
+python3 tools/build_wasm.py
 
 # Download CI artifact or latest release asset without Emscripten
-python3 scripts/fetch_wasm.py
+python3 tools/fetch_wasm.py
 ```
 
-`scripts/build_wasm.py` requires the exact Emscripten version in `web/wasm/emscripten-version.txt` (`6.0.13`) unless you pass `--any-version`. It supports `--config Debug`, `--build-dir <dir>`, `--out <dir>`, and `--no-copy`. `scripts/fetch_wasm.py` uses only the Python standard library. It downloads the `caliper-views` CI artifact for the current commit when `GITHUB_TOKEN` or `GH_TOKEN` is set. Otherwise, it falls back to `caliper-views.zip` from a release (`--release [TAG]`, `--commit <sha>`). Without these files, the custom elements draw with Canvas 2D TypeScript views, while CI wheel builds fail (`python/check_web_views.cmake`).
+`tools/build_wasm.py` requires the exact Emscripten version in `web/wasm/emscripten-version.txt` (`6.0.13`) unless you pass `--any-version`. It supports `--config Debug`, `--build-dir <dir>`, `--out <dir>`, and `--no-copy`. `tools/fetch_wasm.py` uses only the Python standard library. It downloads the `caliper-views` CI artifact for the current commit when `GITHUB_TOKEN` or `GH_TOKEN` is set. Otherwise, it falls back to `caliper-views.zip` from a release (`--release [TAG]`, `--commit <sha>`). Without these files, the custom elements draw with Canvas 2D TypeScript views, while CI wheel builds fail (`sdk/python/check_web_views.cmake`).
 
 ### WGSL Shader Generation
 
-The graphics-layer shaders under `src/host/gfx/shaders/` live in WGSL and register in `src/host/gfx/shaders/manifest.json`. After any WGSL or manifest edit, run `tools/shaders/generate.py`. The script builds `tools/shaders/naga-driver/` (pinned to Naga `30.0.2`) and writes committed WGSL, MSL, and SPIR-V headers into `src/host/gfx/shaders/generated/`. It also writes `uniforms.h`, `programs.h`, `programs_metal.h`, `programs_vulkan.h`, `programs_webgpu.h`, and `programs.json`.
+The graphics-layer shaders under `src/gpu/shaders/` live in WGSL and register in `src/gpu/shaders/manifest.json`. After any WGSL or manifest edit, run `tools/shaders/generate.py`. The script builds `tools/shaders/naga-driver/` (pinned to Naga `30.0.2`) and writes committed WGSL, MSL, and SPIR-V headers into `src/gpu/shaders/generated/`. It also writes `uniforms.h`, `programs.h`, `programs_metal.h`, `programs_vulkan.h`, `programs_webgpu.h`, and `programs.json`.
 
 ```sh
 python3 tools/shaders/generate.py
@@ -296,10 +296,10 @@ Two scripts generate committed reference pages from repository sources. [Generat
 
 | Command | Generated File | Canonical Source |
 |---|---|---|
-| `python3 scripts/generate_mcp_reference.py --write` | `docs/reference/mcp-commands.md` | `src/builder/commands/command_table.json` |
-| `python3 scripts/generate_piece_reference.py --write` | `docs/reference/piece-format.md` | `src/builder/include/caliper_builder/blueprint/piece.h`, `src/builder/include/caliper_builder/programs/pieces.h`, `src/builder/programs/piece_checks.cpp`, `src/builder/blueprint/schema/caliper-blueprint-v4.schema.json` |
+| `python3 tools/generate_mcp_reference.py --write` | `docs/reference/mcp-commands.md` | `src/core/commands/command_table.json` |
+| `python3 tools/generate_piece_reference.py --write` | `docs/reference/piece-format.md` | `src/compute/programs/piece.h`, `src/compute/programs/pieces.h`, `src/compute/programs/piece_checks.cpp`, `src/core/blueprint/schema/caliper-blueprint-v4.schema.json` |
 
-The `mkdocs-gen-files` plugin builds [Packages and Dependencies](../reference/packages-and-dependencies.md) during `mkdocs build` through `docs-theme/gen_packages_reference.py` and `scripts/generate_packages_reference.py`. It reads `pyproject.toml`, `.gitmodules`, `cmake/Dependencies.cmake`, `web/package.json`, and `web/wasm/emscripten-version.txt` without a committed Markdown file.
+The `mkdocs-gen-files` plugin builds [Packages and Dependencies](../reference/packages-and-dependencies.md) during `mkdocs build` through `docs-theme/gen_packages_reference.py` and `tools/generate_packages_reference.py`. It reads `pyproject.toml`, `.gitmodules`, `cmake/Dependencies.cmake`, `web/package.json`, and `web/wasm/emscripten-version.txt` without a committed Markdown file.
 
 Install the `[docs]` extra from `pyproject.toml` into `.docs-venv` and run the same documentation gates that `.github/workflows/docs.yml` executes:
 
@@ -313,15 +313,15 @@ subprocess.check_call(["uv", "pip", "install", "--python", ".docs-venv/bin/pytho
 PY
 
 .docs-venv/bin/sternbild-docs check-headings
-.docs-venv/bin/python scripts/check_api_reference.py
-.docs-venv/bin/python scripts/generate_mcp_reference.py --check
-.docs-venv/bin/python scripts/generate_piece_reference.py --check
-.docs-venv/bin/python scripts/registry.py --check
-.docs-venv/bin/python scripts/check_doc_references.py
+.docs-venv/bin/python tools/check_api_reference.py
+.docs-venv/bin/python tools/generate_mcp_reference.py --check
+.docs-venv/bin/python tools/generate_piece_reference.py --check
+.docs-venv/bin/python tools/registry.py --check
+.docs-venv/bin/python tools/check_doc_references.py
 .docs-venv/bin/mkdocs build --strict
 ```
 
-Start a live local preview on `127.0.0.1:4450` to inspect edits in a browser. The server reloads when files in `docs/`, `python/caliper/`, `sdk/include/caliper/`, or `include/caliper/` change.
+Start a live local preview on `127.0.0.1:4450` to inspect edits in a browser. The server reloads when files in `docs/`, `sdk/python/caliper/`, `sdk/instrument/include/caliper/`, or `sdk/c/include/caliper/` change.
 
 ```sh
 .docs-venv/bin/mkdocs serve -a 127.0.0.1:4450

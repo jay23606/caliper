@@ -76,7 +76,7 @@ jobs:
       - uses: ./.github/actions/main-cache
         with:
           path: ~/.cache/uv
-          key: uv-package-macos-arm64-torch${{ env.ACCEPTANCE_TORCH_VERSION }}-${{ hashFiles('pyproject.toml', 'src/builder/agent/requirements.lock') }}
+          key: uv-package-macos-arm64-torch${{ env.ACCEPTANCE_TORCH_VERSION }}-${{ hashFiles('pyproject.toml', 'src/agent/sidecar/requirements.lock') }}
           restore-keys: |
             uv-package-macos-arm64-torch${{ env.ACCEPTANCE_TORCH_VERSION }}-
             uv-acceptance-macos-arm64-interp-agent-torch${{ env.ACCEPTANCE_TORCH_VERSION }}-
@@ -91,7 +91,7 @@ jobs:
         with:
           node-version: '26'
       - name: Build WebAssembly views
-        run: python3 scripts/build_wasm.py
+        run: python3 tools/build_wasm.py
       - name: Package macOS release artifacts
         env:
           CMAKE_C_COMPILER_LAUNCHER: sccache
@@ -102,12 +102,12 @@ jobs:
             -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
             -DCMAKE_OBJC_COMPILER_LAUNCHER=sccache -DCMAKE_OBJCXX_COMPILER_LAUNCHER=sccache
         run: |
-          python3 scripts/package_macos.py \
+          python3 tools/package_macos.py \
             --out-dir "$RUNNER_TEMP/dist" \
             --work-dir "$RUNNER_TEMP/pkg-build"
       - name: Gate release with clean-prefix acceptance check
         run: |
-          python3 scripts/acceptance_packaged_install.py \
+          python3 tests/install/acceptance_packaged_install.py \
             --dist-dir "$RUNNER_TEMP/dist" \
             --work-dir "$RUNNER_TEMP/accept" \
             --mnist-data-dir "$HOME/.cache/caliper/mnist"

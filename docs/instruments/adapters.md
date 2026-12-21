@@ -122,5 +122,5 @@ Header-only orbit-camera math in `caliper::adapters` keeps drawing and picking o
 ## `torch.hpp` Source
 
 ```cpp
---8<-- "sdk/include/caliper/adapters/torch.hpp"
+--8<-- "sdk/instrument/include/caliper/adapters/torch.hpp"
 ```

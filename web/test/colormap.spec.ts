@@ -1,5 +1,5 @@
 // The element's own views' colour index (lutIndex) against the native
-// reference, map_f32_to_rgba8 (src/host/tensor_bridge.cpp), on a table it
+// reference, map_f32_to_rgba8 (src/runtime/tensor_bridge/tensor_bridge.cpp), on a table it
 // produced (fixtures/lut_index.json, made by fixtures/make_lut_index.py):
 // increasing, decreasing and zero-width ranges, ranges with an infinite or NaN
 // end or an infinite width, and values at index boundaries, NaN, the

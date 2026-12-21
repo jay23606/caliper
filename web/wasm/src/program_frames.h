@@ -3,17 +3,17 @@
 //
 // A viewer gets each draw half as the instance form of PROGRAM set and each
 // version of a published resource as RESOURCE. These helpers turn the decoded
-// messages (src/host/net/wire.h) into what the draw runtime takes
-// (src/host/draw/draw_runtime.h): the declaration that DrawRuntime::decode()
+// messages (src/protocol/net/wire.h) into what the draw runtime takes
+// (src/runtime/draw/draw_runtime.h): the declaration that DrawRuntime::decode()
 // reads, with the hash of the pin checked there, the packed bytes of the
 // struct Params from the instance's values, and a ResourceVersion over a
 // RESOURCE's section. The browser module and the pixel comparison's app side
-// (tests/draw_parity/) include this one header, so that both decode the same
+// (tests/interface/draw_parity/) include this one header, so that both decode the same
 // frames the same way. Header only, and without WebGPU.
 #pragma once
 
-#include "draw/draw_runtime.h"
-#include "net/wire.h"
+#include "runtime/draw/draw_runtime.h"
+#include "protocol/net/wire.h"
 
 #include <algorithm>
 #include <cstdint>

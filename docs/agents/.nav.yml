@@ -1,17 +1,17 @@
 nav:
   - index.md
   - Guides:
-      - widget-agent-setup.md
+      - inline-chat-setup.md
   - Concepts:
       - agent-roles.md
       - instrument-design.md
   - Reference:
       - side-chat.md
-      - widget-agent.md
-      - widget-agent-startup.md
-      - widget-session-protocol.md
+      - inline-chat.md
+      - inline-chat-startup.md
+      - inline-chat-protocol.md
       - inline-prompt.md
-      - widget-agent-conformance.md
+      - inline-chat-conformance.md
       - mcp-server.md
       - run-control-and-events.md
       - interpretation.md

@@ -8,35 +8,35 @@ on:
     # the API reference is built from, and the command table, piece
     # definitions, and root docs checked here.
     paths: ['docs/**', 'docs-theme/**', 'mkdocs.yml',
-            'sdk/include/**', 'include/caliper/**', 'python/caliper/**', 'examples/**',
+            'sdk/instrument/include/**', 'sdk/c/include/caliper/**', 'sdk/python/caliper/**', 'examples/**',
             'pyproject.toml', '.gitmodules', 'third_party/*',
             'cmake/Dependencies.cmake', 'web/package.json', 'web/docs-embed/**',
             'web/wasm/emscripten-version.txt', 'AGENTS.md', 'CLAUDE.md', 'CONTRIBUTING.md', 'README.md',
-            'src/builder/commands/command_table.json',
-            'src/builder/include/caliper_builder/blueprint/piece.h',
-            'src/builder/include/caliper_builder/programs/pieces.h',
-            'src/builder/programs/piece_checks.cpp',
-            'src/builder/blueprint/schema/caliper-blueprint-v4.schema.json',
-            'src/host/host_cli.h',
-            'scripts/check_api_reference.py', 'scripts/test_check_api_reference.py',
-            'scripts/generate_mcp_reference.py',
-            'scripts/generate_piece_reference.py',
-            'scripts/generate_examples_docs.py',
-            'scripts/generate_packages_reference.py', 'scripts/check_doc_references.py',
-            'scripts/test_doc_generators.py', 'scripts/ctest_summary.py', 'scripts/test_ctest_summary.py',
+            'src/core/commands/command_table.json',
+            'src/compute/programs/piece.h',
+            'src/compute/programs/pieces.h',
+            'src/compute/programs/piece_checks.cpp',
+            'src/core/blueprint/schema/caliper-blueprint-v4.schema.json',
+            'src/cli/cli.h',
+            'tools/check_api_reference.py', 'tests/commands/tools/test_check_api_reference.py',
+            'tools/generate_mcp_reference.py',
+            'tools/generate_piece_reference.py',
+            'tools/generate_examples_docs.py',
+            'tools/generate_packages_reference.py', 'tools/check_doc_references.py',
+            'tests/commands/tools/test_doc_generators.py', 'tools/ctest_summary.py', 'tests/commands/tools/test_ctest_summary.py',
             'tools/sanitizer-expectations.txt',
-            'scripts/sanitizer_expectations.py', 'scripts/test_sanitizer_expectations.py',
-            'tools/sanitize-summary.py', 'scripts/test_sanitize_summary.py',
-            'scripts/test_check_doc_references.py',
-            'registry/**', 'scripts/registry.py', 'scripts/registry_binding.py',
-            'scripts/registry_env_binding.py', 'scripts/registry_codes.py',
-            'scripts/registry_examples.py', 'scripts/registry_demos.py',
-            'scripts/test_registry.py', 'scripts/test_registry_env_binding.py',
-            'scripts/test_registry_codes.py', 'scripts/test_registry_examples.py',
-            'scripts/test_registry_demos.py',
-            'src/caliper_versions.gen.h', 'src/host/env_gen.h', 'src/host/names_gen.h',
-            'src/host/demos_gen.h', 'src/host/demos.gen.json',
-            'src/caliper_codes.gen.h',
+            'tools/sanitizer_expectations.py', 'tests/commands/tools/test_sanitizer_expectations.py',
+            'tools/sanitize-summary.py', 'tests/commands/tools/test_sanitize_summary.py',
+            'tests/commands/tools/test_check_doc_references.py',
+            'registry/**', 'tools/codebase-structure-map.tsv', 'tools/registry.py', 'tools/registry_binding.py',
+            'tools/registry_env_binding.py', 'tools/registry_codes.py',
+            'tools/registry_examples.py', 'tools/registry_demos.py',
+            'tests/commands/tools/test_registry.py', 'tests/commands/tools/test_registry_env_binding.py',
+            'tests/commands/tools/test_registry_codes.py', 'tests/commands/tools/test_registry_examples.py',
+            'tests/commands/tools/test_registry_demos.py',
+            'src/protocol/caliper_versions.gen.h', 'src/protocol/env_gen.h', 'src/core/names_gen.h',
+            'src/cli/demos_gen.h', 'src/cli/demos.gen.json',
+            'src/protocol/caliper_codes.gen.h',
             'web/src/versions.gen.ts', 'web/src/env.gen.ts', 'web/src/names.gen.ts',
             'web/src/codes.gen.ts',
             '.github/pull_request_template.md', '.github/workflows/docs.yml']
@@ -72,11 +72,11 @@ jobs:
       # no colon, no question).
       - run: sternbild-docs check-headings
       # Fails when any generated reference page drifts from its source definitions.
-      - run: python scripts/generate_mcp_reference.py --check
-      - run: python scripts/generate_piece_reference.py --check
-      - run: python scripts/registry.py --check
+      - run: python tools/generate_mcp_reference.py --check
+      - run: python tools/generate_piece_reference.py --check
+      - run: python tools/registry.py --check
       # Fails on broken links/anchors, stale repository paths, or unknown commands, CLI subcommands,
       # or Python symbols across docs, AGENTS.md, CONTRIBUTING.md and README.md.
-      - run: python scripts/check_doc_references.py
-      - run: python -m unittest scripts/test_doc_generators.py scripts/test_check_doc_references.py scripts/test_registry.py scripts/test_registry_demos.py scripts/test_ctest_summary.py scripts/test_sanitizer_expectations.py scripts/test_sanitize_summary.py -v
+      - run: python tools/check_doc_references.py
+      - run: python -m unittest tests/commands/tools/test_doc_generators.py tests/commands/tools/test_check_doc_references.py tests/commands/tools/test_registry.py tests/commands/tools/test_registry_demos.py tests/commands/tools/test_ctest_summary.py tests/commands/tools/test_sanitizer_expectations.py tests/commands/tools/test_sanitize_summary.py -v
       - run: mkdocs build --strict

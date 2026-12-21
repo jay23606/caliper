@@ -13,7 +13,7 @@ An instrument passes a `CaliperTensor` into a service. No service returns one. T
 
 ### Types
 
-<!-- c-api types sdk/include/caliper/tensor.h level=4 -->
+<!-- c-api types sdk/instrument/include/caliper/tensor.h level=4 -->
 
 ## Arrow Header
 
@@ -43,8 +43,8 @@ The include guards are the `ARROW_C_DATA_INTERFACE` and `ARROW_C_STREAM_INTERFAC
 
 Most instruments never use these structs directly. The `drain_numeric` helper of the [`caliper::Data`](cpp-sugar.md) sugar walks the stream and releases it. Use the raw interface only for non-numeric columns or for control of the stream.
 
-<!-- c-api types sdk/include/caliper/arrow_c.h level=4 -->
+<!-- c-api types sdk/instrument/include/caliper/arrow_c.h level=4 -->
 
 ### Flags
 
-<!-- c-api ids sdk/include/caliper/arrow_c.h ARROW_FLAG_* -->
+<!-- c-api ids sdk/instrument/include/caliper/arrow_c.h ARROW_FLAG_* -->

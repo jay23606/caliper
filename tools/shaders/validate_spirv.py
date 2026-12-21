@@ -3,7 +3,7 @@
 
     python3 tools/shaders/validate_spirv.py [--spirv-val PATH]
 
-It reads the words of each src/host/gfx/shaders/generated/*_spv.h, writes them to a
+It reads the words of each src/gpu/shaders/generated/*_spv.h, writes them to a
 temporary .spv file and runs spirv-val --target-env vulkan1.1 on it, as the Vulkan backend
 will load them. spirv-val comes from SPIRV-Tools and is needed only here.
 """
@@ -18,7 +18,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-GENERATED = Path(__file__).resolve().parents[2] / "src" / "host" / "gfx" / "shaders" / "generated"
+GENERATED = Path(__file__).resolve().parents[2] / "src" / "gpu" / "shaders" / "generated"
 
 
 def main() -> int:

@@ -12,9 +12,9 @@ nav:
       - Tensor Views: tensor-views.md
       - Model Watching: model-watching.md
       - Network Streams: stream-links.md
-      - Program Control: program-control.md
+      - Program Control: run-control-procedure.md
       - Window and Offscreen Views: embed-views.md
-      - Program Embedding: program-embedding.md
+      - Program Embedding: embedding.md
       - Package Linking: linking.md
       - Core Frame Loop: frame-loop.md
       - Windowless Mode: windowless-mode.md

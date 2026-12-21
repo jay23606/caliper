@@ -12,7 +12,7 @@
 // in source indices with it.
 #pragma once
 
-#include "live/live_source.h"
+#include "compute/live/live_source.h"
 
 #include <cstdint>
 #include <string>

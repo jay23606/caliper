@@ -1,7 +1,7 @@
 // draw_parity.h: the browser's side of the pixel comparison between the app and the browser
 // module (design/programmable-graphics.md, Pixel Comparison), for web/test/draw_parity.spec.ts.
 //
-// The page gives the fixture that the app's side wrote (tests/draw_parity/parity_draw.h): its
+// The page gives the fixture that the app's side wrote (tests/interface/draw_parity/parity_draw.h): its
 // frames and its plan. The module decodes each frame with the shared codec, decodes each PROGRAM
 // with the checks of the hash (program_frames.h), runs the browser checks of each draw half
 // (web_programs.h, ModuleCheck), and draws each program that passes with the draw runtime on the
@@ -9,7 +9,7 @@
 // Metal. Then it reads the color and ID targets back with the layer's asynchronous readback.
 #pragma once
 
-#include "gfx/gfx.h"
+#include "compute/gfx/gfx.h"
 
 #include <webgpu/webgpu.h>
 

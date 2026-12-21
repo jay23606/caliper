@@ -33,7 +33,7 @@
  *   or an entry point stays valid until its module is destroyed.
  *
  * METAL BINDING MAP
- *   As in src/host/gfx/gfx.h: every binding that an entry point uses gets one
+ *   As in src/compute/gfx/gfx.h: every binding that an entry point uses gets one
  *   Metal index, the same in every stage. Buffers, textures and samplers are
  *   numbered separately, each from 0, in (group, binding) order across the
  *   module. Buffer indices stay below metal_vertex_buffer_base. The index
@@ -89,7 +89,7 @@ typedef enum caliper_wgsl_stage {
     CALIPER_WGSL_STAGE_COMPUTE = 2
 } caliper_wgsl_stage;
 
-/** The kind of a binding. The names follow BindingType of src/host/gfx/gfx.h. */
+/** The kind of a binding. The names follow BindingType of src/compute/gfx/gfx.h. */
 typedef enum caliper_wgsl_binding_kind {
     CALIPER_WGSL_BINDING_UNIFORM_BUFFER = 1,
     CALIPER_WGSL_BINDING_STORAGE_BUFFER = 2,

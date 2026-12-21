@@ -1,4 +1,4 @@
-# Desktop miniaudio playback engine (src/host/audio/audio_engine.cpp).
+# Desktop miniaudio playback engine (src/runtime/audio/audio_engine.cpp).
 # Linked only into desktop playback targets (caliper, caliper_blueprint_runtime,
 # and test_audio_engine). Headless libraries (caliper_host_lib, caliper_sdk,
 # caliper_ui_vm, caliper_view_layer) stay free of OS audio link dependencies.
@@ -12,16 +12,16 @@ get_filename_component(_CALIPER_AUDIO_ROOT "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLU
 if(EMSCRIPTEN)
     add_library(caliper_audio_engine INTERFACE)
     target_include_directories(caliper_audio_engine INTERFACE
-        "${_CALIPER_AUDIO_ROOT}/src/host"
+        "${_CALIPER_AUDIO_ROOT}/src"
     )
     return()
 endif()
 
 add_library(caliper_audio_engine STATIC
-    "${_CALIPER_AUDIO_ROOT}/src/host/audio/audio_engine.cpp"
+    "${_CALIPER_AUDIO_ROOT}/src/runtime/audio/audio_engine.cpp"
 )
 target_include_directories(caliper_audio_engine PUBLIC
-    "${_CALIPER_AUDIO_ROOT}/src/host"
+    "${_CALIPER_AUDIO_ROOT}/src"
 )
 target_include_directories(caliper_audio_engine SYSTEM PRIVATE
     "${_CALIPER_AUDIO_ROOT}/third_party/miniaudio"

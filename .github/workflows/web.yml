@@ -3,27 +3,27 @@ name: Browser views
 on:
   push:
     branches: [main]
-    # The module's sources (scripts/wasm_views.py INPUTS, which fetch_wasm.py
+    # The module's sources (tools/wasm_views.py INPUTS, which fetch_wasm.py
     # relies on), the web package, the Python package's assets and the scripts
     # and packaging that handle them, and the colormap's C++ cases.
-    paths: ['web/**', 'src/**', 'include/**', 'sdk/include/**', 'cmake/Dependencies.cmake', 'cmake/SternbildTokens.cmake',
+    paths: ['web/**', 'src/**', 'sdk/c/include/**', 'sdk/instrument/include/**', 'cmake/Dependencies.cmake', 'cmake/SternbildTokens.cmake',
             'third_party/imgui', 'third_party/implot', 'third_party/implot3d',
-            'python/caliper/**', 'python/check_web_views.cmake',
-            'python/tests/test_assets.py', 'python/tests/test_wasm_scripts.py',
-            'scripts/build_wasm.py', 'scripts/fetch_wasm.py', 'scripts/wasm_views.py',
-            'scripts/build_web.py', 'pyproject.toml', 'tests/shaders/**', '.github/workflows/web.yml']
+            'sdk/python/caliper/**', 'sdk/python/check_web_views.cmake',
+            'sdk/python/tests/test_assets.py', 'sdk/python/tests/test_wasm_scripts.py',
+            'tools/build_wasm.py', 'tools/fetch_wasm.py', 'tools/wasm_views.py',
+            'tools/build_web.py', 'pyproject.toml', 'tests/support/shaders/**', '.github/workflows/web.yml']
   merge_group:
     types: [checks_requested]
   pull_request:
     # A draft pull request starts no job (the scope job checks the draft flag, and the other jobs need it), and
     # marking it ready starts them.
     types: [opened, synchronize, reopened, ready_for_review]
-    paths: ['web/**', 'src/**', 'include/**', 'sdk/include/**', 'cmake/Dependencies.cmake', 'cmake/SternbildTokens.cmake',
+    paths: ['web/**', 'src/**', 'sdk/c/include/**', 'sdk/instrument/include/**', 'cmake/Dependencies.cmake', 'cmake/SternbildTokens.cmake',
             'third_party/imgui', 'third_party/implot', 'third_party/implot3d',
-            'python/caliper/**', 'python/check_web_views.cmake',
-            'python/tests/test_assets.py', 'python/tests/test_wasm_scripts.py',
-            'scripts/build_wasm.py', 'scripts/fetch_wasm.py', 'scripts/wasm_views.py',
-            'scripts/build_web.py', 'pyproject.toml', 'tests/shaders/**', '.github/workflows/web.yml']
+            'sdk/python/caliper/**', 'sdk/python/check_web_views.cmake',
+            'sdk/python/tests/test_assets.py', 'sdk/python/tests/test_wasm_scripts.py',
+            'tools/build_wasm.py', 'tools/fetch_wasm.py', 'tools/wasm_views.py',
+            'tools/build_web.py', 'pyproject.toml', 'tests/support/shaders/**', '.github/workflows/web.yml']
   workflow_dispatch:
   workflow_call:
     inputs:
@@ -82,7 +82,7 @@ jobs:
   # Builds Caliper's views compiled to WebAssembly (web/wasm) at the pinned
   # Emscripten release, checks them and the <caliper-view> element in headless
   # Chromium on SwiftShader, which needs no GPU, and uploads them as the
-  # artifact caliper-views, which scripts/fetch_wasm.py downloads and the wheel
+  # artifact caliper-views, which tools/fetch_wasm.py downloads and the wheel
   # job below packs. The files are not checked in.
   views:
     needs: scope
@@ -134,8 +134,8 @@ jobs:
           "$RUNNER_TEMP/py/bin/pip" install numpy Pillow websockets pytest pyyaml
           echo "CALIPER_PYTHON=$RUNNER_TEMP/py/bin/python" >> "$GITHUB_ENV"
       # Builds into web/wasm/build and copies the three files into
-      # python/caliper/_web/, as in a checkout. It refuses another Emscripten.
-      - run: python scripts/build_wasm.py
+      # sdk/python/caliper/_web/, as in a checkout. It refuses another Emscripten.
+      - run: python tools/build_wasm.py
       # The module on its own, in Playwright's Chromium headless shell on SwiftShader.
       - name: Check the module
         if: ${{ !inputs.nightly }}
@@ -157,7 +157,7 @@ jobs:
         if: ${{ github.event_name == 'pull_request' && !inputs.nightly }}
         continue-on-error: true
         run: |
-          PYTHONPATH=scripts python -B - <<'PY'
+          PYTHONPATH=tools python -B - <<'PY'
           import hashlib
           import json
           import os
@@ -180,12 +180,12 @@ jobs:
           path: ${{ runner.temp }}/caliper-pr-views
           retention-days: 1
           name: caliper-pr-views-release-${{ github.event.pull_request.number }}-${{ runner.os }}-${{ runner.arch }}-${{ steps.pin.outputs.emscripten }}-${{ github.sha }}
-      # The colormap's boundary cases from the C++ (tests/shaders/colormap_cases_tool.cpp),
+      # The colormap's boundary cases from the C++ (tests/support/shaders/colormap_cases_tool.cpp),
       # which the browser rows of the colormap by keys and the Canvas 2D colormap compare with.
       - name: Write the colormap's cases
         run: |
-          c++ -std=c++17 -O2 -Isrc/host -Isdk/include -Itests tests/shaders/colormap_cases_tool.cpp \
-              src/host/tensor_bridge.cpp -o "$RUNNER_TEMP/caliper_colormap_cases"
+          c++ -std=c++17 -O2 -Isrc -Isdk/instrument/include -Itests tests/support/shaders/colormap_cases_tool.cpp \
+              src/runtime/tensor_bridge/tensor_bridge.cpp -o "$RUNNER_TEMP/caliper_colormap_cases"
           "$RUNNER_TEMP/caliper_colormap_cases" "$RUNNER_TEMP/colormap_cases.bin"
           echo "CALIPER_COLORMAP_CASES=$RUNNER_TEMP/colormap_cases.bin" >> "$GITHUB_ENV"
       # The module tests install only playwright-core. The bundle needs esbuild from web/.
@@ -195,7 +195,7 @@ jobs:
         if: ${{ !cancelled() && steps.test-python.outcome == 'success' }}
         working-directory: web
         run: npm ci
-      # The element with the fresh module from python/caliper/_web/, and without it
+      # The element with the fresh module from sdk/python/caliper/_web/, and without it
       # (fallback.spec.ts). The webgpu project needs a GPU and is left out. The
       # swiftshader project runs first and on its own, one test at a time, and
       # only the specs that draw with WebGPU; the canvas2d project runs after it,
@@ -230,17 +230,17 @@ jobs:
       # A test failure does not affect the bundle inputs. !cancelled() allows the comparison
       # after a failure but respects cancellation. --no-install requires a successful npm ci in web/.
       - if: ${{ !cancelled() && steps.web-deps.outcome == 'success' }}
-        run: '"$CALIPER_PYTHON" scripts/build_web.py --check --no-install'
-      - run: '"$CALIPER_PYTHON" -m pytest --noconftest -q python/tests/test_assets.py python/tests/test_wasm_scripts.py'
+        run: '"$CALIPER_PYTHON" tools/build_web.py --check --no-install'
+      - run: '"$CALIPER_PYTHON" -m pytest --noconftest -q sdk/python/tests/test_assets.py sdk/python/tests/test_wasm_scripts.py'
         env:
-          PYTHONPATH: python
+          PYTHONPATH: sdk/python
       - uses: actions/upload-artifact@v7
         with:
           name: caliper-views
           path: |
-            python/caliper/_web/caliper-views-loader.js
-            python/caliper/_web/caliper-views.js
-            python/caliper/_web/caliper-views.wasm
+            sdk/python/caliper/_web/caliper-views-loader.js
+            sdk/python/caliper/_web/caliper-views.js
+            sdk/python/caliper/_web/caliper-views.wasm
           if-no-files-found: error
       # The checks' screenshots, Playwright's HTML report and the failed tests'
       # traces and screenshots (npx playwright show-trace reads a trace).
@@ -259,8 +259,8 @@ jobs:
           mode: save
 
   # The wheel, with the views the job above built, as a release would build
-  # it: the artifact goes into python/caliper/_web/ first, and the wheel build
-  # fails without it (python/check_web_views.cmake, CI=true). It compiles the
+  # it: the artifact goes into sdk/python/caliper/_web/ first, and the wheel build
+  # fails without it (sdk/python/check_web_views.cmake, CI=true). It compiles the
   # native core from source, so it runs for main and on request, not for every
   # pull request.
   wheel:
@@ -286,7 +286,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: caliper-views
-          path: python/caliper/_web
+          path: sdk/python/caliper/_web
       - name: Build the wheel
         id: build
         env:
@@ -316,7 +316,7 @@ jobs:
           path: ${{ runner.temp }}/sccache
           key: ${{ steps.sccache.outputs.save-key }}
       # The wheel's tag and every extension and executable in it say macOS 14.0.
-      - run: python3 scripts/check_macos_min.py 14.0 "$RUNNER_TEMP"/dist/caliper-*.whl
+      - run: python3 tools/check_macos_min.py 14.0 "$RUNNER_TEMP"/dist/caliper-*.whl
       - uses: actions/upload-artifact@v7
         with:
           name: caliper-wheel

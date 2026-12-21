@@ -19,7 +19,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
-SCRIPTS_DIR = ROOT / "scripts"
+SCRIPTS_DIR = ROOT / "tools"
 FONTS_SRC = ROOT / "site" / "assets" / "fonts"
 
 if str(SCRIPTS_DIR) not in sys.path:
@@ -50,9 +50,9 @@ FONTS = (
 )
 
 REC_PATH = "docs/assets/animations/zero-copy-handoff/record.py"
-TORCH_PATH = "sdk/include/caliper/adapters/torch.hpp"
-EMBED_VIEWS_PATH = "src/host/embed/embed_views.cpp"
-METAL_RENDERER_PATH = "src/host/renderer/metal_renderer.mm"
+TORCH_PATH = "sdk/instrument/include/caliper/adapters/torch.hpp"
+EMBED_VIEWS_PATH = "src/runtime/embed/embed_views.cpp"
+METAL_RENDERER_PATH = "src/runtime/renderer/metal_renderer.mm"
 
 
 def esc(s: object) -> str:

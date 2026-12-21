@@ -57,8 +57,8 @@ from class_separation_instrument import (
     stop_proc,
 )
 
-if str(ROOT / "python") not in sys.path:
-    sys.path.insert(0, str(ROOT / "python"))
+if str(ROOT / "sdk" / "python") not in sys.path:
+    sys.path.insert(0, str(ROOT / "sdk" / "python"))
 
 from caliper._env_gen import (  # noqa: E402
     CALIPER_AGENT_OFFLINE,
@@ -83,7 +83,7 @@ from caliper._env_gen import (  # noqa: E402
 # Named bounds from existing acceptance suites and demo manifests (examples/mnist/demo.toml --steps 400).
 SKIP_CODE = 77                  # tests/CMakeLists.txt SKIP_RETURN_CODE 77
 SUITE_LIMIT_S = 240.0           # tests/acceptance/class_separation_instrument.py --limit-s 240
-APP_SHUTDOWN_WAIT_S = 20.0      # tests/test_api.cpp p.wait(20000) and tests/acceptance/m17_demo.py
+APP_SHUTDOWN_WAIT_S = 20.0      # src/app/api/tests/test_api.cpp p.wait(20000) and tests/acceptance/m17_demo.py
 CHILD_EXIT_WAIT_S = 10.0        # tests/acceptance/class_separation_instrument.py post-shutdown child reap
 DEMO_STEPS = 400                # examples/mnist/demo.toml --steps 400
 
@@ -231,7 +231,7 @@ def drive(args: argparse.Namespace) -> dict:
     if args.browser:
         if not shutil.which("node") or not (ROOT / "web/node_modules/@playwright/test").exists():
             raise Skip("the browser session requires Node and the web Playwright dependencies")
-        sys.path.insert(0, str(ROOT / "tests/programmable_graphics"))
+        sys.path.insert(0, str(ROOT / "tests/acceptance/programmable_graphics"))
         import viewer_driver as viewer
 
     for rel in (
@@ -248,7 +248,7 @@ def drive(args: argparse.Namespace) -> dict:
         if k not in (CALIPER_API, CALIPER_AUTOLAUNCH, CALIPER_EXIT_AFTER, CALIPER_INSTRUMENT_PATH)
         and not k.startswith("CALIPER_RUN_")
     }
-    env["PYTHONPATH"] = str(ROOT / "python") + os.pathsep + env.get("PYTHONPATH", "")
+    env["PYTHONPATH"] = str(ROOT / "sdk" / "python") + os.pathsep + env.get("PYTHONPATH", "")
 
     pre = subprocess.run(
         [args.python, "-c", "import numpy, torch, torchvision, caliper, caliper._netio, caliper._producer"],

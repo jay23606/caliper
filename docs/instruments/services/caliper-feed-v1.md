@@ -7,15 +7,15 @@ The caller holds its own cursor. Thus the service needs no callbacks across Inst
 
 ## Types
 
-<!-- c-api types sdk/include/caliper/services/feed_v1.h CaliperFeedSample CaliperFeedChannelInfo level=3 -->
+<!-- c-api types sdk/instrument/include/caliper/services/feed_v1.h CaliperFeedSample CaliperFeedChannelInfo level=3 -->
 
 ## Calls
 
-<!-- c-api calls sdk/include/caliper/services/feed_v1.h -->
+<!-- c-api calls sdk/instrument/include/caliper/services/feed_v1.h -->
 
 ## Ids
 
-<!-- c-api ids sdk/include/caliper/services/feed_v1.h -->
+<!-- c-api ids sdk/instrument/include/caliper/services/feed_v1.h -->
 
 ## Semantics
 

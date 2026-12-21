@@ -26,7 +26,7 @@ Serve four asset groups from your web root over `https://` or loopback `http://`
 
 1. `web/docs-embed/caliper-replay.js` (registers `<caliper-replay>` and `<caliper-view>`).
 2. Your `.calrec` file, such as `examples/mnist/recording/recording.calrec`.
-3. The three WebAssembly files (`caliper-views-loader.js`, `caliper-views.js`, and `caliper-views.wasm`), built with `python3 scripts/build_wasm.py` or fetched with `python3 scripts/fetch_wasm.py`.
+3. The three WebAssembly files (`caliper-views-loader.js`, `caliper-views.js`, and `caliper-views.wasm`), built with `python3 tools/build_wasm.py` or fetched with `python3 tools/fetch_wasm.py`.
 4. A fallback screenshot PNG, such as `web/docs-embed/mnist-fallback.png`.
 
 Add the module script and element to your HTML page:
@@ -102,4 +102,4 @@ When `<caliper-view>` loads a multi-step recording without `no-scrubber`, it add
 
 ## MkDocs Documentation Hook
 
-This documentation site serves `<caliper-replay>` assets through `docs-theme/hooks/replay_assets.py`. That hook registers `web/docs-embed/caliper-replay.js`, `examples/mnist/recording/recording.calrec`, `web/docs-embed/mnist-fallback.png`, and any WebAssembly views found in `CALIPER_WASM_DIR` or `python/caliper/_web/` under `assets/caliper-replay/`.
+This documentation site serves `<caliper-replay>` assets through `docs-theme/hooks/replay_assets.py`. That hook registers `web/docs-embed/caliper-replay.js`, `examples/mnist/recording/recording.calrec`, `web/docs-embed/mnist-fallback.png`, and any WebAssembly views found in `CALIPER_WASM_DIR` or `sdk/python/caliper/_web/` under `assets/caliper-replay/`.

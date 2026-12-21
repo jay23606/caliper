@@ -2,7 +2,7 @@
 // shift-drag (selection), wheel (zoom), click (pick) and double-click (reset).
 // Positions are CSS pixels relative to the element.
 //
-// A press follows the rule of the app's camera press (src/host/live/camera_drag.h):
+// A press follows the rule of the app's camera press (src/runtime/live/camera_drag.h):
 // the drag moves the view from the first pointer move, with no dead zone, and a
 // release within CLICK_TOLERANCE of the press point, all through the press, is a
 // click at the press point, which first puts back what the press's motion changed

@@ -55,9 +55,9 @@ Each guide shows one focused task with verified C++17, C, and CMake examples:
 - [Tensor Views](tensor-views.md): Publish heatmaps, scalar series, point clouds, and histograms from CPU, Metal, or CUDA tensors.
 - [Model Watching](model-watching.md): Attach `caliper::watch()` to a LibTorch module and optimizer with one line.
 - [Network Streams](stream-links.md): Start a loopback server with `serve()` or connect to a `caliper serve` hub with `connect()`.
-- [Program Control](program-control.md): Add checkpoints, live parameters, actions, pauses, and linked selections to a C++ loop.
+- [Program Control](run-control-procedure.md): Add checkpoints, live parameters, actions, pauses, and linked selections to a C++ loop.
 - [Window and Offscreen Views](embed-views.md): Attach a native window or offscreen target with `caliper::embed::Core` and save PNG files.
-- [Program Embedding](program-embedding.md): Install `caliper-embed`, build `examples/embed_host` outside this repository, and run an instrument offscreen through the C interface.
+- [Program Embedding](embedding.md): Install `caliper-embed`, build `examples/embed_host` outside this repository, and run an instrument offscreen through the C interface.
 - [Package Linking](linking.md): Install `--component embed`, link `caliper::embed` with CMake, check library versions, set rpath or DLL placement, and build without LibTorch.
 - [Core Frame Loop](frame-loop.md): Drive the five-call C lifecycle, attach `NSView*` or `HWND`, translate input events, set callbacks, draw tensor views, and poll live sessions.
 - [Windowless Mode](windowless-mode.md): Attach a `CALIPER_CANVAS_OFFSCREEN` target with no window, read back RGBA8 pixels, and verify headless runs with `examples/embed_host`.
@@ -74,6 +74,6 @@ The reference pages document every public C++17 and C header, class, option stru
 - [Scene Calls](scene-calls.md): `Scene` geometry primitives, cameras, transforms, class tables, and clears.
 - [LibTorch Adapter Calls](torch-calls.md): `from_torch`, `torch::Tensor` overloads, `WatchOptions`, `watch`, and `WatchHandle`.
 - [Embed Component Calls](embed-calls.md): `caliper::embed::Core`, `RgbaImage`, option structs, and standalone PNG helpers.
-- [Caliper C++ View Part Reference](embedding-api.md): Complete C function, type, constant, and version contract for `include/caliper/embed.h`, `include/caliper/live_views.h`, and `include/caliper/live.h`, plus `caliper-embed` layout and torch-free builds.
+- [Caliper C++ View Part Reference](embedding-api.md): Complete C function, type, constant, and version contract for `sdk/c/include/caliper/embed.h`, `sdk/c/include/caliper/live_views.h`, and `sdk/c/include/caliper/live.h`, plus `caliper-embed` layout and torch-free builds.
 - [Service Catalog](../instruments/services/service-catalog.md): Function tables and semantics for every service ID returned by `caliper_core_get_service()`.
 - [Compatibility and Epochs](../development/compatibility-and-epochs.md): Instrument ABI epoch checks, UI-stack hash verification, and discovery search order.
