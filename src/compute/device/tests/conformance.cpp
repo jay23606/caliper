@@ -1,5 +1,5 @@
 #define DOCTEST_CONFIG_IMPLEMENT
-#include <doctest/doctest.h>
+#include "../../../../tests/support/gpu_skip.h"
 
 #include "compute/device/device_adapter.h"
 #include "compute/device/storage.h"
@@ -245,11 +245,18 @@ int main(int argc, char** argv) {
         adapter = find(row.kind);
         if (!adapter || adapter->kind() != row.kind) return EXIT_FAILURE;
     }
-    if (!adapter || adapter->probe().empty()) {
+    if (!adapter) return EXIT_FAILURE;
+    const auto devices = adapter->probe();
+    // Hosted runners can compile a driver without a device. Missing registry
+    // entries and failures on a required hardware lane must still fail.
+    const auto* row = description(adapter->kind());
+    const bool hardware = row->supports(Export::NativeBuffer) || row->supports(Export::Stream);
+    if (devices.empty() || (hardware && caliper_test::force_no_gpu())) {
         std::cerr << "No device for " << folder << '\n';
+        if (hardware && !caliper_test::require_gpu()) return caliper_test::kSkipExitCode;
         return EXIT_FAILURE;
     }
-    spec = {argv[2], sizeof(Payload), adapter->probe().front().index};
+    spec = {argv[2], sizeof(Payload), devices.front().index};
     if (role == "unit") return doctest::Context().run();
     if (round_trip(role == "producer")) return EXIT_SUCCESS;
     std::cerr << role << " failed to exchange the payload. " << error << '\n';

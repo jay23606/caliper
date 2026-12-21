@@ -234,6 +234,10 @@ CaliperLiveClient* caliper_live_client_open(const CaliperLiveClientDesc* desc) {
     owner->adapter = caliper::device::local_storage(reason);
     if (!owner->adapter) return fail<CaliperLiveClient*>(nullptr, reason);
     owner->device = owner->adapter->native_device(desc->mtl_device, nullptr).handle;
+    if (desc->mtl_device && !owner->device)
+        return fail<CaliperLiveClient*>(nullptr, "live_client_open: invalid native device");
+    // A CPU publisher can start on a machine with no default graphics device.
+    if (!owner->device) owner->adapter = caliper::device::find(CALIPER_DEV_CPU);
     owner->session = session;
     owner->ctl_shm = ctl_shm;
 #ifdef __linux__

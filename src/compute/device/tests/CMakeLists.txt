@@ -33,7 +33,7 @@ function(adapter_tests target registry)
                 COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/round_trip.py"
                         $<TARGET_FILE:${target}> "${adapter}")
             # The reply and process exit bound the test, independent of machine speed.
-            set_tests_properties(caliper_device_${adapter} PROPERTIES LABELS device TIMEOUT 0)
+            set_tests_properties(caliper_device_${adapter} PROPERTIES LABELS device TIMEOUT 0 SKIP_RETURN_CODE 77)
         endif()
     endforeach()
 endfunction()
