@@ -89,9 +89,11 @@ CommandInvocation wait_call(json args) {
 }  // namespace
 
 TEST_CASE("the event kinds have stable names and the ring keeps 1024 events") {
-    for (EventKind k : {EventKind::pick, EventKind::select, EventKind::control, EventKind::run, EventKind::blueprint,
-                        EventKind::approval, EventKind::program, EventKind::state, EventKind::cursor, EventKind::chat})
-        CHECK(event_kind_from_name(event_kind_name(k)) == k);
+    for (const char* name : kEventKinds) {
+        const auto kind = event_kind_from_name(name);
+        REQUIRE(kind);
+        CHECK(std::string(event_kind_name(*kind)) == name);
+    }
     CHECK_FALSE(event_kind_from_name("hover"));
     CHECK(EventRing::kCapacity == 1024);
 }

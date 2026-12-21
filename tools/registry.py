@@ -146,6 +146,11 @@ except ModuleNotFoundError:  # pragma: no cover - package import fallback
         validate_offerings_paths,
     )
 
+try:
+    import registry_events
+except ImportError:
+    from tools import registry_events
+
 REGISTRY_DIR_REL = "registry"
 KNOWN_REGISTRIES: tuple[str, ...] = (
     "versions",
@@ -156,6 +161,7 @@ KNOWN_REGISTRIES: tuple[str, ...] = (
     "codes",
     "demos",
     "offerings",
+    "events",
 )
 
 ALLOWED_CAPTURE_GROUPS: frozenset[str] = frozenset({"value", "major", "minor", "patch"})
@@ -2688,6 +2694,11 @@ def check_limits_copies(root: pathlib.Path, data: dict[str, Any]) -> list[str]:
 # ---------------------------------------------------------------------------
 
 
+def validate_events(data: dict[str, Any]) -> None:
+    validate_schema_version("events", data)
+    registry_events.validate(data)
+
+
 def _make_generic_handler(name: str) -> RegistryHandler:
     def validate(data: dict[str, Any]) -> None:
         validate_schema_version(name, data)
@@ -2814,6 +2825,20 @@ HANDLERS: dict[str, RegistryHandler] = {
         ),
         check_copies=check_demos_copies,
         validate_paths=validate_demos_paths,
+    ),
+    "events": RegistryHandler(
+        name="events",
+        validate=validate_events,
+        block_targets=(
+            BlockTarget("docs/reference/wire-protocol.md", "<!-- BEGIN generated state events -->",
+                        "<!-- END generated state events -->", registry_events.reference),
+        ),
+        full_targets=(
+            FullTarget(rel="src/core/events_gen.h", render=registry_events.header),
+            FullTarget(rel="src/core/events_json.gen.h", render=registry_events.codec),
+            FullTarget(rel="sdk/python/caliper/_events_gen.py", render=lambda data: registry_events.clients(data, python=True)),
+            FullTarget(rel="web/src/events.gen.ts", render=lambda data: registry_events.clients(data, python=False)),
+        ),
     ),
     "offerings": RegistryHandler(
         name="offerings",

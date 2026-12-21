@@ -1,0 +1,41 @@
+# The command table supplies the older payload schemas.
+# Each kind lists only the public fields because producers also hold private data.
+schema_version = 1
+
+[envelope]
+seq = { type = "integer", minimum = 1, description = "Event number. Zero marks the cursor before the first event." }
+time = { type = "string", description = "UTC time in ISO 8601 format with milliseconds." }
+kind = { "$use" = "event_kind", description = "What happened." }
+panel = { type = ["string", "null"], description = "Panel or control ID, or null outside a panel." }
+view = { type = ["string", "null"], description = "Live view name for a pick or selection, or null." }
+origin = { type = "string", enum = ["ui", "builder", "agent", "mcp", "api", "script"], description = "Source of the event. The app reports host state as ui." }
+
+[kinds]
+pick = ["entity", "primitive", "index", "row_id", "position", "pixel", "fields", "program", "item", "annotation"]
+select = ["entities", "truncated"]
+control = ["control", "bind", "value", "key"]
+run = ["change", "state", "step", "name", "value", "status", "text", "attached", "script", "run", "parent", "exit_code", "error", "point", "op"]
+blueprint = ["command", "event", "instrument"]
+approval = ["approval", "command", "state", "target"]
+program = ["program", "change", "host", "half", "pass", "code", "message", "line", "column"]
+state = ["state", "value", "previous", "writer"]
+cursor = ["change", "step", "first", "latest", "playing", "speed"]
+chat = ["state", "stamp"]
+
+# Each state event is a complete value because a reader can miss earlier changes.
+[records.job]
+job = { type = "integer", description = "Job ID. Caliper App reserves zero for submissions without an ID." }
+label = { type = "string", description = "Job name in the tray." }
+state = { type = "string", enum = ["accepted", "started", "progress", "done", "failed", "cancelled"], description = "Job phase." }
+progress = { type = "number", minimum = 0, maximum = 1, description = "Fraction complete, as caliper.jobs.v1 specifies. Zero before the first report." }
+message = { type = "string", description = "Last job message." }
+result = { type = "string", description = "Final message on success. A void callback can return no other value." }
+reason = { type = "string", description = "Cause of failure or cancellation. Empty for other states." }
+
+[records.app]
+page = { type = "string", enum = ["landing", "instrument", "live", "blueprint"], description = "Page on display." }
+workspace = { type = "string", description = "Workspace name without the local path." }
+instrument = { type = "string", description = "Instrument ID on display, or an empty string outside an instrument." }
+attached = { type = "boolean", description = "True while a live source is attached, even before it sends its session ID." }
+attachment = { type = "string", description = "Live session ID, or an empty string when absent." }
+run = { type = "string", description = "Managed run ID, or an empty string for an independent script or no attachment." }
