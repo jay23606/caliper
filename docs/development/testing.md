@@ -376,7 +376,9 @@ Two environment variables control the entries that need outside tools:
 - `CALIPER_BUILDER_TEST_PYTHON` names an interpreter with numpy, pyarrow and the test dependencies of `caliper-agent`. Without it, the cases that run Python are skipped and say so.
 - `CALIPER_BUILDER_TEST_APP` names a `caliper` executable. Without it, `builder_mcp_app` is skipped. With it, the entry runs `caliper-mcp` against that app.
 
-The builder session in the app has its own entries. The entries that start the hidden app are skipped without a Metal device, and all of them run with `CALIPER_AGENT_OFFLINE=1`. The hidden app takes scripted input through `CALIPER_TEST_BLUEPRINT_UI`.
+The builder session in the app has its own entries. The entries that start the hidden app run with `CALIPER_AGENT_OFFLINE=1`. The hidden app takes scripted input through `CALIPER_TEST_BLUEPRINT_UI`.
+
+`caliper_builder_app` checks the startup message for Metal on macOS and Vulkan on supported Linux builds. It follows [GPU Tests](#gpu-tests) if the app reports no device. Other startup failures fail the test.
 
 | Entry | Coverage |
 |---|---|
@@ -573,6 +575,12 @@ The piece suites in `tests/interface/interp_pieces/` verify `attribution_graph@1
 The instrument page cases in `web/test/interp_pieces.spec.ts` open snapshots from the native GPU tool. The layout cases check labels before and after a viewport resize. The hover case finds the feature discs by color and compares their count with the fixture in `hover.json`. The fixture gives one disc for each node of kind 1, except the selected node, which has a lighter color. The test moves over two discs and clicks one to check the hover label, local pick, and selected state. It checks that the browser sends only reads.
 
 The runner subprocess suite `src/core/runner/tests/test_inference_entry.py` checks `caliper.interp._entry` prompt isolation, parameter precedence, and invalid launch flag refusal on the CPU.
+
+## Device Adapter Conformance
+
+Run `ctest --test-dir cmake-build-release -L "^device$" --no-tests=error --output-on-failure` after you build `caliper_device_tests`. CMake adds a case for each adapter in the build. The suite checks the probe, tensor offset, copy policy and read order. A producer and a reader exchange data through a named segment. They wait for publication and the reply through pipes.
+
+A separate build adds one adapter folder and one registry row for a private device kind. The production generator supplies its enum, device table and folder list. Both builds use the same lookup and conformance code. The same checks prove that the `host` adapter retains an alias and the test adapter keeps a copy.
 
 ## GPU Tests
 

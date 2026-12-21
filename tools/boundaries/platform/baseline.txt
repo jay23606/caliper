@@ -59,6 +59,7 @@ src/app/builder/tests/test_builder_app.cpp
 src/app/builder/tests/test_chat_app.cpp
 src/app/builder/tests/test_inline_chat_acp.cpp
 src/app/builder/tests/test_inline_chat_app.cpp
+src/app/builder/tests/test_main.cpp
 src/app/builder/tests/test_runs_pane.cpp
 src/app/main.cpp
 src/app/pages/landing_screen.cpp
