@@ -23,6 +23,7 @@
 #include "scene_parity.h"
 
 #include "../scene/primitive_rows.h"
+#include "gfx/example_draw.h"
 #include "gfx/metal_backend.h"
 #include "gfx/shaders/generated/programs_metal.h"
 
@@ -58,20 +59,6 @@ std::vector<std::uint8_t> read(gfx::Backend& g, gfx::Texture t, std::uint32_t si
     return out;
 }
 
-// The answer to a pick after its ID and depth readbacks complete.
-caliper_scene::PickResult take_pick(gfx::Backend& g, caliper_live_views::SceneView& v, caliper_scene::Hit* hit) {
-    caliper_scene::PickResult r = caliper_scene::PickResult::Pending;
-    for (int tries = 0; tries < 10000 && r == caliper_scene::PickResult::Pending; ++tries) {
-        @autoreleasepool {
-            if (v.id_target()) g.wait(g.last_use(v.id_target()));
-            if (v.depth_target()) g.wait(g.last_use(v.depth_target()));
-            g.poll();
-            r = v.poll_pick(hit);
-        }
-    }
-    return r;
-}
-
 // One fixture: draw, read the targets of the first frame, pick, write.
 bool one(gfx::Backend& g, const primitive_fixtures::Fixture& f, const fs::path& dir, std::string* line) {
     const std::uint32_t S = primitive_fixtures::kSize;
@@ -95,7 +82,11 @@ bool one(gfx::Backend& g, const primitive_fixtures::Fixture& f, const fs::path& 
         if (!view.request_pick(float(p[0]) + 0.5f, float(p[1]) + 0.5f, &why))
             return (*line = f.name + ": pick: " + why, false);
         caliper_scene::Hit hit;
-        const caliper_scene::PickResult r = take_pick(g, view, &hit);
+        if (!caliper_test_pieces::wait_for_pick_readbacks(g, view.id_target(), view.depth_target()))
+            return (*line = f.name + ": pick readback wait failed", false);
+        const auto r = view.poll_pick(&hit);
+        if (r == caliper_scene::PickResult::Pending)
+            return (*line = f.name + ": pick still pending after readback completion", false);
         nlohmann::json j = scene_parity::hit_json(view, r, hit);
         j["at"] = {p[0], p[1]};
         picks.push_back(j);

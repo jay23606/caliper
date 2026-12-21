@@ -20,7 +20,7 @@ function(caliper_image_match_target name)
         "${CMAKE_SOURCE_DIR}/src/host/live/live_scene.cpp" "${CMAKE_SOURCE_DIR}/src/host/live/scene_legacy.cpp"
         "${CMAKE_SOURCE_DIR}/src/host/live/scene_piece_form.cpp")
     target_include_directories(caliper_${name}_match_tests PRIVATE
-        "${CMAKE_SOURCE_DIR}/src/host" "${CMAKE_SOURCE_DIR}/third_party/stb")
+        "${CMAKE_SOURCE_DIR}/src/host" "${CMAKE_SOURCE_DIR}/third_party/stb" "${CMAKE_SOURCE_DIR}/tests")
     target_link_libraries(caliper_${name}_match_tests PRIVATE caliper_draw caliper_draw_host caliper_scene caliper_net
         caliper_tensor_bridge caliper_producer caliper_builder_session caliper::sdk doctest::doctest
         "-framework Metal" "-framework MetalPerformanceShaders" "-framework Foundation")

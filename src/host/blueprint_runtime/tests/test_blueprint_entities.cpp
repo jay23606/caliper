@@ -42,7 +42,7 @@
 
 #include "draw/draw_runtime.h"
 #include "gfx/recording_backend.h"
-#include "../../../../tests/gfx/example_pieces.h"   // the attention arcs piece and its resources
+#include "gfx/example_draw.h"
 #include "../../../../tests/ui_piece/test_clock.h"
 
 #include <algorithm>
@@ -545,14 +545,9 @@ TEST_CASE("entities: the library pieces draw the surface, the path, the points a
     size_t asked = 0, agreed = 0;
     std::string first_pick;
     auto take = [](caliper_gfx::Backend& g, caliper_live_views::SceneView& v, caliper_scene::Hit* hit) {
-        caliper_scene::PickResult r = caliper_scene::PickResult::Pending;
-        for (int k = 0; k < 10000 && r == caliper_scene::PickResult::Pending; ++k) {
-            // The pieces' pick reads the ID target and the depth: each readback is a use of its texture.
-            if (v.id_target()) g.wait(g.last_use(v.id_target()));
-            if (v.depth_target()) g.wait(g.last_use(v.depth_target()));
-            g.poll();
-            r = v.poll_pick(hit);
-        }
+        REQUIRE(caliper_test_pieces::wait_for_pick_readbacks(g, v.id_target(), v.depth_target()));
+        const auto r = v.poll_pick(hit);
+        REQUIRE(r != caliper_scene::PickResult::Pending);
         return r;
     };
     for (int y = 3; y < H; y += 5)

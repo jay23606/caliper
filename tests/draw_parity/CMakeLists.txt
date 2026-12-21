@@ -50,7 +50,7 @@ function(caliper_draw_parity_targets)
         add_executable(caliper_scene_parity_app "${_dir}/scene_parity_app.mm"
             "${CMAKE_SOURCE_DIR}/src/host/live/live_scene.cpp" "${CMAKE_SOURCE_DIR}/src/host/live/scene_legacy.cpp" "${CMAKE_SOURCE_DIR}/src/host/live/scene_piece_form.cpp")
         target_include_directories(caliper_scene_parity_app PRIVATE
-            "${CMAKE_SOURCE_DIR}/src/host" "${CMAKE_SOURCE_DIR}/third_party/stb")
+            "${CMAKE_SOURCE_DIR}/src/host" "${CMAKE_SOURCE_DIR}/third_party/stb" "${CMAKE_SOURCE_DIR}/tests")
         target_link_libraries(caliper_scene_parity_app PRIVATE caliper_draw_host caliper_scene caliper_gfx caliper_net
             caliper_tensor_bridge caliper::sdk "-framework Metal" "-framework Foundation")
         set_source_files_properties("${_dir}/scene_parity_app.mm" PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
