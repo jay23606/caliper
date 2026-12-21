@@ -267,7 +267,11 @@ jobs:
           mkdir -p "$RUNNER_TEMP/ctest-junit"
           cp cmake-build-"$SANITIZER"/sanitize-junit-*.xml "$RUNNER_TEMP/ctest-junit/" 2>/dev/null || true
           python3 scripts/ctest_summary.py "$RUNNER_TEMP/ctest-junit"
-      - if: ${{ !cancelled() }}
+      # Use !cancelled() to keep diagnostics after a test failure without delaying cancellation.
+      - id: upload
+        if: ${{ !cancelled() }}
+        # Only the diagnostic copy is optional. In run 50714332830 the upload failed after both suites passed.
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: sanitizer-${{ env.SANITIZER }}-${{ env.SHARD }}
@@ -276,6 +280,11 @@ jobs:
             cmake-build-${{ env.SANITIZER }}/sanitize-*.log
             cmake-build-${{ env.SANITIZER }}/sanitize-junit-*.xml
           if-no-files-found: ignore
+      # The outcome retains the upload failure even when continue-on-error makes the conclusion success.
+      # Use !cancelled() to bypass the implicit success() check after a failed suite.
+      - name: Warn about a failed diagnostic upload
+        if: ${{ !cancelled() && steps.upload.outcome == 'failure' }}
+        run: echo "::warning title=Sanitizer artifacts::Upload failed for sanitizer-$SANITIZER-$SHARD. See the job log and summary."
       # The free disk after the sanitizer build, which is several times larger than the release build.
       - if: ${{ always() && steps.sccache.outcome == 'success' }}
         run: |
