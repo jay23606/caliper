@@ -461,7 +461,7 @@ set_target_properties(caliper_new_template PROPERTIES CXX_STANDARD 17 CXX_STANDA
 add_subdirectory(src/compute/device)
 add_library(caliper_tensor_bridge STATIC src/runtime/tensor_bridge/tensor_bridge.cpp)
 target_include_directories(caliper_tensor_bridge PUBLIC ${CMAKE_SOURCE_DIR}/src)
-target_link_libraries(caliper_tensor_bridge PUBLIC caliper::sdk)
+target_link_libraries(caliper_tensor_bridge PUBLIC caliper::sdk caliper_device)
 set_target_properties(caliper_tensor_bridge PROPERTIES
     CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON POSITION_INDEPENDENT_CODE ON)
 

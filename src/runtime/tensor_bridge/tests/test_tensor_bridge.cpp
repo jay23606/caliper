@@ -39,6 +39,10 @@ public:
         if (std::strcmp(name_, "vulkan") == 0) return CALIPER_DEV_CUDA;
         return CALIPER_DEV_CPU;
     }
+    unsigned tensor_imports() const override {
+        return interop_device() == CALIPER_DEV_METAL ? caliper::device::Export::NativeBuffer
+                                                    : caliper::device::Export::SharedHandle;
+    }
     void window_hints() override {}
 
     uint64_t tex_create_rgba8(int w, int h) override {

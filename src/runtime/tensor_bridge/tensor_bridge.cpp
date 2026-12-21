@@ -96,6 +96,7 @@ bool is_contiguous(const CaliperTensor& t) {
     int64_t expected = 1;
     for (int i = t.ndim - 1; i >= 0; --i) {
         if (t.strides[i] != expected) return false;
+        if (t.shape[i] <= 0 || t.shape[i] > INT64_MAX / expected) return false;
         expected *= t.shape[i];
     }
     return true;
@@ -119,17 +120,23 @@ int dtype_size(CaliperDType d) {
 // about. Returns false on non-positive dims, negative strides, or overflow.
 constexpr int64_t kMaxExtentElems = int64_t(1) << 40;   // ~1e12 elements
 bool safe_extent_elems(const CaliperTensor& t, int64_t* out) {
+    if (t.ndim < 1 || t.ndim > 8) return false;
     int64_t maxidx = 0;
     for (int i = 0; i < t.ndim; ++i) {
         if (t.shape[i] <= 0 || t.strides[i] < 0) return false;
+        if (t.strides[i] && t.shape[i] - 1 > (kMaxExtentElems - 1 - maxidx) / t.strides[i]) return false;
         maxidx += (t.shape[i] - 1) * t.strides[i];
-        if (maxidx < 0 || maxidx >= kMaxExtentElems) return false;  // overflow/sane
     }
     *out = maxidx + 1;
     return true;
 }
 
 }  // namespace
+
+uint64_t tensor_extent_bytes(const CaliperTensor& t) {
+    int64_t extent = 0;
+    return safe_extent_elems(t, &extent) ? uint64_t(extent) * dtype_size(t.dtype) : 0;
+}
 
 // Install the host's caliper.log.v1 route for bridge rejections. Declared (not
 // in the frozen tensor_bridge.h) by ../instrument_host/host_services.cpp, which owns log_impl.
@@ -255,7 +262,7 @@ void expand_u8_to_rgba8(const uint8_t* src, int w, int h, int c, uint8_t* dst) {
 // TensorBridge
 // ---------------------------------------------------------------------------
 
-TensorBridge::TensorBridge(HostRenderer& renderer) : renderer_(renderer) {
+TensorBridge::TensorBridge(HostRenderer& renderer, Lookup lookup) : renderer_(renderer), lookup_(lookup) {
     // The backend declares the device its zero-copy path imports (spec §3.4).
     // Vulkan reports CUDA only when a UUID-matched CUDA device is actually
     // paired, so on a hybrid/CPU-Vulkan box the bridge advertises CPU and
@@ -283,16 +290,16 @@ bool accept_shape(const CaliperTensor& t, CaliperDeviceKind active,
     if (t.device != CALIPER_DEV_CPU && t.device != active)
                                          { bridge_log("foreign device");   return false; }
     if (dtype_size(t.dtype) == 0)        { bridge_log("unknown dtype");    return false; }
-    if (!is_contiguous(t))               { bridge_log("non-contiguous");   return false; }
     if (!safe_extent_elems(t, extent))   { bridge_log("bad extent");       return false; }
+    if (!is_contiguous(t))               { bridge_log("non-contiguous");   return false; }
     return true;
 }
 
-// Shared acceptance checks for BOTH entry points: data present, device is CPU
-// or the active backend, row-major contiguous, and a bounded extent.
-bool accept_common(const CaliperTensor& t, CaliperDeviceKind active) {
+// A device outside the active backend needs an adapter for the copy route.
+bool accept_common(const CaliperTensor& t, CaliperDeviceKind active, TensorBridge::Lookup lookup) {
     if (t.data == nullptr)               { bridge_log("null data");        return false; }
     int64_t extent = 0;
+    if (t.device != CALIPER_DEV_CPU && t.device != active && lookup(t.device)) active = t.device;
     return accept_shape(t, active, &extent);
 }
 }  // namespace
@@ -302,7 +309,7 @@ CaliperTextureId TensorBridge::texture_from_tensor(const CaliperTensor* t, uint3
     if (t->dtype != CALIPER_DT_U8 || t->ndim != 3) { bridge_log("direct: want 3D u8"); return 0; }
     const int c = (int)t->shape[2];
     if (c < 1 || c > 4)                         { bridge_log("direct: C not in 1..4"); return 0; }
-    if (!accept_common(*t, active_device_))     return 0;
+    if (!accept_common(*t, active_device_, lookup_))     return 0;
 
     const int h = (int)t->shape[0], w = (int)t->shape[1];
     const uint64_t tex = renderer_.tex_create_rgba8(w, h);
@@ -326,7 +333,7 @@ CaliperTextureId TensorBridge::texture_from_tensor_mapped(const CaliperTensor* t
     if (!t)                                        { bridge_log("null tensor"); return 0; }
     if (t->dtype != CALIPER_DT_F32 || t->ndim != 2) { bridge_log("mapped: want 2D f32"); return 0; }
     if (colormap_lut(colormap) == nullptr)         { bridge_log("mapped: bad colormap"); return 0; }
-    if (!accept_common(*t, active_device_))        return 0;
+    if (!accept_common(*t, active_device_, lookup_))        return 0;
 
     const int h = (int)t->shape[0], w = (int)t->shape[1];
     const uint64_t tex = renderer_.tex_create_rgba8(w, h);
@@ -363,7 +370,7 @@ bool TensorBridge::update_texture(CaliperTextureId tex, const CaliperTensor* t) 
     Entry& e = it->second;
 
     if (!desc_matches_entry(e, *t)) return false;
-    if (!accept_common(*t, active_device_)) return false;
+    if (!accept_common(*t, active_device_, lookup_)) return false;
     return upload_into(e, t);
 }
 
@@ -517,21 +524,29 @@ bool TensorBridge::set_mapping(CaliperTextureId tex, int32_t colormap,
 }
 
 bool TensorBridge::upload_into(Entry& e, const CaliperTensor* t) {
-    // The renderer owns its opaque texture input. Only the host conversion
-    // below needs a CPU span. A device update must preserve the stream token.
-    if (t->device != CALIPER_DEV_CPU) {
-        const uint32_t* lut = e.mapped ? colormap_lut(e.colormap) : nullptr;
-        return renderer_.tex_update_from_device(e.tex, *t, lut, e.vmin, e.vmax);
-    }
     const uint64_t pixels = uint64_t(e.w) * uint64_t(e.h);
-    const uint64_t bytes = pixels * (e.mapped ? sizeof(float) : e.channels);
-    std::string error;
-    auto input = caliper::device::wrap(*t, 0, bytes, error);
-    if (!input) {
-        bridge_log(error.c_str());
-        return false;
+    const void* data = t->data;
+    std::vector<uint8_t> copied;
+    if (t->device != CALIPER_DEV_CPU) {
+        const auto* row = caliper::device::description(t->device);
+        const auto imports = renderer_.tensor_imports();
+        if (row && imports && t->device == active_device_ && row->supports(imports)) {
+            const uint32_t* lut = e.mapped ? colormap_lut(e.colormap) : nullptr;
+            return renderer_.tex_update_from_device(e.tex, *t, lut, e.vmin, e.vmax);
+        }
+        // An opaque queue belongs to the paired backend. A synchronous copy
+        // must never race a producer that still holds it.
+        auto* adapter = lookup_(t->device);
+        if (!adapter || !row || t->stream) { bridge_log("no synchronous device copy"); return false; }
+        const auto bytes = pixels * (e.mapped ? sizeof(float) : size_t(e.channels));
+        std::string error;
+        auto view = adapter->wrap_tensor({row->dlpack, t->device_index, t->data, 0, bytes, {}}, error);
+        if (!view) { bridge_log(error.c_str()); return false; }
+        copied.resize(bytes);
+        if (!adapter->copy_to_host(*view, copied.data(), error)) { bridge_log(error.c_str()); return false; }
+        renderer_.note_copy(bytes);
+        data = copied.data();
     }
-    const auto* data = input->host_pointer;
     // A backend that colormaps host memory on its GPU (the browser's WebGPU
     // renderer, web/wasm) takes the f32 bytes as they are; every other backend
     // returns false and keeps the CPU staging below.
