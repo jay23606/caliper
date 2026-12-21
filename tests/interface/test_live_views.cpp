@@ -1551,9 +1551,10 @@ TEST_CASE("live_views/hover: a CPU payload is copied at apply, so hover reads va
 // staged once per buffer; series and histogram values are copied at apply.
 namespace {
 caliper_stats::ViewCopies copies_of(CaliperCore* core, const char* name) {
-    caliper_stats::ViewCopies v{};
-    caliper_stats::view_copies(core, name, &v);
-    return v;
+    CaliperViewCopies v{};
+    v.struct_size = sizeof(v);
+    REQUIRE(caliper_core_view_copies(core, name, &v));
+    return {{v.copies, v.copy_bytes}, {v.last_copies, v.last_copy_bytes}};
 }
 }  // namespace
 
@@ -1719,6 +1720,16 @@ TEST_CASE("live_views/frame stats: CALIPER_METAL_STATS records frame and GPU tim
             if (fs.update_gpu_n >= 5 && fs.draw_gpu_n >= 1 && fs.frame_gpu_n >= 4) break;
             std::this_thread::sleep_for(std::chrono::milliseconds(5));
         }
+        CaliperFrameStats snapshot{};
+        // A short output buffer must not reset the window before the caller can read it.
+        CHECK_FALSE(caliper_core_frame_stats(c.core, &snapshot, true, nullptr, nullptr));
+        snapshot.struct_size = sizeof(snapshot);
+        using Counts = std::map<std::string, uint64_t>;
+        Counts paths;
+        REQUIRE(caliper_core_frame_stats(c.core, &snapshot, false, [](void* data, const char* path, uint64_t n) {
+            static_cast<Counts*>(data)->emplace(path, n);
+        }, &paths));
+        REQUIRE(snapshot.recorded);
         REQUIRE(caliper_stats::frame_stats(c.core, &fs, true));
         // The loop drew five frames, and wait_read_done draws one more for each
         // check that found the read not done.
@@ -1733,6 +1744,8 @@ TEST_CASE("live_views/frame stats: CALIPER_METAL_STATS records frame and GPU tim
         CHECK(fs.draw_gpu_n >= 1);
         CHECK(fs.frame_gpu_n >= 1);
         std::map<std::string, uint64_t> upd(fs.updates.begin(), fs.updates.end());
+        CHECK(paths == upd);
+        CHECK(snapshot.frame_ms_p50 == fs.frame_ms_p50);
         // Each of the five applies of the METAL heatmap encodes its one update
         // at once (MetalRenderer::stats_update), thus the count is exact.
         CHECK(upd["compute-imported"] == 5);
