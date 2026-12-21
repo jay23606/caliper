@@ -2,29 +2,10 @@
 // The event ring (design/instruments.md, Events): the last 1,024 things that
 // happened in the app, which the command events.wait gives to an agent.
 //
-// An event has a number `seq` that grows by one with each push, starting at
-// 1, the time of its push, a kind and the kind's own fields. The kinds:
-//   pick      a click on an item of a scene, in a scene panel or a live view
-//   select    a selection made or cleared in the same places
-//   control   the person finished an edit of a control of the blueprint
-//   run       the attached script changed: its state, a parameter it applied,
-//             the end of an action, its attachment
-//   blueprint      a command changed the open blueprint (from the journal)
-//   approval  a card asked for the person's decision, or was decided
-//   program   a GPU program compiled, warned, was refused or stopped
-//             (design/gpu-programs.md, Program Events); its host pushes it
-//   state     a state variable took a new value
-//   cursor    the time cursor went live or held, played, moved or was clamped
-//             (design/instrument-interface.md, Events)
-//   state     a state variable took a new value
-//   cursor    the time cursor went live or held, played, moved or was clamped
-//             (design/instrument-interface.md, Events)
-//   chat      an item of the side chat's conversation appeared or changed its
-//             status, or the chat's header changed; at most one in a frame,
-//             with the state and the stamp only (the app's chat pane)
-//   job       complete state of one job, through its single end
-//   app       page, workspace, instrument and run attachment
-// Hovers never enter the ring.
+// registry/events.toml defines the kinds and public fields. Each push adds
+// one to the sequence. Zero marks the cursor before the first event.
+// A snapshot retains the last complete state of the app and each job in
+// the tray, even after the ring drops the corresponding change.
 //
 // A cursor is the seq of the last event a reader looked at; 0 reads from the
 // oldest event kept. A read returns the events after the cursor that match a
@@ -124,19 +105,16 @@ private:
 // The handler of events.wait: reads the ring at once, never waits.
 CommandOutput events_wait_command(const CommandContext& context, EventRing& ring);
 
-// The most calls of events.wait that wait_for_events() holds at once. Each
-// held call takes one of the 32 command slots of Caliper API
-// (ApiOptions::max_commands) for up to 60 s, so 8 leave 24 slots for other
-// commands. A call over the bound fails at once with kEventsTooManyWaits.
+// Each held call takes one command slot until it returns or disconnects.
+// Eight waits leave 24 of the 32 default Caliper API slots for commands
+// that can produce the events (ApiOptions::max_commands).
 inline constexpr std::size_t kMaxEventWaits = 8;
 inline constexpr const char* kEventsTooManyWaits = caliper_codes::kEventsTooManyWaits;
 
-// events.wait for a caller that may block its own thread: submits the
-// invocation to the queue; when it answers with no event and timeout_s is
-// above 0, waits on the ring until a matching event or the end of timeout_s,
-// then submits it again with timeout_s 0. When kMaxEventWaits calls wait
-// already, it answers kEventsTooManyWaits at once instead of the wait.
-// Caliper API serves events.wait through it.
+// Caliper API submits events.wait to the queue. A snapshot returns at once.
+// After an empty read the caller waits on the ring, then submits a read at
+// the returned cursor. A follow request has no deadline because the job
+// duration is unknown. Other requests use timeout_s.
 CommandResult wait_for_events(CommandQueue& queue, EventRing& ring, CommandInvocation invocation,
                               const std::atomic<bool>* cancelled = nullptr);
 

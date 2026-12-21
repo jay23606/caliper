@@ -154,6 +154,25 @@ TEST_CASE("an app event replaces the entire attachment and repeated frames add n
     CHECK(after.instrument.empty());
 }
 
+TEST_CASE("a child job can send its final progress and result together") {
+    Bench bench("job-child-result");
+    caliper_host::JobSystem::JobView view;
+    view.label = "worker";
+    view.running = true;
+    const auto id = bench.jobs.add_remote_view(view);
+    REQUIRE(id);
+    view.progress = 1.0f;  // The child finished all the work before its next update.
+    view.message = "complete";
+    view.running = false;
+    bench.jobs.update_remote_view(id, view);
+    const auto states = bench.through_end(id);
+    REQUIRE(states.size() == 4);  // Acceptance, start, last progress and result.
+    CHECK(states[2].state == JobState::Progress);
+    CHECK(states[2].progress == view.progress);
+    CHECK(states[3].state == JobState::Done);
+    CHECK(states[3].result == view.message);
+}
+
 TEST_CASE("a child job confirms cancellation once even if its process disconnects") {
     Bench bench("job-child");
     caliper_host::JobSystem::JobView view;

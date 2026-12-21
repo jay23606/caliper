@@ -49,6 +49,22 @@ JobState end_state(const JobSystem::JobView& view) {
     return view.cancelled ? JobState::Cancelled : JobState::Done;
 }
 
+void report_child_update(const std::weak_ptr<JobEventSink>& events, const JobSystem::JobView& before,
+                         const JobSystem::JobView& view) {
+    // The child can return between two publications. Report the last change
+    // before the end, but never mistake a failure reason for progress text.
+    if (view.failed && !view.running) {
+        if (view.progress != before.progress) {
+            auto last = before;
+            last.progress = view.progress;
+            report(events, last, JobState::Progress);
+        }
+    } else if (view.progress != before.progress || view.message != before.message || view.label != before.label) {
+        report(events, view, JobState::Progress);
+    }
+    if (!view.running) report(events, view, end_state(view));
+}
+
 void forget(const std::weak_ptr<JobEventSink>& events, uint64_t id) {
     if (auto sink = events.lock()) sink->forget_job(id);
 }
@@ -327,9 +343,7 @@ uint64_t JobSystem::add_remote_view(JobView view) {
         remote.view.message = kPressureStopped;
         remote.cancel_requested = remote.pressure_stopped = true;
     }
-    if (remote.view.progress != initial.progress || !remote.view.message.empty())
-        report(remote.events, remote.view, JobState::Progress);
-    if (!remote.view.running) report(remote.events, remote.view, end_state(remote.view));
+    report_child_update(remote.events, initial, remote.view);
     remote_jobs_.emplace(id, std::move(remote));
     return id;
 }
@@ -345,9 +359,7 @@ bool JobSystem::update_remote_view(uint64_t id, JobView view) {
         view.message = kPressureStopped;
     }
     // The child refreshes an unchanged view to receive cancellation requests.
-    if (!view.running) report(remote.events, view, end_state(view));
-    else if (view.progress != remote.view.progress || view.message != remote.view.message || view.label != remote.view.label)
-        report(remote.events, view, JobState::Progress);
+    report_child_update(remote.events, remote.view, view);
     remote.view = std::move(view);
     return remote.view.running && remote.cancel_requested;
 }
