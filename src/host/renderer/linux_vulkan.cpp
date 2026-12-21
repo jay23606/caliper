@@ -8,6 +8,7 @@
 #include "renderer/cuda_driver.h"
 #include "renderer/linux_vulkan_targets.h"
 #include "renderer/vulkan_display.h"
+#include "ui/frame_textures.h"
 
 #define GLFW_INCLUDE_NONE
 #include <GLFW/glfw3.h>
@@ -184,14 +185,7 @@ struct Rendering {
         for (auto& entry : textures) graphics->release(entry.second.handle);
         graphics.reset();
         if (backend) {
-            // The platform list dates from EndFrame. The atlas owner may
-            // have retired old pages while this canvas was inactive.
-            auto& list = ImGui::GetPlatformIO().Textures;
-            list.clear();
-            for (auto* atlas : context->FontAtlases)
-                if (atlas->OwnerContext == context)
-                    for (auto* tex : atlas->TexList) list.push_back(tex);
-            for (auto* tex : context->UserTextures) list.push_back(tex);
+            caliper_ui::list_owned_textures();   // the list of the last frame can name freed atlas pages
             ImGui_ImplVulkan_Shutdown();
         }
         if (platform) ImGui_ImplGlfw_Shutdown();
