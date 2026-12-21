@@ -120,20 +120,22 @@ A new command adds one row to the command table and one handler in the `core` mo
 
 ## Migration State
 
-The source files now use the layer folders above. The live client and its POSIX test are in `src/compute/live/`. The views are in `src/runtime/live/`. The four interfaces are in `sdk/instrument/`, `sdk/python/`, `sdk/cpp/` and `sdk/c/`.
+[Module Map](module-map.md) lists the eight source folders, their targets and the four interfaces under `sdk/`. The POSIX client and its tests use `src/compute/live/`. The views use `src/runtime/live/`. Caliper JS and the WebAssembly project remain under `web/`.
 
-The move script, rules and index map are in `tools/`. The map gives the new path for each file in the original index. [Ordered Layers](../roadmap/plan.md#ordered-layers) gives the sequence of changes.
+[Layout Checks](ci.md#layout-checks) compares the tracked folders with the [Layers](#layers) table and checks test locations. The folder sets match. Three files in `tests/support/` declare doctest cases. These are `gfx/gfx_main.cpp`, `interp_pieces/dense_cells.h` and `interp_pieces/exposure.h`. The CTest driver `src/core/cmake/check_offline_tests.cmake` and the Rust cases in `tools/shaders/caliper-wgsl/src/lib.rs` also sit outside test folders.
+
+The move tools remain for [Enforced Boundaries](../roadmap/plan.md#enforced-boundaries). The script `tools/move_layers.py` uses `tools/codebase-structure-rules.txt`. The file `tools/codebase-structure-map.tsv` maps the original index to the new paths.
 
 Most properties do not hold. The table states the state of each property.
 
 | Property | State Today |
 |---|---|
 | One reference | Holds. The last scan gave one home to each rule copy and plan copy that it found, and the other pages link to that home. |
-| Ordered layers | Partly holds. The folders follow the layers. The dependencies between modules still need review. |
+| Ordered layers | Partly holds. CI checks the layer folders. Dependencies between modules can still go against the order. |
 | Enforced boundaries | Does not hold. CMake targets keep the headless builder free of windows and graphics backends, and `caliper_sdk_install` keeps instruments away from `caliper/embed.h`. No tool checks include direction. The headless builder includes generated tables, base utilities and the Luau interface engine from `src/protocol/` and `src/runtime/`. |
 | One command path | Partly holds. Caliper API, Caliper MCP, Caliper AI and Caliper Web submit commands to `CommandQueue`. Deferred actions in `src/app/main.cpp`, the Luau run controls and the live run bar still change state outside the queue. Slow commands drain on a job thread while the frame skips the session, and approval cards close after a wait. |
 | One name per concept | Partly holds. `tools/registry.py --check` checks product names and retired terms in listed copies. Older names, such as `ui_piece`, widget and project, remain in files and types. |
 | Generated surfaces | Partly holds. `registry/` generates names, codes, limits, versions and environment tables, and the command table generates [Caliper MCP Commands](../reference/mcp-commands.md). The [Caliper API](../agents/http-api.md) page is written by hand, and Caliper Py and Caliper JS have no generated command bindings. |
-| Tests as product code | Does not hold. The builder modules keep their tests beside them, and the builder suites drive the session headless. Tests across modules use the folders under `tests/`. The shared `caliper_tests` executable holds the tests of many modules. App lifecycle changes, such as Home, Detach and a workspace open, need the hidden app and the scripted interface drivers. A first count on `main` found 189 sleep calls in 98 test files and 79 lines with a numeric wait or time limit in 43 files. |
+| Tests as product code | Does not hold. The builder modules keep their tests beside them, and the builder suites drive the session headless. The test location check reports the cases above. The shared `caliper_tests` executable holds the tests of many modules. App lifecycle changes, such as Home, Detach and a workspace open, need the hidden app and the scripted interface drivers. A first count on `main` found 189 sleep calls in 98 test files and 79 lines with a numeric wait or time limit in 43 files. |
 | Platform code in platform folders | Does not hold. Some OS files still sit beside shared code. Files for one OS already carry the OS in their names. The graphics layer has its backends and an import of external memory, but no device adapter exists. The Metal and CUDA memory code sits in the live client, the producer, the renderer and the SDK sources. A count on 20 December 2026 found 854 conditions on an OS or a GPU in 178 files that carry no OS or graphics interface in their place. |
 | No unused or repeated code | Does not hold. 28 product files and 23 test files have more than 2,000 lines. No tool checks for unused code or for repeated code. The MNIST demo keeps numbered copies of its pieces, such as seven versions of `mnist_class_axes`. |
