@@ -137,6 +137,14 @@ Caliper C++ and Caliper SDK use the same device values from `registry/devices.to
 
 The source files now use the layer folders above. The live client and its POSIX test are in `src/compute/live/`. The views are in `src/runtime/live/`. The interfaces are in `sdk/instrument/`, `sdk/python/`, `sdk/js/`, `sdk/cpp/` and `sdk/c/`.
 
+Caliper Py reads [copy counters and frame statistics](../cpp/embedding-api.md#copy-counters-and-frame-statistics) through the embed C interface. It needs no renderer header.
+
+The native hosts register one `LuauChecks` provider from `runtime` for blueprint validation and session commands. The draw runtime uses the same provider on native hosts and in Caliper Web. Each caller passes the source check to the manifest validator in `compute`. The validator receives a verdict with the source location. Only the session requests lint findings and gesture data.
+
+The tests in `compute/programs` use the manifest verdict. The engine tests check bytecode. The library layout test uses the blueprint parser in `tests/commands/`. The command server test there uses the Caliper MCP client. The memory pressure suite covers jobs and the hub. The wire suite checks live programs.
+
+The WGSL suite in `tests/commands/` compares compiler output with generated shaders. The Metal tests in `tests/interface/gfx/` use the renderer and the tensor bridge for colormap readbacks. The Vulkan tests there draw library pieces.
+
 The move script, rules and index map are in `tools/`. The map gives the new path for each file in the original index. [Ordered Layers](../roadmap/plan.md#ordered-layers) gives the sequence of changes.
 
 Most properties do not hold. The table states the state of each property.
@@ -145,7 +153,7 @@ Most properties do not hold. The table states the state of each property.
 |---|---|
 | One reference | Holds. The last scan gave one home to each rule copy and plan copy that it found, and the other pages link to that home. |
 | Ordered layers | Partly holds. No two modules in `runtime` include each other. Mutual includes remain in `app`, `compute` and `protocol`. |
-| Enforced boundaries | Partly holds. [CI](ci.md#source-boundaries) checks includes and imports. Caliper Py and Caliper JS pass without exceptions. The include list contains 13 paths with 20 violations. CMake checks some links. |
+| Enforced boundaries | Partly holds. [CI](ci.md#source-boundaries) checks includes and imports. Caliper Py and Caliper JS pass without exceptions. The session uses `LuauChecks` for piece analysis. The `blueprint.check` command applies the frame budget and shares its warning format with offscreen draws. No file in `core` includes a header from `runtime`. CMake checks some links. |
 | One command path | Partly holds. Caliper API, Caliper MCP, Caliper AI and Caliper Web submit commands to `CommandQueue`. Deferred actions in `src/app/main.cpp`, the Luau run controls and the live run bar still change state outside the queue. Slow commands drain on a job thread while the frame skips the session, and approval cards close after a wait. |
 | One name per concept | Partly holds. `tools/registry.py --check` checks product names and retired terms in listed copies. Older names, such as `ui_piece`, widget and project, remain in files and types. |
 | Generated surfaces | Partly holds. `registry/` generates device kinds, names, codes, limits, versions and environment tables, and the command table generates [Caliper MCP Commands](../reference/mcp-commands.md). The [Caliper API](../agents/http-api.md) page is written by hand, and Caliper Py and Caliper JS have no generated command bindings. |
