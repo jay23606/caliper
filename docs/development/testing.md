@@ -579,7 +579,7 @@ The runner subprocess suite `src/core/runner/tests/test_inference_entry.py` chec
 
 Run `ctest --test-dir cmake-build-release -L "^device$" --no-tests=error --output-on-failure` after you build `caliper_device_tests`. CMake adds a case for each adapter in the build. The suite checks the probe, tensor offset, copy policy and read order. A producer and a reader exchange data through a named segment. They wait for publication and the reply through pipes.
 
-The test folder also registers a CPU adapter that copies the input. Its registry stays separate because its device kind matches the `host` adapter. The same checks prove that the `host` adapter retains an alias and the test adapter keeps a copy.
+A separate build adds one adapter folder and one registry row for a private device kind. The production generator supplies its enum, device table and folder list. Both builds use the same lookup and conformance code. The same checks prove that the `host` adapter retains an alias and the test adapter keeps a copy.
 
 ## GPU Tests
 

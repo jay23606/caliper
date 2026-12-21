@@ -8,10 +8,6 @@
 #include <iostream>
 #include <string>
 
-namespace caliper::device {
-DeviceAdapter* find_test(CaliperDeviceKind);
-}
-
 namespace {
 using namespace caliper::device;
 
@@ -60,12 +56,22 @@ TEST_CASE("A failed submission cannot report a complete read") {
     CHECK_FALSE(error.empty());
 }
 
-TEST_CASE("A synchronous adapter refuses an outstanding writer before submission") {
-    if (adapter->capabilities(spec.index).stream_ordered) return;
+TEST_CASE("A synchronous adapter refuses a foreign consumer stream") {
+    REQUIRE_FALSE(adapter->capabilities(spec.index).stream_ordered);
     auto slot = adapter->create_segment(spec, error);
     REQUIRE_MESSAGE(slot, error);
     bool submitted = false;
     ReadSpec read{{}, slot.get(), [&](const Segment&, void*) { return submitted = true; }};
+    CHECK_FALSE(adapter->read(*slot, read, error));
+    CHECK_FALSE(submitted);
+}
+
+TEST_CASE("A read refuses an unresolved producer event before submission") {
+    auto slot = adapter->create_segment(spec, error);
+    REQUIRE_MESSAGE(slot, error);
+    bool submitted = false;
+    ReadSpec read{{ExternalSync::Event, nullptr, 1}, nullptr,
+                  [&](const Segment&, void*) { return submitted = true; }};
     CHECK_FALSE(adapter->read(*slot, read, error));
     CHECK_FALSE(submitted);
 }
@@ -107,15 +113,10 @@ int main(int argc, char** argv) {
     // round_trip.py passes the registered folder, segment name and role.
     if (argc != 4) return EXIT_FAILURE;
     const std::string folder = argv[1], role = argv[3];
-    if (folder == "test_adapter") {
-        adapter = find_test(CALIPER_DEV_CPU);
-        if (adapter == find(CALIPER_DEV_CPU)) return EXIT_FAILURE;
-    } else {
-        for (const auto& row : device_kinds) {
-            if (row.adapter != folder) continue;
-            adapter = find(row.kind);
-            if (!adapter || adapter->kind() != row.kind) return EXIT_FAILURE;
-        }
+    for (const auto& row : device_kinds) {
+        if (row.adapter != folder) continue;
+        adapter = find(row.kind);
+        if (!adapter || adapter->kind() != row.kind) return EXIT_FAILURE;
     }
     if (!adapter || adapter->probe().empty()) {
         std::cerr << "No device for " << folder << '\n';
