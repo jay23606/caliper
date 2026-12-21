@@ -75,7 +75,7 @@ def check(tool, baseline, base):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("name", choices=["includes", "python", "web"])
+    parser.add_argument("name", choices=["includes", "python", "web", "platform"])
     options = parser.add_mutually_exclusive_group()
     options.add_argument("--base", help="compare with the pull request or merge group base")
     options.add_argument("--write", action="store_true", help="record current paths for migration")

@@ -45,5 +45,7 @@ jobs:
           # Only the parser and rule are needed. Run no package lifecycle scripts.
           npm ci --prefix tools/boundaries/web --ignore-scripts
           python -m tools.boundaries.check web --base "${BASE:?}"
+      - name: Check Platform Conditions
+        run: python -m tools.boundaries.check platform --base "${BASE:?}"
       - name: Check Boundary Fixtures
         run: python -m unittest tests/commands/tools/test_boundaries.py
