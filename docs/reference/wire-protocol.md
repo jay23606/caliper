@@ -290,7 +290,7 @@ The folder `tests/support/fixtures/wire_v3` holds test data that every codec imp
 
 - **C++ (`NetSource` and hub):** `src/protocol/net/wire.cpp`, `src/protocol/net/wire_controls.cpp`, `src/protocol/net/wire_programs.cpp`, `src/protocol/net/wire_scene.cpp`, and `src/protocol/net/wire_timelines.cpp`.
 - **Caliper Py (`caliper`):** `sdk/python/caliper/_wire.py`, `sdk/python/caliper/_wire_frame.py`, `sdk/python/caliper/_wire_messages.py`, `sdk/python/caliper/_wire_dataview.py`, `sdk/python/caliper/_wire_controls.py`, `sdk/python/caliper/_wire_scenes.py`, `sdk/python/caliper/_wire_programs.py`, and `sdk/python/caliper/_wire_recordings.py`.
-- **Caliper JS (`web/`):** `web/src/protocol/codec.ts`, `web/src/protocol/frame.ts`, `web/src/protocol/messages.ts`, `web/src/protocol/controls.ts`, `web/src/protocol/param-text.ts`, `web/src/protocol/scenes.ts`, `web/src/protocol/programs.ts`, and `web/src/protocol/timelines.ts`.
+- **Caliper JS** uses `sdk/js/protocol/` for `codec.ts`, `frame.ts`, `messages.ts`, `controls.ts`, `param-text.ts`, `scenes.ts`, `programs.ts` and `timelines.ts`.
 
 | File | Contents |
 |---|---|

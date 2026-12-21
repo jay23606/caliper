@@ -19,7 +19,7 @@
 // notices as a turn (0.02 radians). Drags that move no camera keep their own thresholds: ImGui's
 // drag threshold (io.MouseDragThreshold) for a blueprint panel's box selection, a drag from the builder
 // pane or a slider, and kClickSlop for the selections of the live views. The browser element
-// (web/src/views/interact.ts) follows the same rule with the same tolerance in CSS pixels.
+// (sdk/js/views/interact.ts) follows the same rule with the same tolerance in CSS pixels.
 #pragma once
 
 #include "runtime/scene/camera.h"

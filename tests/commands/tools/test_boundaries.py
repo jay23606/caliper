@@ -100,17 +100,24 @@ class PythonImports(SourceCases, unittest.TestCase):
         self.assertIn(("sdk/python/caliper/__init__.py", "caliper.interp.helper"), self.findings())
 
 
-class WebImports(BoundaryCases, unittest.TestCase):
+class WebImports(SourceCases, unittest.TestCase):
     tool = web_imports
-    source = "web/src/client/probe.ts"
+    source = "sdk/js/client/probe.ts"
     good = "import '../protocol/message.js';\n"
-    bad = "import '../render/private.js';\n"
-    other = "import '../page/viewer.js';\n"
+    bad = "import '../../../web/src/audio/player.js';\n"
     support = {
-        "web/src/render/private.ts": "export {};",
-        "web/src/page/viewer.ts": "export {};",
-        "web/src/protocol/message.ts": "export {};",
+        "web/src/audio/player.ts": "export {};",
+        "web/src/page/viewer.ts": "import '../../../sdk/js/client/probe.js';",
+        "sdk/js/protocol/message.ts": "export {};",
     }
+
+    def test_viewer_can_use_the_client(self):
+        self.assertFalse(self.findings())
+
+    def test_type_import_in_a_new_folder_cannot_reach_the_viewer(self):
+        source = "sdk/js/views/probe.ts"
+        self.write(source, "import type { Page } from '../../../web/src/page/viewer.js';")
+        self.assertIn(source, {path for path, detail in self.findings()})
 
     def test_syntax_error_is_never_a_baseline_entry(self):
         self.write(self.source, "const broken: = ;")

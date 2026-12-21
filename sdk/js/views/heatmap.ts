@@ -3,8 +3,8 @@
 // and column indices, hover and a rectangle selection, drawn with Canvas 2D
 // (render/heatmap-2d.ts).
 
-import { colormapLut, lutCss } from '../render/colormap.js';
-import { Heatmap2D } from '../render/heatmap-2d.js';
+import { colormapLut, lutCss } from '../colors/colormap.js';
+import { Heatmap2D } from './heatmap-2d.js';
 import { COLORMAPS, snapshotRange, type PayloadAxis, type SnapshotMsg } from '../protocol/messages.js';
 import { linkedIn, type LinkAxis, type LiveView, type ViewHost } from './base.js';
 import { heatmapInfo, imageInfo } from './info.js';

@@ -1,7 +1,7 @@
 // camera_defaults.h: the default camera of the 3-D views, defined once for the live points view
 // (live/live_views_state.h: kCamAz, kCamEl, kCamFit) and the scene core's orbit (camera.h), so
 // that a scene opens exactly as caliper.points opens a cloud (design/scenes.md, "The starting
-// camera"). The TypeScript points view writes the same values out (web/src/views/camera.ts,
+// camera"). The TypeScript points view writes the same values out (sdk/js/views/camera.ts,
 // CAMERA). It includes nothing, so that any view can take it.
 #pragma once
 

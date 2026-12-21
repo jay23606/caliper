@@ -9,7 +9,7 @@
 // a depth buffer. The native points view draws the same frame
 // (src/runtime/live/live_views_draw.cpp, box_frame).
 
-import { TOKENS } from '../render/palette.gen.js';
+import { TOKENS } from '../colors/palette.gen.js';
 import type { Mat4 } from './camera.js';
 import { fmtTick, ticks } from './plot.js';
 import { C, FONT_MONO } from './theme.js';

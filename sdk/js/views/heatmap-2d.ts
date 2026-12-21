@@ -1,9 +1,9 @@
 // The Canvas 2D heatmap and image renderer: a colormapped ImageData at the
 // snapshot's size, drawn with nearest sampling through the plot transform.
 
-import type { Plot2D } from '../views/plot.js';
-import { C } from '../views/theme.js';
-import { lutIndexer } from './colormap.js';
+import type { Plot2D } from './plot.js';
+import { C } from './theme.js';
+import { lutIndexer } from '../colors/colormap.js';
 
 /** Colormaps a float32 array into RGBA bytes exactly as the native app does (lutIndexer). */
 export function colormapInto(out: Uint8ClampedArray, data: Float32Array, lo: number, hi: number, lut: Uint8Array): void {

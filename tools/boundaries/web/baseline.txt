@@ -1,4 +1,0 @@
-web/src/client/socket.ts
-web/src/controls.ts
-web/src/element.ts
-web/src/protocol/messages.ts

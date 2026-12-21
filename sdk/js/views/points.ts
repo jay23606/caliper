@@ -9,8 +9,8 @@
 // full strength), and a rotate toggle in the header, off until pressed, that
 // turns the view slowly until any drag.
 
-import { colormapLut, lutIndex, paletteLut } from '../render/colormap.js';
-import { TOKENS } from '../render/palette.gen.js';
+import { colormapLut, lutIndex, paletteLut } from '../colors/colormap.js';
+import { TOKENS } from '../colors/palette.gen.js';
 import { COLORMAPS, LIMITS, snapshotRange, type SnapshotMsg } from '../protocol/messages.js';
 import { linkedIn, toggle, type LinkAxis, type LiveView, type ViewHost } from './base.js';
 import { BoxFrame } from './box3d.js';

@@ -4,8 +4,7 @@
 // src/runtime/live/live_views_draw.cpp for the palette), so a value is drawn with
 // the same colour in the browser and in the app.
 
-import type { ColormapName } from '../protocol/messages.js';
-import { isBlueprintColormapName, blueprintColormapLut } from './colormaps.gen.js';
+import { isBlueprintColormapName, blueprintColormapLut, type BlueprintColormapName } from './colormaps.gen.js';
 import { CATEGORICAL } from './palette.gen.js';
 
 const f = Math.fround;
@@ -19,7 +18,7 @@ export const PALETTE: readonly (readonly [number, number, number])[] = CATEGORIC
 const cache = new Map<string, Uint8Array>();
 
 /** The 256-entry RGBA table of any of the 16 built-in colormaps (4 bytes per entry). */
-export function colormapLut(name: ColormapName): Uint8Array {
+export function colormapLut(name: BlueprintColormapName): Uint8Array {
   return blueprintColormapLut(isBlueprintColormapName(name) ? name : 'viridis');
 }
 

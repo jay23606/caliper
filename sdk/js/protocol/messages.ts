@@ -55,7 +55,7 @@ export function kindName(id: number): Kind | null {
   return null;
 }
 
-import { BLUEPRINT_COLORMAP_NAMES, type BlueprintColormapName } from '../render/colormaps.gen.js';
+import { BLUEPRINT_COLORMAP_NAMES, type BlueprintColormapName } from '../colors/colormaps.gen.js';
 
 export type ColormapName = BlueprintColormapName;
 export const COLORMAPS: readonly ColormapName[] = BLUEPRINT_COLORMAP_NAMES;

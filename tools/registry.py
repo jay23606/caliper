@@ -184,7 +184,7 @@ ENV_TYPES: frozenset[str] = frozenset({"bool", "int", "float", "string", "path",
 ENV_AREAS: tuple[str, ...] = ("host", "renderer", "examples", "test", "python", "memory")
 ENV_VAR_NAME_RE = re.compile(r"^CALIPER_[A-Z0-9_]+\Z")
 ENV_FALSE_POSITIVE_KEY_RE = re.compile(r"^CALIPER_[A-Z0-9_]*\Z")
-ENV_SCAN_DIRS: tuple[str, ...] = ("src", "sdk/python", "tools/bench", "web/src", "sdk/c/include", "sdk/instrument", "tests/support/builder")
+ENV_SCAN_DIRS: tuple[str, ...] = ("src", "sdk/python", "tools/bench", "sdk/js", "web/src", "sdk/c/include", "sdk/instrument", "tests/support/builder")
 ENV_SCAN_SUFFIXES: frozenset[str] = frozenset(
     {".c", ".cc", ".cpp", ".cu", ".h", ".hpp", ".mm", ".py", ".ts", ".mts", ".js", ".mjs"}
 )
@@ -194,7 +194,7 @@ ENV_SKIP_REL_FILES: frozenset[str] = frozenset(
     {
         "src/core/names_gen.h",
         "sdk/python/caliper/_names_gen.py",
-        "web/src/names.gen.ts",
+        "sdk/js/names.gen.ts",
         ENV_HEADER_REL,
         ENV_PYTHON_REL,
         ENV_TS_REL,
@@ -244,7 +244,7 @@ _JS_REGEX_KEYWORDS: frozenset[str] = frozenset(
 
 NAMES_HEADER_REL = "src/core/names_gen.h"
 NAMES_PYTHON_REL = "sdk/python/caliper/_names_gen.py"
-NAMES_TS_REL = "web/src/names.gen.ts"
+NAMES_TS_REL = "sdk/js/names.gen.ts"
 NAMES_DOC_REL = "docs/reference/naming.md"
 NAMES_GLOSSARY_DOC_REL = "docs/reference/glossary.md"
 NAMES_GLOSSARY_BEGIN_MARKER = "<!-- BEGIN generated glossary products -->"
@@ -302,7 +302,7 @@ NAMES_ENV_VAR_RULE_RE = re.compile(r"^CALIPER_[A-Z0-9]+(?:_[A-Z0-9]+)+\Z")
 NAMES_MANIFEST_ID_RE = re.compile(
     r"^ai\.caliperapp\.(?:test\.[a-z0-9]+(?:-[a-z0-9]+)*|[a-z0-9]+(?:-[a-z0-9]+)*)\Z"
 )
-NAMES_RETIRED_CODE_DIRS: tuple[str, ...] = ("src", "sdk/python", "tools/bench", "web/src")
+NAMES_RETIRED_CODE_DIRS: tuple[str, ...] = ("src", "sdk/python", "tools/bench", "sdk/js", "web/src")
 NAMES_CMAKE_SKIP_DIRS: frozenset[str] = frozenset(
     {"third_party", "site", "docs-theme", ".git", "node_modules", "build", "dist", ".venv", "out"}
 )
@@ -1644,7 +1644,7 @@ def render_names_python(data: dict[str, Any]) -> str:
 
 
 def render_names_ts(data: dict[str, Any]) -> str:
-    """Render web/src/names.gen.ts from registry/names.toml."""
+    """Render sdk/js/names.gen.ts from registry/names.toml."""
     products: dict[str, Any] = data["products"]
     fixed: dict[str, Any] = data["fixed"]
 
@@ -2219,9 +2219,8 @@ def _check_structured_separators(
                         "'caliper-<word>'"
                     )
 
-    # 5. customElements.define calls (web/src/**/*.{ts,mts,js,mjs})
-    web_src_dir = root / "web" / "src"
-    if web_src_dir.is_dir():
+    # 5. Both the package and the pages can register custom elements.
+    for web_src_dir in (root / "sdk/js", root / "web/src"):
         for dirpath, dirs, fnames in os.walk(web_src_dir):
             dirs[:] = sorted(d for d in dirs if d not in ENV_SKIP_DIR_PARTS)
             dir_path = pathlib.Path(dirpath)

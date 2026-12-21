@@ -3,7 +3,7 @@
 // and zoom on both axes, auto-follow of the newest values, hover with a
 // crosshair, a log scale for y and a range selection.
 
-import { PALETTE } from '../render/colormap.js';
+import { PALETTE } from '../colors/colormap.js';
 import type { SeriesMsg, SnapshotMsg } from '../protocol/messages.js';
 import { toggle, type LinkAxis, type LiveView, type ViewHost } from './base.js';
 import { seriesInfo } from './info.js';
