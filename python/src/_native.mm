@@ -7,24 +7,17 @@
 //   - either a GLFW window whose NSView is handed to attach_canvas(WINDOW), or
 //     an OFFSCREEN canvas (tests / CI / benchmarks / caliper.render()),
 //   - the GLFW -> CaliperInputEvent translation (callbacks fire inside poll()),
-//   - optionally a RENDER THREAD (start_render_thread) for caliper.window(): it
-//     owns every core call while it runs.
+//   - one render thread for all offscreen draws and for caliper.window().
 //
-// Two threading modes:
+// A watch hook can run while the main thread waits in backward. The render
+// thread needs neither Python nor a main-thread pump. In synchronous mode
+// (caliper.offscreen()) it waits for tasks only. Each caller waits for its
+// own result, including the GPU read of a snapshot. There are no extra ticks.
 //
-//   Synchronous (caliper.offscreen(), the test mode). Every core call runs on
-//   the calling thread; publish_live() applies the snapshot before returning.
-//
-//   Render thread (caliper.window()). A std::thread ticks at `fps`: it settles
-//   GPU-read claims, takes the newest published snapshot per view, applies
-//   queued input events, applies the snapshots and renders a frame. ALL core
-//   calls then run on that thread; calls made from Python are forwarded to it
-//   and waited for. AppKit still needs the MAIN thread for window events: GLFW
-//   callbacks fire inside poll()/wait_events()/run_event_loop() on the main
-//   thread and only queue CaliperInputEvents. Metal encoding and CAMetalLayer
-//   presentation from the render thread are legal, so the canvas repaints
-//   whatever the main thread does; input, move/resize and close are processed
-//   only while it pumps.
+// In caliper.window() the same loop also ticks at `fps`. It settles GPU reads,
+// applies queued input and the newest snapshot per view, then draws a frame.
+// AppKit still needs the main thread for GLFW events. The callbacks queue
+// input while the render thread owns the canvas.
 //
 // Snapshot memory (SharedBuffer): every slot the window transport hands to
 // torch is a caliper-made MTLBuffer with shared storage, exported as a DLPack
@@ -89,6 +82,7 @@
 #include <functional>
 #include <future>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <stdexcept>
@@ -148,8 +142,7 @@ void require_main_thread(const char* what) {
                                  " must be called from the main thread (AppKit/GLFW)");
 }
 
-// UI contexts use thread-local bindings. The core owns the contexts, and the
-// render thread borrows them until stop_render_thread() joins it.
+// The core owns the UI contexts. Each frame thread needs its own bindings.
 struct UiContexts {
     ImGuiContext* imgui = nullptr;
     ImPlotContext* implot = nullptr;
@@ -536,6 +529,8 @@ public:
         d.log_fn = &log_trampoline;
         d.crash_fn = nullptr;
         d.userdata = &log_;
+        // Keep no binding on the creator. Another thread can own or close the canvas.
+        ScopedUiContexts contexts(UiContexts{});
         @autoreleasepool {
             core_ = caliper_core_create(&d);
         }
@@ -559,6 +554,7 @@ public:
         if (attached_) throw std::runtime_error("a canvas is already attached (one per core)");
         if (width <= 0 || height <= 0) throw std::invalid_argument("window size must be positive");
         @autoreleasepool {
+            ScopedUiContexts contexts(ui_contexts_);
             glfwInitHint(GLFW_COCOA_CHDIR_RESOURCES, GLFW_FALSE);
             if (!glfwInit()) throw std::runtime_error("glfwInit failed");
             glfw_inited_ = true;
@@ -629,6 +625,7 @@ public:
         c.content_scale = 1.0f;
         int ok;
         @autoreleasepool {
+            ScopedUiContexts contexts(ui_contexts_);
             ok = caliper_core_attach_canvas(core_, nullptr, &c);
         }
         if (!ok)
@@ -848,9 +845,9 @@ public:
     }
 
     // --- typed live views (caliper/live_views.h) -------------------------------
-    // Hand a COMPLETED snapshot to the core. Render thread running: queue it
+    // Hand a COMPLETED snapshot to the core. With periodic draws, queue it
     // (newest per view wins; one replaced before it was taken counts as
-    // superseded) and return at once. Otherwise apply it now on this thread and
+    // superseded) and return at once. Otherwise wait for the owner to apply it and
     // raise the core's error on refusal.
     void publish_live(const std::string& name, int kind, int slot, const SharedBuffer& payload,
                       const std::vector<int64_t>& shape, const std::string& dtype,
@@ -907,17 +904,16 @@ public:
             ++published_;
             return;
         }
-        // Synchronous mode: apply here.
+        // settle_sync can draw to retire a read. Send the whole update to the frame owner.
         if (!offscreen_) require_main_thread("publish_live (window without a render thread)");
         std::string err;
-        bool ok;
-        {
-            nb::gil_scoped_release nogil;
+        const bool applied = on_render_thread([&] {
             {
                 std::lock_guard<std::mutex> lk(mu_);
                 ++published_;
                 claims_[name].taking = slot;
             }
+            bool ok;
             @autoreleasepool {
                 settle_sync(name);
                 s.flags |= CALIPER_LIVE_APPLY_WAIT_GPU;   // the test mode: reads retired on return
@@ -930,8 +926,9 @@ public:
                 std::lock_guard<std::mutex> lk(mu_);
                 ++drawn_;
             }
-        }
-        if (!ok) throw std::runtime_error(err);
+            return ok;
+        });
+        if (!applied) throw std::runtime_error(err);
     }
 
     // The slots of `name` the core may still read (claimed), oldest last.
@@ -1129,36 +1126,22 @@ public:
     void start_render_thread(double fps, bool heartbeat) {
         check_live();
         if (!attached_) throw std::runtime_error("start_render_thread: attach a canvas first");
-        if (render_.joinable()) throw std::runtime_error("the render thread is already running");
+        if (rendering()) throw std::runtime_error("the render thread is already running");
         if (!(fps > 0 && fps <= 1000)) throw std::invalid_argument("fps must be in (0, 1000]");
-        {
-            std::lock_guard<std::mutex> lk(mu_);
-            stop_ = false;
-            fps_ = fps;
-            heartbeat_ = heartbeat;
-            render_tid_ready_ = false;
-        }
-        render_ = std::thread([this] { render_main(); });
-        std::unique_lock<std::mutex> lk(mu_);
-        cv_.wait(lk, [&] { return render_tid_ready_; });
+        // An earlier synchronous call may already own the contexts. Keep its slot claims.
+        join_owner();
+        fps_ = fps;
+        heartbeat_ = heartbeat;
+        start_owner(true);
     }
 
     void stop_render_thread() {
-        if (!render_.joinable()) return;
-        {
-            std::lock_guard<std::mutex> lk(mu_);
-            stop_ = true;
-        }
-        cv_.notify_all();
-        {
-            nb::gil_scoped_release nogil;
-            render_.join();
-        }
+        if (!rendering()) return;
+        join_owner();
         std::lock_guard<std::mutex> lk(mu_);
         queued_.clear();
         claims_.clear();
         input_q_.clear();
-        rendering_.store(false);
     }
 
     bool rendering() const { return rendering_.load(); }
@@ -1168,7 +1151,7 @@ public:
         std::vector<double> lat, tick, gap;
         {
             std::lock_guard<std::mutex> lk(mu_);
-            d["running"] = render_.joinable();
+            d["running"] = rendering();  // Only periodic draws run without a request.
             d["fps"] = fps_;
             d["frames"] = frames_;
             d["published"] = published_;
@@ -1273,9 +1256,10 @@ public:
 
     // --- teardown ----------------------------------------------------------
     void close() {
-        stop_render_thread();
+        join_owner();
         if (core_) {
             @autoreleasepool {
+                ScopedUiContexts contexts(ui_contexts_);
                 caliper_core_shutdown(core_);
             }
             core_ = nullptr;
@@ -1286,6 +1270,7 @@ public:
             queued_.clear();
             claims_.clear();
             last_range_.clear();
+            input_q_.clear();
         }
         if (occlusion_observer_) {
             [[NSNotificationCenter defaultCenter] removeObserver:occlusion_observer_];
@@ -1332,22 +1317,45 @@ private:
         return log_.lines.empty() ? std::string() : log_.lines.back();
     }
 
-    // Run f() where core calls belong: inline when no render thread runs (or on
-    // it), else on the render thread, waiting with the GIL released. f must not
-    // touch Python objects.
+    // Python holds the GIL through startup and join. No caller can start a
+    // second owner or submit after the final drain. The loop never needs the
+    // GIL, and both waits leave mu_ available to the owner.
+    void start_owner(bool periodic) {
+        stop_ = false;
+        render_ = std::thread([this, periodic] { render_main(periodic); });
+        std::unique_lock<std::mutex> lk(mu_);
+        cv_.wait(lk, [&] { return render_id_ != std::thread::id{}; });
+    }
+
+    void join_owner() {
+        if (!render_.joinable()) return;
+        {
+            std::lock_guard<std::mutex> lk(mu_);
+            stop_ = true;
+        }
+        cv_.notify_all();
+        render_.join();
+        render_id_ = {};
+        rendering_.store(false);
+    }
+
+    // Core tasks use native data only. Never wait on the owner's own queue.
     template <class F>
     auto on_render_thread(F&& f) -> decltype(f()) {
-        using R = decltype(f());
-        std::packaged_task<R()> task(std::forward<F>(f));
-        auto fut = task.get_future();
-        {
-            std::unique_lock<std::mutex> lk(mu_);
-            if (!rendering_.load() || std::this_thread::get_id() == render_id_) {
-                lk.unlock();
-                task();
-                return fut.get();
+        check_live();  // A readback can span two tasks with a GIL release between them.
+        if (std::this_thread::get_id() == render_id_) return f();
+        if (!render_.joinable()) {
+            if (!offscreen_) {
+                ScopedUiContexts contexts(ui_contexts_);
+                return f();
             }
-            tasks_.emplace_back([&task] { task(); });
+            start_owner(false);  // Synchronous calls request frames explicitly.
+        }
+        auto task = std::make_shared<std::packaged_task<decltype(f())()>>(std::forward<F>(f));
+        auto fut = task->get_future();
+        {
+            std::lock_guard<std::mutex> lk(mu_);
+            tasks_.emplace_back([task] { (*task)(); });
         }
         cv_.notify_all();
         {
@@ -1372,6 +1380,7 @@ private:
             input_q_.push_back(ev);
             return;
         }
+        ScopedUiContexts contexts(ui_contexts_);
         caliper_core_event(core_, &ev);
     }
 
@@ -1611,7 +1620,7 @@ private:
         if (!caliper_core_view_tensor(core_, &d)) record_error(caliper_core_last_error(core_));
     }
 
-    void render_main() {
+    void render_main(bool periodic) {
         // Bind before startup reports ready. Keep the bindings through the
         // final queued tasks, then restore this thread's previous bindings.
         ScopedUiContexts contexts(ui_contexts_);
@@ -1624,8 +1633,7 @@ private:
         {
             std::lock_guard<std::mutex> lk(mu_);
             render_id_ = std::this_thread::get_id();
-            rendering_.store(true);
-            render_tid_ready_ = true;
+            rendering_.store(periodic);
         }
         cv_.notify_all();
 
@@ -1645,10 +1653,12 @@ private:
             bool tick = false, stopping = false;
             {
                 std::unique_lock<std::mutex> lk(mu_);
-                cv_.wait_until(lk, next, [&] { return stop_ || !tasks_.empty(); });
+                auto ready = [&] { return stop_ || !tasks_.empty(); };
+                if (periodic) cv_.wait_until(lk, next, ready);
+                else cv_.wait(lk, ready);
                 tasks.swap(tasks_);
                 stopping = stop_;
-                tick = !stopping && clk::now() >= next;
+                tick = periodic && !stopping && clk::now() >= next;
             }
             for (auto& t : tasks) t();
             tasks.clear();
@@ -1719,20 +1729,6 @@ private:
                 last_frame_ns = t_done;
             }
             events.clear();
-        }
-        // Exit: run tasks posted while stopping, then hand core calls back to
-        // the calling threads (rendering_ = false under the same lock).
-        for (;;) {
-            std::deque<std::function<void()>> rest;
-            {
-                std::lock_guard<std::mutex> lk(mu_);
-                if (tasks_.empty()) {
-                    rendering_.store(false);
-                    break;
-                }
-                rest.swap(tasks_);
-            }
-            for (auto& t : rest) t();
         }
     }
 
@@ -1814,6 +1810,7 @@ private:
             Core* c = self(w);
             if (c->core_ && !c->rendering_.load()) {
                 @autoreleasepool {
+                    ScopedUiContexts contexts(c->ui_contexts_);
                     caliper_core_frame(c->core_);
                 }
             }
@@ -1859,15 +1856,14 @@ private:
     LogRing log_;
     std::atomic<bool> loop_stop_{false};
 
-    // Render thread. mu_ guards everything below it except the frame-thread
-    // private fields (hb_, frames_seen_).
+    // The GIL protects owner changes. Startup publishes render_id_ under mu_.
+    // The loop owns hb_ and frames_seen_. mu_ protects shared queues and stats.
     std::thread render_;
     std::thread::id render_id_;
     std::atomic<bool> rendering_{false};
     std::mutex mu_;
     std::condition_variable cv_;
     bool stop_ = false;
-    bool render_tid_ready_ = false;
     double fps_ = 60.0;
     bool heartbeat_ = false;
     std::map<std::string, LiveSnap> queued_;           // newest per view

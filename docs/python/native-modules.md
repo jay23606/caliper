@@ -36,7 +36,7 @@ Each native extension isolates one runtime subsystem behind a narrow nanobind bo
 
 In `caliper.window()` mode, `_native` creates a GLFW window, hands its `NSView` to `attach_canvas`, and starts a dedicated C++ render thread. All `libcaliper` core calls run on that render thread while GLFW input callbacks collect AppKit events on the main thread. Each snapshot slot is a `SharedBuffer` backed by a Caliper-allocated shared `MTLBuffer` exported through DLPack (`kDLMetal` for MPS, `kDLCPU` for CPU). Thus `live_apply` and `view_tensor` render with zero copies, and ARC retains buffers without needing the GIL.
 
-In `caliper.offscreen()` mode, `_native` runs synchronously on the calling thread over an offscreen canvas. Every view update finishes and renders before returning, which backs `render()`, `read_pixels()`, `view_readback()`, and `live_view_readback()` for tests and benchmarks.
+In `caliper.offscreen()` mode, the same render loop waits for requests because the script controls each draw. The caller waits for the update and any frame due before it reads the result.
 
 ## Shared-Memory Client
 

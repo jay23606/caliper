@@ -115,6 +115,34 @@ def test_watch_is_free_when_nothing_is_attached():
         caliper.offscreen(256, 256)
 
 
+@pytest.mark.gpu
+@pytest.mark.parametrize("device", DEVICES)
+def test_watch_draws_the_gradient_from_a_worker(device):
+    from concurrent.futures import ThreadPoolExecutor
+
+    # Only the gradient can draw on this fresh canvas. Its two values give
+    # the two ends of the color scale, independent of the initial weights.
+    layer = nn.Linear(2, 1, bias=False, device=device)
+    sample = torch.tensor([[-1., 1.]], device=device)
+    # Use one worker for both calls to check the lifetime across thread changes.
+    with ThreadPoolExecutor(max_workers=1) as worker:
+        canvas = caliper.offscreen()
+        try:
+            with caliper.watch(layer, activations=False, gradients=True, groups=False):
+                loss = layer(sample).sum()
+                worker.submit(loss.backward).result()
+            # Read the hook's frame without a redraw on the main thread.
+            pixels = caliper.read_pixels()
+            low, high = caliper.view_readback("linear.weight.grad")[0]
+            assert (low != high).any()
+            for color in (low, high):
+                assert (pixels == color).all(axis=-1).any()
+        finally:
+            # Shutdown also uses the UI contexts, even on a different thread.
+            worker.submit(caliper.close).result()
+        assert canvas.core.closed
+
+
 # ---------------------------------------------------------------------------
 # caliper.watch(model, optimizer)
 # ---------------------------------------------------------------------------
