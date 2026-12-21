@@ -123,6 +123,21 @@ class TestLocations(unittest.TestCase):
                  "CMakeLists.txt": "add_executable(probe tools/probe.cpp)\nadd_test(NAME probe COMMAND probe)"}
         self.assertIn("tools/probe.cpp", self.check(files).pop())
 
+    def test_native_suite_with_arguments_in_support_fails(self):
+        name = "tests/support/probe.cpp"
+        files = {name: "int main() { return 0; }", "CMakeLists.txt":
+                 f"add_executable(probe_tests {name})\nadd_test(NAME run COMMAND probe_tests --read)"}
+        self.assertIn(name, self.check(files).pop())
+
+    def test_skip_notice_does_not_register_a_driver(self):
+        command = 'add_test(NAME probe COMMAND cmake -E echo "Skipped: host.py is unavailable")'
+        self.assertEqual(list(layout.registered_drivers(Path("CMakeLists.txt"), command)), [])
+
+    def test_standalone_python_suites_in_support_fail(self):
+        for name in ("tests/support/acceptance_install.py", "tests/support/e2e.py"):
+            with self.subTest(name=name):
+                self.assertIn(name, self.check({name: "main()"}).pop())
+
     def test_python_driver_in_support_fails(self):
         files = {"tests/support/example.py": "main()",
                  "tests/CMakeLists.txt": "add_test(NAME probe COMMAND python support/example.py)"}

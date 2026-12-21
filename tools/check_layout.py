@@ -68,20 +68,24 @@ def registered_drivers(path, text):
     text = re.sub(r"(?m)#.*", "", text)
     executables = dict(re.findall(r'\badd_executable\(\s*([\w-]+)\s+"?([^\s")]+)', text, re.IGNORECASE))
     for command in re.findall(r"\badd_test\s*\(([^)]*)\)", text, re.IGNORECASE):
+        if "-E echo" in command:  # A skip notice can mention a script without running it.
+            continue
         script = re.search(r'(?:^|\s)"?([^\s"]+\.(?:cmake|py|sh|mjs))"?(?=\s|$)', command)
         if script:
             name = script[1]
         else:
             # Standalone checks such as Vulkan run a binary directly, with no test framework.
-            target = re.search(r'\bCOMMAND\s+([\w-]+)\s*$', command)
+            # Test targets take arguments too. A tool invoked with CLI options
+            # (for example, a screenshot command) is the subject of the test.
+            target = re.search(r'\bCOMMAND\s+([\w-]+_tests\b|[\w-]+(?=\s*$))', command)
             if not target or target[1] not in executables:
                 continue
             name = executables[target[1]]
-        # A repository tool run on --root checks the tree. Its own tests are separate.
-        if "/tools/" in name and "--root" in command.split():
-            continue
         if name.startswith(("${CMAKE_SOURCE_DIR}/", "${PROJECT_SOURCE_DIR}/")):
             name = name.split("/", 1)[1]
+            # A repository tool run on --root checks the tree. Its own tests are separate.
+            if name.startswith("tools/") and "--root" in command.split():
+                continue
         else:
             name = path.parent / re.sub(r"^\$\{\w+\}/", "", name)
         yield Path(os.path.normpath(name))
@@ -90,7 +94,8 @@ def registered_drivers(path, text):
 def case_kind(path, text, registered):
     suffix = path.suffix
     if suffix == ".py":
-        if path.match("test_*.py") or path.match("*_test.py"):
+        # The package workflow and the hub also run standalone Python suites.
+        if path.match("test_*.py") or path.match("*_test.py") or path.match("acceptance_*.py") or path.name == "e2e.py":
             return "Python test file"
         for node in ast.walk(ast.parse(text, filename=str(path))):
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test"):
