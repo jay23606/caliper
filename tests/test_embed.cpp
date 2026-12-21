@@ -852,10 +852,24 @@ TEST_CASE("embed/log: a live instrument's log.v1 line routes to the embedder sin
 // both run headless on any machine, with or without a GPU.
 // ===========================================================================
 namespace {
-#ifdef __APPLE__
+// The core uses Metal on macOS and Vulkan on Windows and supported Linux builds.
+#ifdef CALIPER_HAVE_METAL
 const char* const kPlatformRenderer = "Metal";
 #else
 const char* const kPlatformRenderer = "Vulkan";
+#endif
+
+// Linux builds can omit Vulkan, and Windows also uses Vulkan. Only Linux
+// with Vulkan ends the error at the cause and recommends Vulkan on Linux.
+#if defined(__linux__) && defined(CALIPER_HAVE_VULKAN)
+constexpr char kNoFallbackNotice[] = "";
+constexpr char kGlAdvice[] = "unset it to use Vulkan on Linux\n";
+#else
+// macOS and Windows report the missing fallback and name both platforms.
+constexpr char kNoFallbackNotice[] =
+    ", and there is no fallback renderer until the WebGPU fallback through Dawn lands";
+constexpr char kGlAdvice[] =
+    "unset it, and Caliper draws with Metal on macOS and Vulkan on Windows\n";
 #endif
 
 // Sets an environment variable for one scope.
@@ -876,8 +890,8 @@ TEST_CASE("embed/refusal: a renderer that cannot start refuses attach_canvas wit
     CHECK(caliper_core_attach_canvas(core, nullptr, &c) == 0);
     CHECK(std::string(caliper_core_last_error(core)) ==
           std::string("attach_canvas: the ") + kPlatformRenderer +
-              " renderer could not start (CALIPER_TEST_RENDERER_FAIL=1 made its start fail), "
-              "and there is no fallback renderer until the WebGPU fallback through Dawn lands");
+              " renderer could not start (CALIPER_TEST_RENDERER_FAIL=1 made its start fail)" +
+              kNoFallbackNotice);
 
     // The core stays usable after the refusal: a frame refuses for want of a canvas.
     caliper_core_frame(core);
@@ -894,10 +908,10 @@ TEST_CASE("embed/refusal: CALIPER_RENDERER=gl is refused at create, and the log 
         d.log_fn = &capture_log_fn;
         CHECK(caliper_core_create(&d) == nullptr);
     }
-    CHECK(drain_log_capture().find(
-              "caliper_core_create: CALIPER_RENDERER=gl asks for the OpenGL renderer, which was "
-              "removed; unset it, and Caliper draws with Metal on macOS and Vulkan on Windows\n") !=
-          std::string::npos);
+    const std::string expected =
+        std::string("caliper_core_create: CALIPER_RENDERER=gl asks for the OpenGL renderer, "
+                    "which was removed; ") + kGlAdvice;
+    CHECK(drain_log_capture().find(expected) != std::string::npos);
 
     // The refusal released the one-core slot: the next create succeeds.
     CaliperCoreDesc d = base_desc();
