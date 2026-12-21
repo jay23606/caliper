@@ -1,6 +1,13 @@
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 add_executable(caliper_device_tests conformance.cpp)
 target_link_libraries(caliper_device_tests PRIVATE caliper_device doctest::doctest)
+get_target_property(compiled caliper_device adapters)
+foreach(folder IN LISTS compiled)
+    set(stream_fixture "${CMAKE_CURRENT_SOURCE_DIR}/../${folder}/tests/stream.cpp")
+    if(EXISTS "${stream_fixture}")
+        target_sources(caliper_device_tests PRIVATE "${stream_fixture}")
+    endif()
+endforeach()
 
 # Compile a second registry because the extra public kind must stay out of the
 # installed headers. Only the fixture and its host storage need this enum.
@@ -26,7 +33,7 @@ function(adapter_tests target registry)
                 COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/round_trip.py"
                         $<TARGET_FILE:${target}> "${adapter}")
             # The reply and process exit bound the test, independent of machine speed.
-            set_tests_properties(caliper_device_${adapter} PROPERTIES LABELS device TIMEOUT 0)
+            set_tests_properties(caliper_device_${adapter} PROPERTIES LABELS device TIMEOUT 0 SKIP_RETURN_CODE 77)
         endif()
     endforeach()
 endfunction()

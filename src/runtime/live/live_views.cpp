@@ -32,12 +32,11 @@
 #include "runtime/live/live_points.h"
 #include "runtime/live/live_scene.h"
 #include "runtime/live/live_views_scene.h"
-#include "compute/devices_gen.h"
 #include "runtime/live/live_views_state.h"
 #include "runtime/renderer/host_renderer.h"
 #include "runtime/tensor_bridge/tensor_bridge.h"   // colormap_lut
 
-#include <caliper/services/tensor_bridge_v1_2.h>   // CALIPER_ALLOC_HANDLE_MTLBUFFER
+#include "compute/device/device_adapter.h"
 
 #include <algorithm>
 #include <chrono>
@@ -51,18 +50,7 @@
 using caliper_embed_views::TensorView;
 using caliper_host::HostRenderer;
 
-#ifndef __APPLE__
 namespace caliper_live_views {
-BufferInfo metal_buffer_info(void*) { return {}; }
-uint64_t now_ns() {
-    return (uint64_t)std::chrono::duration_cast<std::chrono::nanoseconds>(
-               std::chrono::steady_clock::now().time_since_epoch()).count();
-}
-}  // namespace caliper_live_views
-#endif
-
-namespace caliper_live_views {
-
 PointsHolder::~PointsHolder() {
     scene.reset();   // its targets and resources go back to the layer before the layer goes
     gfx.reset();
@@ -266,7 +254,7 @@ bool apply_texture(CaliperCore* core, View& v, const CaliperLiveSnapshot& s,
     v.path = tv ? tv->path : "";
     v.count = 0;
     // Hover values: a copy of a CPU payload (the caller may free its bytes on
-    // return), or the CPU side of a METAL payload (NULL for private storage),
+    // return), or the CPU view of a native buffer (NULL for private storage),
     // read only while the v1.2 view still imports this very buffer.
     v.tex_buf = nullptr;
     v.tex_cpu = nullptr;
@@ -277,12 +265,14 @@ bool apply_texture(CaliperCore* core, View& v, const CaliperLiveSnapshot& s,
         const uint8_t* src = (const uint8_t*)s.data->data + s.data_offset;
         v.tex_copy.assign(src, src + bytes);
         v.tex_cpu = v.tex_copy.data();
-    } else if (s.data->device == CALIPER_DEV_METAL) {
+    } else {
         v.tex_copy.clear();
-        const BufferInfo bi = metal_buffer_info(s.data->data);
-        if (bi.contents) {
+        std::string reason;
+        // Both mapped f32 and RGBA8 have four bytes per pixel.
+        auto view = caliper::device::wrap(*s.data, s.data_offset, uint64_t(t.shape[0]) * t.shape[1] * 4, reason);
+        if (view && view->host_pointer) {
             v.tex_buf = s.data->data;
-            v.tex_cpu = (const uint8_t*)bi.contents + s.data_offset;
+            v.tex_cpu = static_cast<const uint8_t*>(view->host_pointer);
         }
     }
     // The device update was committed on the renderer's queue and not waited
@@ -324,12 +314,11 @@ bool bind_buffer(CaliperCore* core, View& v, const CaliperTensor& t, uint64_t of
             return false;
         }
     } else {
-        // The public tensor has no allocation descriptor. Validation above
-        // checks that the renderer accepts its device.
-        const auto* row = description(t.device);
-        if (!row) return false;
-        e.kind = row->supports(Export::NativeBuffer) ? ExternalKind::NativeBuffer : ExternalKind::HostMemory;
-        e.handle = t.data;
+        // The C service lends a tensor without an allocation descriptor.
+        auto view = wrap(t, off, bytes, *why);
+        if (!view) return false;
+        e = std::move(view->memory);
+        off = view->offset;  // a host view already points at the requested byte
     }
     const bool cacheable = e.kind != ExternalKind::HostMemory && !e.transient;
     const uint64_t end = cacheable ? off + bytes : bytes;
@@ -448,11 +437,9 @@ bool apply_points(CaliperCore* core, View& v, const CaliperLiveSnapshot& s,
 
     poll_handles(core, v);   // a superseded payload that was never drawn retires now
     if (s.flags & CALIPER_LIVE_APPLY_WAIT_GPU) {
-        // Tests only: spin on the completion probe until every superseded
-        // payload's last frame retired (bounded; never on a default path).
-        const auto t_end = std::chrono::steady_clock::now() + std::chrono::seconds(5);
-        while (!v.retired.empty() && std::chrono::steady_clock::now() < t_end) {
-            std::this_thread::sleep_for(std::chrono::microseconds(100));
+        // WAIT_GPU promises retirement of every earlier draw, regardless of GPU load.
+        while (!v.retired.empty()) {
+            std::this_thread::yield();
             poll_handles(core, v);
         }
     }
@@ -462,20 +449,13 @@ bool apply_points(CaliperCore* core, View& v, const CaliperLiveSnapshot& s,
 // CPU pointer to `bytes` of a SERIES/HISTOGRAM payload, or NULL with *why.
 const uint8_t* cpu_view(const CaliperTensor& t, uint64_t off, uint64_t bytes,
                         int32_t kind, std::string* why) {
-    if (t.device == CALIPER_DEV_CPU) return (const uint8_t*)t.data + off;
-    const BufferInfo bi = metal_buffer_info(t.data);
-    if (!bi.ok) { *why = "not an MTLBuffer"; return nullptr; }
-    if (!bi.contents) {
-        *why = std::string(kind_name(kind)) + " needs a CPU-visible payload: the MTLBuffer has "
-               "private storage ([buffer contents] is NULL); hand over a shared-storage slot";
+    auto view = caliper::device::wrap(t, off, bytes, *why);
+    if (!view) return nullptr;
+    if (!view->host_pointer) {
+        *why = std::string(kind_name(kind)) + " needs a CPU-visible payload in shared storage";
         return nullptr;
     }
-    if (off > bi.length || bytes > bi.length - off) {
-        *why = "window [" + std::to_string(off) + ", " + std::to_string(off + bytes) +
-               ") exceeds the MTLBuffer length " + std::to_string(bi.length);
-        return nullptr;
-    }
-    return (const uint8_t*)bi.contents + off;
+    return static_cast<const uint8_t*>(view->host_pointer);
 }
 
 bool apply_series(View& v, const CaliperLiveSnapshot& s, std::string* why) {
@@ -543,19 +523,23 @@ bool validate(CaliperCore* core, const CaliperLiveSnapshot& s, std::string* why)
     const CaliperTensor& d = *s.data;
     const char* kn = kind_name(s.kind);
     if (d.ndim < 1 || d.ndim > 8) return no("data ndim must be 1..8; got " + std::to_string(d.ndim));
-    if (d.device != CALIPER_DEV_CPU && d.device != CALIPER_DEV_METAL)
-        return no("device must be CPU or METAL; got device kind " + std::to_string(d.device));
-    const bool metal = d.device == CALIPER_DEV_METAL;
-    if (!d.data) return no(metal ? "null MTLBuffer (data->data)" : "null data pointer");
-    if (metal && core->renderer->interop_device() != CALIPER_DEV_METAL)
-        return no("METAL payload, but the active renderer is not Metal");
+    const bool imported = d.device != CALIPER_DEV_CPU;
+    auto* adapter = caliper::device::find(d.device);
+    if (!adapter || (imported && (!caliper::device::description(d.device)->supports(caliper::device::Export::NativeBuffer) ||
+                                  core->renderer->interop_device() != d.device)))
+    {
+        auto* active = caliper::device::find(core->renderer->interop_device());
+        return no(active ? std::string("device must be CPU or ") + active->capabilities(0).device_name
+                         : "device must be CPU");
+    }
+    if (!d.data) return no(std::string("null ") + adapter->capabilities(d.device_index).buffer_name);
     for (int i = 0; i < d.ndim; ++i)
         if (d.shape[i] < 1) return no(std::string("every dim must be >= 1; got shape ") + shape_str(d));
     if (!contiguous(d))
         return no("payload must be row-major contiguous (strides in elements); make it "
                   "contiguous first");
     const bool f32 = d.dtype == CALIPER_DT_F32;
-    if ((f32 || metal) && s.data_offset % 4 != 0)
+    if ((f32 || imported) && s.data_offset % 4 != 0)
         return no("data_offset must be a multiple of 4; got " + std::to_string(s.data_offset));
 
     switch (s.kind) {
@@ -583,7 +567,7 @@ bool validate(CaliperCore* core, const CaliperLiveSnapshot& s, std::string* why)
                 return no("points_dims must be 2 or 3; got " + std::to_string(s.points_dims));
             if (s.label_count < 0)
                 return no("label_count must be >= 0; got " + std::to_string(s.label_count));
-            if (metal && s.data_offset / 4 > 0xffffffffull)
+            if (imported && s.data_offset / 4 > 0xffffffffull)
                 return no("points: data_offset / 4 must fit 32 bits");
             if (s.label_count > 0 && !s.aux)
                 return no("label_count > 0 needs aux labels (N,) f32; aux is NULL");
@@ -594,11 +578,11 @@ bool validate(CaliperCore* core, const CaliperLiveSnapshot& s, std::string* why)
                               "; got " + describe(a));
                 if (!contiguous(a)) return no("aux must be contiguous");
                 if (a.device != d.device)
-                    return no("aux must live on the same device as data (both CPU or both METAL)");
-                if (!a.data) return no(metal ? "null aux MTLBuffer" : "null aux pointer");
+                    return no("aux must live on the same device as data");
+                if (!a.data) return no("null aux pointer");
                 if (s.aux_offset % 4 != 0)
                     return no("aux_offset must be a multiple of 4; got " + std::to_string(s.aux_offset));
-                if (metal && s.aux_offset / 4 > 0xffffffffull)
+                if (imported && s.aux_offset / 4 > 0xffffffffull)
                     return no("points: aux_offset / 4 must fit 32 bits");
                 if (s.label_count == 0 && !caliper_host::colormap_lut(s.colormap))
                     return no("bad colormap " + std::to_string(s.colormap) +

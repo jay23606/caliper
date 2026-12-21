@@ -1,7 +1,7 @@
 // live_views_state.h: the per-core state of the typed live views
 // (caliper/live_views.h), shared by live_views.cpp (C ABI, apply, lifetime),
 // live_views_draw.cpp (ImGui/ImPlot windows, camera, hover) and
-// live_views_metal.mm (the MTLBuffer query a .cpp cannot make).
+// the shared device adapter for tensor memory.
 // Host-internal: nothing here crosses the C seam.
 //
 // A POINTS view draws through the scene core and the graphics layer
@@ -14,6 +14,7 @@
 #pragma once
 
 #include "caliper/live_views.h"
+#include "compute/live/live_clock.h"
 #include "runtime/embed/embed_core.h"
 #include "compute/gfx/gfx.h"
 #include "compute/live/live_source.h"   // PayloadMap
@@ -48,15 +49,7 @@ struct SceneSettings {
     bool scale_bar = true;
 };
 
-// ---- platform helpers (live_views_metal.mm; stubs elsewhere) --------------
-struct BufferInfo {
-    bool     ok = false;
-    uint64_t length = 0;          // [buffer length]
-    void*    contents = nullptr;  // [buffer contents]; NULL for private storage
-};
-BufferInfo metal_buffer_info(void* mtl_buffer);
-
-uint64_t now_ns();   // CLOCK_UPTIME_RAW ns on Apple (== Python time.monotonic_ns)
+using caliper_live::now_ns;
 
 // ---- the look of a view window's header ---------------------------------------
 // A host sets it (set_look) to draw the headers in its own type and colours;
@@ -188,7 +181,7 @@ struct View {
     std::vector<void*> pending;
     float              vmin = 0.0f, vmax = 1.0f;
     bool               have_range = false;    // last finite AUTO range
-    void*              tex_buf = nullptr;     // MTLBuffer of the last METAL payload
+    void*              tex_buf = nullptr;     // last native buffer
     const uint8_t*     tex_cpu = nullptr;     // its CPU view at data_offset (hover)
     // CPU payloads: a copy of the last one's bytes (the caller may free its own
     // on return), so hover shows values for them too; tex_cpu points here.

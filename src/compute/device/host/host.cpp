@@ -1,6 +1,7 @@
 #include "compute/device/host/host.h"
 
 #include <cstring>
+#include <new>
 #include <utility>
 
 namespace caliper::device {
@@ -21,8 +22,10 @@ private:
 };
 
 std::unique_ptr<Segment> segment(const SegmentSpec& spec, bool create, std::string& error) {
-    // The name crosses a C string boundary. Refuse aliases and empty mappings.
-    if (spec.index != cpu || spec.name.empty() || spec.name.find('\0') != std::string::npos ||
+    // Exactly one owner supplies the backing. A named segment crosses a C
+    // string boundary and must not alias another name through a null byte.
+    if (spec.index != cpu || (spec.file ? !spec.name.empty() || spec.file->descriptor < 0
+                                        : spec.name.empty() || spec.name.find('\0') != std::string::npos) ||
         !spec.bytes || spec.bytes > SIZE_MAX) {
         error = "Invalid host segment name, size or device.";
         return {};
@@ -45,6 +48,24 @@ std::vector<Info> Host::probe() const {
 
 Capabilities Host::capabilities(int index) const {
     return {index == cpu && shared_segments(), index == cpu, false};
+}
+
+std::unique_ptr<Segment> Host::allocate(uint64_t bytes, void*, std::string& error) {
+    ExternalMemory memory;
+    if (bytes && bytes <= SIZE_MAX) {
+        memory.owner = {new (std::nothrow) unsigned char[bytes], std::default_delete<unsigned char[]>()};
+        memory.handle = memory.owner.get();
+        memory.size = bytes;
+    }
+    if (!memory.handle) {
+        error = "Could not allocate host memory.";
+        return {};
+    }
+    auto result = std::make_unique<Segment>();
+    result->memory = memory;
+    result->data = result->host_pointer = memory.handle;
+    result->bytes = memory.size;
+    return result;
 }
 
 std::unique_ptr<Segment> Host::create_segment(const SegmentSpec& spec, std::string& error) {
@@ -94,15 +115,6 @@ bool Host::copy_to_host(const Segment& segment, void* destination, std::string& 
         return false;
     }
     std::memmove(destination, segment.host_pointer, static_cast<size_t>(segment.bytes));
-    return true;
-}
-
-bool Host::copy_from_host(const void* source, Segment& segment, std::string& error) {
-    if (segment.memory.read_only || !segment.host_pointer || !source || segment.bytes > SIZE_MAX) {
-        error = "A host write needs a source and a writable segment.";
-        return false;
-    }
-    std::memmove(segment.host_pointer, source, static_cast<size_t>(segment.bytes));
     return true;
 }
 

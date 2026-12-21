@@ -18,6 +18,9 @@ public:
         caps.wraps_in_place = false;
         return caps;
     }
+    std::unique_ptr<Segment> allocate(uint64_t bytes, void* device, std::string& error) override {
+        return host().allocate(bytes, device, error);
+    }
     std::unique_ptr<Segment> create_segment(const SegmentSpec& s, std::string& error) override {
         return host().create_segment(s, error);
     }
@@ -45,9 +48,6 @@ public:
     }
     bool copy_to_host(const Segment& s, void* dst, std::string& error) override {
         return host().copy_to_host(s, dst, error);
-    }
-    bool copy_from_host(const void* src, Segment& s, std::string& error) override {
-        return host().copy_from_host(src, s, error);
     }
 };
 
