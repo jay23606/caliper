@@ -144,9 +144,9 @@ element = "u32"
 count = 12582912
 counted = true
 
-# The texture of a textured mesh, `tex`, of its size up to 8,192 a side and 16,777,216 texels (64 MiB),
-# sampled with the hardware's bilinear filter as the built-in samples its texture. It has no texels
-# when uvs or the texture are unbound.
+# The texture holds width × height texels. Each rgba8unorm texel uses four bytes.
+# The draw pass uses bilinear filtering. If `uvs` or `texture` is unbound,
+# the derive pass reports no valid texels.
 [[resources]]
 id = "tex"
 kind = "texture"
