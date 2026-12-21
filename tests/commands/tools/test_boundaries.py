@@ -8,6 +8,7 @@ import unittest
 from tools.boundaries.check import compare
 from tools.boundaries.includes import check as includes
 from tools.boundaries.python import check as python_imports
+from tools.boundaries.web import check as web_imports
 
 
 class BoundaryCases:
@@ -86,3 +87,21 @@ class PythonImports(BoundaryCases, unittest.TestCase):
     def test_initializer_cannot_import_agent_modules(self):
         self.write("sdk/python/caliper/__init__.py", self.other)
         self.assertIn(("sdk/python/caliper/__init__.py", "caliper.agent"), self.findings())
+
+
+class WebImports(BoundaryCases, unittest.TestCase):
+    tool = web_imports
+    source = "web/src/client/probe.ts"
+    good = "import '../protocol/message.js';\n"
+    bad = "import '../render/private.js';\n"
+    other = "import '../page/viewer.js';\n"
+    support = {
+        "web/src/render/private.ts": "export {};",
+        "web/src/page/viewer.ts": "export {};",
+        "web/src/protocol/message.ts": "export {};",
+    }
+
+    def test_syntax_error_is_never_a_baseline_entry(self):
+        self.write(self.source, "const broken: = ;")
+        with self.assertRaisesRegex(ValueError, "Parsing error"):
+            self.findings()

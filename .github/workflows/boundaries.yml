@@ -36,5 +36,14 @@ jobs:
         run: |
           python -m pip install -r tools/boundaries/python/requirements.txt
           python -m tools.boundaries.check python --base "${BASE:?}"
+      - uses: actions/setup-node@v7
+        with:
+          # Node 26 supplies the npm version that produced the lock file.
+          node-version: '26'
+      - name: Check Caliper JS Imports
+        run: |
+          # Only the parser and rule are needed. Run no package lifecycle scripts.
+          npm ci --prefix tools/boundaries/web --ignore-scripts
+          python -m tools.boundaries.check web --base "${BASE:?}"
       - name: Check Boundary Fixtures
         run: python -m unittest tests/commands/tools/test_boundaries.py

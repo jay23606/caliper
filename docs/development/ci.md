@@ -185,6 +185,7 @@ Run the commands from the repository root in a Python environment.
 |---|---|---|
 | C and C++ includes | `sh tools/boundaries/includes/install.sh` | `python -m tools.boundaries.check includes` |
 | Caliper Py imports | `python -m pip install -r tools/boundaries/python/requirements.txt` | `python -m tools.boundaries.check python` |
+| Caliper JS imports | `npm ci --prefix tools/boundaries/web --ignore-scripts` | `python -m tools.boundaries.check web` |
 
 Chromium `checkdeps` checks each include against the `DEPS` rules.
 The check also compares each file of rules with the Layers tables and the path map of the move.
@@ -193,6 +194,10 @@ The path map identifies the public headers that left an `include/` folder.
 
 Import Linter checks [Caliper Py imports](code-conventions.md#file-placement-and-includes).
 The layers contract places `caliper.interp` above the base modules because the base must work without the optional dependencies.
+
+The ESLint rule `import/no-restricted-paths` checks imports from the public elements, client and protocol into private viewer code.
+The linter has a separate lock file because the parser needs TypeScript 5 and the web build uses TypeScript 7.
+The import plugin supports ESLint through version 9.
 
 Each check reads `baseline.txt` beside its code.
 The file lists each path with a violation once, in sort order.
