@@ -463,12 +463,10 @@ struct Builtin {
         sc::Hit hit;
         std::string why;
         REQUIRE_MESSAGE(view->request_pick(float(x) + 0.5f, float(y) + 0.5f, &why), why);
-        @autoreleasepool {
-            REQUIRE(caliper_test_pieces::wait_for_pick_readbacks(g, view->id_target(), view->depth_target()));
-            const auto r = view->poll_pick(&hit);
-            REQUIRE(r != sc::PickResult::Pending);
-            if (r != sc::PickResult::Hit) return std::nullopt;
-        }
+        REQUIRE(caliper_test_pieces::wait_for_pick_readbacks(g, view->id_target(), view->depth_target()));
+        const auto r = view->poll_pick(&hit);
+        REQUIRE(r != sc::PickResult::Pending);
+        if (r != sc::PickResult::Hit) return std::nullopt;
         return hit;
     }
 };
