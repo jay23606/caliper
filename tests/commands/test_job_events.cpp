@@ -80,7 +80,7 @@ TEST_CASE("events.wait reports an ordered job with one result even after the wor
     CHECK(states[2].state == JobState::Progress);
     CHECK(states[2].message == "written");
     CHECK(states[3].state == JobState::Done);
-    CHECK(states[3].result == "written");
+    CHECK(states[3].message == "written");
     bench.jobs.clear_finished();
     CHECK(bench.read({{"snapshot", true}}).at("events").empty());
 }
@@ -170,7 +170,7 @@ TEST_CASE("a child job can send its final progress and result together") {
     CHECK(states[2].state == JobState::Progress);
     CHECK(states[2].progress == view.progress);
     CHECK(states[3].state == JobState::Done);
-    CHECK(states[3].result == view.message);
+    CHECK(states[3].message == view.message);
 }
 
 TEST_CASE("a child job confirms cancellation once even if its process disconnects") {

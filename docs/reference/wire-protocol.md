@@ -16,17 +16,25 @@ The binary [viewer event](data-messages.md) carries input to a producer.
 
 Request `{"snapshot":true,"kinds":["job","app"]}` when you connect.
 The reply contains the last state of each job in the tray and the current app state.
-The ring copies those records and the cursor under one lock.
+The ring reads the records from their owners and copies the cursor under one lock.
 Thus a change during transfer has a later sequence number.
 Pass that cursor with the same kinds and `"follow":true` to wait for changes.
 If `lost` is positive or the workspace changes, request a new snapshot.
 
 Caliper App assigns a job ID before it starts a worker.
-A job reports `accepted`, then `started`, then each `progress` report.
+A job reports `accepted`, then `started`, then `progress` when the worker reports it.
 A refusal before the worker starts goes directly from `accepted` to `failed`.
 Exactly one of `done`, `failed` and `cancelled` ends the job.
 A cancel request alone cannot confirm an end because the worker can still fail.
-A child process can combine progress reports between updates.
+A worker that returns without a cancellation check reports success unless it fails.
+If the session detaches a worker, the job reports `failed` with the reason.
+A clear or eviction sends `removed` because the tray no longer contains that job.
+
+A new progress value replaces the previous one for that job and gets a new sequence number.
+Thus a slow reader sees the latest progress, and a reader of the previous value sees the change.
+Replacement leaves a gap in sequence numbers but causes no history loss.
+Each kind keeps its own history because frequent reports must leave other kinds available.
+A child process can also combine progress reports between updates.
 
 The app reports the page, workspace name, instrument and attachment together.
 An attachment can remain active on another page.
@@ -37,17 +45,16 @@ The workspace name excludes the local path because every command client can read
 |---|---|---|
 | `job` | `job` | Job ID. Caliper App reserves zero for submissions without an ID. |
 | `job` | `label` | Job name in the tray. |
-| `job` | `state` | Job phase. |
+| `job` | `state` | Job phase, approval status, state variable ID, run state or chat state, according to the event kind. |
 | `job` | `progress` | Fraction complete, as caliper.jobs.v1 specifies. Zero before the first report. |
-| `job` | `message` | Last job message. |
-| `job` | `result` | Final message on success. A void callback can return no other value. |
+| `job` | `message` | Last job message or program diagnostic. |
 | `job` | `reason` | Cause of failure or cancellation. Empty for other states. |
 | `app` | `page` | Page on display. |
 | `app` | `workspace` | Workspace name without the local path. |
-| `app` | `instrument` | Instrument ID on display, or an empty string outside an instrument. |
+| `app` | `instrument` | Instrument ID of the open blueprint or app page. Empty outside an instrument. |
 | `app` | `attached` | True while a live source is attached, even before it sends its session ID. |
 | `app` | `attachment` | Live session ID, or an empty string when absent. |
-| `app` | `run` | Managed run ID, or an empty string for an independent script or no attachment. |
+| `app` | `run` | Managed run ID. Empty on an app page without a managed run. |
 <!-- END generated state events -->
 
 ## Roles and Terms

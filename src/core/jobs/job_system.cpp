@@ -33,13 +33,10 @@ constexpr char kPressureStopped[] = "refused: stopped due to critical system mem
 
 void report(const std::weak_ptr<JobEventSink>& events, const JobSystem::JobView& view, JobState state) {
     if (auto sink = events.lock()) {
-        // The service callback returns void. Its last message is the only
-        // result it can supply. Preserve it separately from the end reason.
         std::string reason;
         if (state == JobState::Failed) reason = view.message.empty() ? "The job failed." : view.message;
         if (state == JobState::Cancelled) reason = "Cancellation requested.";
-        sink->report({view.id, view.label, state, view.progress, view.message,
-                      state == JobState::Done ? view.message : std::string(), std::move(reason)});
+        sink->report({view.id, view.label, state, view.progress, view.message, std::move(reason)});
     }
 }
 

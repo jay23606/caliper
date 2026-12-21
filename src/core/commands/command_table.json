@@ -14151,7 +14151,7 @@
         "required": [],
         "type": "object"
       },
-      "brief": "Reads session events, job results and app changes.",
+      "brief": "Reads session events, job states and app changes.",
       "destructive": false,
       "effect": "read",
       "examples": [
@@ -14191,7 +14191,7 @@
                   "type": "string"
                 },
                 "attached": {
-                  "description": "run with change attach: whether a script is attached now. True while a live source is attached, even before it sends its session ID.",
+                  "description": "True while a live source is attached, even before it sends its session ID.",
                   "type": "boolean"
                 },
                 "attachment": {
@@ -14203,7 +14203,7 @@
                   "type": "string"
                 },
                 "change": {
-                  "description": "cursor: what changed: live, held, playing, moved (by a command, a step or a key) or clamped (to the nearest kept step); run: what changed: the run's state, a parameter applied at a step, the end of an action, the attachment of a script, the state of a managed run (runner), or an intervention applied at a step (intervene); program: compiled, warned over its budget, failed on a pass, refused by a check, or stopped by a limit.",
+                  "description": "Change to the time cursor, run or program.",
                   "enum": [
                     "state",
                     "param",
@@ -14311,7 +14311,7 @@
                   ]
                 },
                 "fields": {
-                  "description": "pick: the pick fields as a JSON object; for a piece's item, the item map's fields of the element by name, as numbers."
+                  "description": "Pick fields or item map values by name."
                 },
                 "first": {
                   "description": "cursor: the first kept step.",
@@ -14334,7 +14334,7 @@
                   "type": "string"
                 },
                 "index": {
-                  "description": "pick: the item's index in the batch the script sent; for a pick of a piece's item, its item map's first four integer fields as tensor indices, -1 where there are fewer.",
+                  "description": "Batch index or tensor indices from the item map. A missing coordinate has the sentinel -1.",
                   "items": {
                     "type": "integer"
                   },
@@ -14344,7 +14344,7 @@
                   ]
                 },
                 "instrument": {
-                  "description": "blueprint: the open blueprint's instrument id. Instrument ID on display, or an empty string outside an instrument.",
+                  "description": "Instrument ID of the open blueprint or app page. Empty outside an instrument.",
                   "type": "string"
                 },
                 "item": {
@@ -14392,7 +14392,7 @@
                   "type": "integer"
                 },
                 "message": {
-                  "description": "program with change warned, refused or stopped: one plain sentence that says why. Last job message.",
+                  "description": "Last job message or program diagnostic.",
                   "type": "string"
                 },
                 "name": {
@@ -14487,7 +14487,7 @@
                   "type": "string"
                 },
                 "program": {
-                  "description": "program: the program's id; pick of a piece's item: the program that drew it.",
+                  "description": "ID of the program that sent the event or drew the item.",
                   "type": "string"
                 },
                 "progress": {
@@ -14500,10 +14500,6 @@
                   "description": "Cause of failure or cancellation. Empty for other states.",
                   "type": "string"
                 },
-                "result": {
-                  "description": "Final message on success. A void callback can return no other value.",
-                  "type": "string"
-                },
                 "row_id": {
                   "description": "pick: the item's row in the script's source tensor, or null when the scene does not say.",
                   "type": [
@@ -14512,7 +14508,7 @@
                   ]
                 },
                 "run": {
-                  "description": "run with change runner: the managed run's id. Managed run ID, or an empty string for an independent script or no attachment.",
+                  "description": "Managed run ID. Empty on an app page without a managed run.",
                   "type": "string"
                 },
                 "script": {
@@ -14534,7 +14530,7 @@
                   "type": "integer"
                 },
                 "state": {
-                  "description": "state: the state variable's id; run with change state: the run's new state; approval: pending, approved, denied or expired; chat: the side chat's state, as chat.get gives it. Job phase. Values for job are accepted, started, progress, done, failed, cancelled.",
+                  "description": "Job phase, approval status, state variable ID, run state or chat state, according to the event kind.",
                   "type": "string"
                 },
                 "status": {
@@ -14546,7 +14542,7 @@
                   "type": "string"
                 },
                 "step": {
-                  "description": "run: the script's step when it changed, or null before the first step; cursor: the step that the cursor shows; pick of a piece's item: the step of the resource version that the frame showed.",
+                  "description": "Step of the script or cursor. Null before the first step.",
                   "type": [
                     "integer",
                     "null"
@@ -14565,11 +14561,11 @@
                   "type": "string"
                 },
                 "truncated": {
-                  "description": "select: whether the selection held more than 32768 items and was cut.",
+                  "description": "True if the selection exceeded the item limit.",
                   "type": "boolean"
                 },
                 "value": {
-                  "description": "control: the control's new value, which is a list for a range or a group with multiple; state: the state variable's new value; run with change param: the value the script applied."
+                  "description": "New control or state value, or the parameter value that the script applied."
                 },
                 "view": {
                   "description": "Live view name for a pick or selection, or null.",
@@ -14600,7 +14596,7 @@
             "type": "array"
           },
           "lost": {
-            "description": "How many events after the given cursor the app dropped before this call, because the ring keeps 1024; 0 when none.",
+            "description": "Number of discarded sequence positions after the cursor through the last eviction of a requested kind. Zero means no history loss.",
             "minimum": 0,
             "type": "integer"
           },
@@ -14617,7 +14613,7 @@
         ],
         "type": "object"
       },
-      "summary": "Returns the events that came after a cursor: picks and selections in the app's views and scene panels, changes of controls, changes of the running script (state, parameters, actions, attachment), edits of the open blueprint, approvals, the compile, refusal and stop of GPU programs, writes of state variables, cursor moves, chat changes, job states and app changes. It answers at once when events wait, and otherwise holds the call until one comes or timeout_s ends. Pass the cursor of each result to the next call. The app keeps the last 1024 events; lost counts those that were dropped before you read them. Hovers are not events. It changes nothing."
+      "summary": "Returns the events that came after a cursor: picks and selections in the app's views and scene panels, changes of controls, changes of the running script (state, parameters, actions, attachment), edits of the open blueprint, approvals, the compile, refusal and stop of GPU programs, writes of state variables, cursor moves, chat changes, job states and app changes. It answers at once when events wait, and otherwise holds the call until one comes or timeout_s ends. Pass the cursor of each result to the next call. Each kind has its own history. The lost count counts those that were dropped before you read them. Hovers are not events. It changes nothing."
     },
     {
       "agents": true,

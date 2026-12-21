@@ -2830,14 +2830,14 @@ HANDLERS: dict[str, RegistryHandler] = {
         name="events",
         validate=validate_events,
         block_targets=(
+            BlockTarget("docs/agents/run-control-and-events.md", "<!-- BEGIN generated event kinds -->",
+                        "<!-- END generated event kinds -->", registry_events.kind_table),
             BlockTarget("docs/reference/wire-protocol.md", "<!-- BEGIN generated state events -->",
                         "<!-- END generated state events -->", registry_events.reference),
         ),
         full_targets=(
             FullTarget(rel="src/core/events_gen.h", render=registry_events.header),
             FullTarget(rel="src/core/events_json.gen.h", render=registry_events.codec),
-            FullTarget(rel="sdk/python/caliper/_events_gen.py", render=lambda data: registry_events.clients(data, python=True)),
-            FullTarget(rel="web/src/events.gen.ts", render=lambda data: registry_events.clients(data, python=False)),
         ),
     ),
     "offerings": RegistryHandler(
