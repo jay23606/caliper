@@ -9,6 +9,7 @@ import select
 import subprocess
 import tempfile
 import time
+from unittest.mock import patch
 
 
 # Hang guard and poll interval from python/tests/test_live_session.py.
@@ -97,14 +98,18 @@ def trained_output(device):
 
 
 def exercise_reader(executable, caliper, session, device, frames, mnist_digest):
+    from caliper._memory_pressure import ENV_PRESSURE_OVERRIDE, PressureLevel
+
     command = [executable, session.session, session.session_file, str(device.index)]
     with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                           bufsize=0) as reader:
         try:
             require(request(reader, mnist_digest) == [b"ready"], "Vulkan reader did not attach")
             held = {}
-            for name, tensor, options in frames:
-                held[name] = publish_frame(caliper, session, reader, name, tensor, options)
+            # WARNING drops the first update of the ramp. The claim check needs both snapshots.
+            with patch.dict(os.environ, {ENV_PRESSURE_OVERRIDE: PressureLevel.NORMAL.label}):
+                for name, tensor, options in frames:
+                    held[name] = publish_frame(caliper, session, reader, name, tensor, options)
             require(request(reader, "detach") == [b"detached"] and not session.attached(),
                     "Vulkan source did not detach")
             for name, (segment, slot) in held.items():
