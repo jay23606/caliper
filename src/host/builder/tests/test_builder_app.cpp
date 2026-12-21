@@ -69,8 +69,7 @@ std::string acceptance_script(const std::string& data) {
         "page blueprint",
         "pane source table:run42_metrics",
         "pane source tensor:attn_weights",
-        // The tray can still move the Series row after both sources appear.
-        "item page:work-area-without-tray present", "leave", "shot app-builder-1-dropped",
+        "leave", "shot app-builder-1-dropped",
         // The blueprint's title and description, with nothing focused.
         "key escape",
         "click prop:blueprint.title", "key cmd+a", "type Run 42", "key enter",

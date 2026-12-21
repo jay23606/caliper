@@ -268,6 +268,8 @@ public:
     // For the hidden app's input driver: a named rectangle of the page's own
     // ("page:browser"), in window points, as the last frame drew it.
     bool item_rect(const std::string& name, float rect[4]) const;
+    // The input driver reads the page only after a complete draw of the current document.
+    bool layout_settled(const SavePrompt* prompt) const;
     // What the page says about Open in browser in its status bar: that
     // the browser shows the saved dashboard, once a link was given out while
     // the open blueprint has unsaved changes; "" otherwise. For the input driver.

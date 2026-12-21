@@ -596,6 +596,71 @@ TEST_CASE("click driver: Home requires a current draw and an idle worker only be
     }
 }
 
+TEST_CASE("click driver: Home waits for the save dialog to release the page after the tab appears") {
+    const std::filesystem::path ws = blueprint_test::fresh_dir("driver-save-home");
+    HeadlessPageUi ui;
+    PageSession fixture(ws);
+    auto& app = fixture.app;
+    auto& page = fixture.page;
+    REQUIRE(page.request_new(app, "Run 42"));
+    app.frame();
+    REQUIRE(page.request_answered(nullptr));
+    REQUIRE(page.take_new());
+    page.enter(app);
+    InstrumentLoader loader({}, (ws / "data").string());
+    loader.set_workspace(app.workspace());
+    SavePrompt prompt;
+    BlueprintUiDriver driver("tab ready run-42;click page:home", "");
+    driver.set_save_prompt(&prompt);
+    driver.set_page("blueprint");
+    bool home = false;
+    const auto draw = [&] {
+        driver.clear_page_items();
+        ui.frame([&] {
+            home = page.draw(app, "headless", nullptr, false, &prompt).home;
+            prompt.instruments.draw(app);
+        });
+    };
+    prompt.instruments.save_untitled(app);
+    draw();
+    app.session()->queue().drain();  // Supply the catalog for the Save button.
+    draw();
+    REQUIRE(ImGui::GetTopMostPopupModal());
+    ui.key(ImGuiKey_Enter, draw);
+    const auto save = app.session()->queue().peek();
+    REQUIRE(save);
+    REQUIRE(save->invocation.name == "instrument.save");
+
+    // The save publishes the files before the queue returns its result.
+    // The fixture runs the job inline. Draw at that boundary with the dialog still open.
+    app.session()->registry().set_history_observer([&](bool) {
+        loader.scan((ws / "instruments").string());
+        prompt.instruments.set_catalog(loader, nullptr);
+        driver.feed(page, app);
+        draw();
+    });
+    app.frame();
+    app.session()->registry().set_history_observer({});
+    REQUIRE(driver.take_log() == std::vector<std::string>{"the tab run-42 opens"});
+    REQUIRE_FALSE(app.worker_busy());
+    REQUIRE(ImGui::GetTopMostPopupModal());
+    float rect[4];
+    REQUIRE(page.item_rect("page:home", rect));
+    const auto next = ui.ctx->InputEventsNextEventId;
+    driver.feed(page, app);
+    CHECK(ui.ctx->InputEventsNextEventId == next);
+    draw();  // The dialog consumes the result after the page draws.
+    CHECK_FALSE(ImGui::GetTopMostPopupModal());
+    CHECK_FALSE(ui.ctx->IO.MouseDown[ImGuiMouseButton_Left]);
+    while (!driver.done() || !driver.released()) {
+        driver.feed(page, app);
+        if (!driver.done() || !driver.released()) draw();
+    }
+    CHECK_MESSAGE(driver.error().empty(), driver.error());
+    CHECK(home);
+    CHECK(driver.take_log() == std::vector<std::string>{"clicked page:home"});
+}
+
 TEST_CASE("click driver: Series uses the builder layout after the import tray closes") {
     const auto root = blueprint_test::fresh_dir("driver-series");
     const auto ws = std::filesystem::path(root) / "ws";
@@ -623,9 +688,6 @@ TEST_CASE("click driver: Series uses the builder layout after the import tray cl
     REQUIRE_MESSAGE(page.drop_files(app, {file}, &why), why);
     tray.begin_frame({job}, JobsTrayPresence::kOpenDelay);
     draw();
-    job.running = false;
-    tray.begin_frame({job}, JobsTrayPresence::kOpenDelay);
-    draw();
     REQUIRE(tray.open());
     auto* pane = page.builder();
     REQUIRE(pane);
@@ -645,6 +707,11 @@ TEST_CASE("click driver: Series uses the builder layout after the import tray cl
     REQUIRE(pane->source_id() == "metrics");
     REQUIRE_FALSE(pane->primitive_plan(caliper_builder::blueprint::Primitive::series).refusal);
 
+    // The open tray has no pending motion until the job ends.
+    job.running = false;
+    tray.begin_frame({job}, JobsTrayPresence::kOpenDelay);
+    draw();
+    REQUIRE(tray.open());
     // Close the tray between input and layout, as in the app's frame loop.
     const auto close_tray = [&] {
         tray.begin_frame({job}, JobsTrayPresence::kOpenDelay + JobsTrayPresence::kCloseDelay);
@@ -652,10 +719,19 @@ TEST_CASE("click driver: Series uses the builder layout after the import tray cl
         REQUIRE_FALSE(tray.open());
     };
     SUBCASE("The tray returns its space before the first pointer move") {
-        driver = BlueprintUiDriver("item page:work-area-without-tray present;click primitive:series", "");
+        driver = BlueprintUiDriver("click primitive:series", "");
+        driver.set_page("blueprint");
+        driver.clear_page_items();
+        const auto next = ui.ctx->InputEventsNextEventId;
         feed();
+        CHECK(ui.ctx->InputEventsNextEventId == next);
         CHECK(driver.take_log().empty());
+        BlueprintRect row;
+        REQUIRE(pane->item_rect("primitive:series", &row));
+        const float top = row.y;
         close_tray();
+        REQUIRE(pane->item_rect("primitive:series", &row));
+        CHECK(row.y == top + kJobsTrayHeight);
         CHECK_FALSE(ImGui::GetIO().MouseClicked[0]);
         while (!driver.done() || !driver.released()) {
             feed();
@@ -665,18 +741,87 @@ TEST_CASE("click driver: Series uses the builder layout after the import tray cl
         CHECK(pane->focused_panel() == "series");
         CHECK(pane->selected() == "blueprint:metrics");
     }
-    SUBCASE("A move to the old row still fails before the press") {
+    SUBCASE("An unexpected resize after hover still fails before the press") {
+        close_tray();
         driver = BlueprintUiDriver("click primitive:series", "");
         driver.set_page("blueprint");
         driver.clear_page_items();
         feed();
-        close_tray();
+        // Give the row the same displacement as the tray, with no advance notice.
+        ui.ctx->IO.DisplaySize.y -= kJobsTrayHeight;
+        draw();
         feed();
         CHECK(driver.error() == "click primitive:series: disabled or wrong target");
         CHECK(driver.released());
         CHECK(driver.take_log().empty());
         CHECK(pane->focused_panel().empty());
     }
+}
+
+TEST_CASE("click driver: focus and menu use the panel after the tray opens") {
+    const std::filesystem::path ws = blueprint_test::fresh_dir("driver-panel");
+    write_instrument(ws, "board", "Board");
+    std::ofstream(ws / "instruments/board/board.blueprint.toml", std::ios::app)
+        << "[[panel]]\nid = 'note'\nprimitive = 'text'\noptions = { text = 'Note' }\n";
+    HeadlessPageUi ui;
+    PageSession fixture(ws);
+    fixture.open("board");
+    JobsTray tray;
+    JobSystem::JobView job;
+    job.running = true;
+    bool menu = false;
+    SUBCASE("Focus") {}
+    SUBCASE("Menu") { menu = true; }
+    const auto button = menu ? ImGuiMouseButton_Right : ImGuiMouseButton_Left;
+    BlueprintUiDriver driver(menu ? "menu panel:note" : "focus note", "");
+    driver.set_page("blueprint");
+    const auto draw = [&] {
+        driver.clear_page_items();
+        ui.frame([&] { fixture.page.draw(fixture.app, "headless", &tray); });
+    };
+    const auto feed = [&] { driver.feed(fixture.page, fixture.app); };
+    tray.begin_frame({job}, 0);  // Start the production tray clock at its origin.
+    draw();
+    float rect[4];
+    REQUIRE(fixture.page.item_rect("panel:note", rect));
+    const auto next = ui.ctx->InputEventsNextEventId;
+    feed();
+    CHECK(ui.ctx->InputEventsNextEventId == next);
+    tray.begin_frame({job}, JobsTrayPresence::kOpenDelay);
+    draw();
+    REQUIRE(tray.open());
+    feed();  // Move to the panel in the smaller work area.
+    draw();
+    CHECK_FALSE(ui.ctx->IO.MouseDown[button]);
+    feed();
+    draw();
+    REQUIRE(ui.ctx->IO.MouseClicked[button]);
+    feed();
+    draw();
+    REQUIRE(ui.ctx->IO.MouseReleased[button]);
+    feed();
+    REQUIRE(driver.done());
+    REQUIRE_MESSAGE(driver.error().empty(), driver.error());
+    if (!menu) {
+        CHECK(fixture.page.focused_panel() == "note");
+        return;
+    }
+    // ImGui submits the menu item before it knows where to place the popup.
+    REQUIRE(fixture.page.item_rect("menu:remove", rect));
+    REQUIRE_FALSE(ui.ctx->OpenPopupStack.empty());
+    REQUIRE(ui.ctx->OpenPopupStack.back().Window->Hidden);
+    driver = BlueprintUiDriver("click menu:remove", "");
+    driver.set_page("blueprint");
+    driver.clear_page_items();
+    const auto before = ui.ctx->InputEventsNextEventId;
+    feed();
+    CHECK(ui.ctx->InputEventsNextEventId == before);
+    while (!driver.done() || !driver.released()) {
+        draw();
+        feed();
+    }
+    CHECK_MESSAGE(driver.error().empty(), driver.error());
+    CHECK(ui.ctx->OpenPopupStack.empty());
 }
 
 TEST_CASE("click driver: a visible disabled tab cannot receive a click") {

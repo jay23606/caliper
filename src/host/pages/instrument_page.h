@@ -98,6 +98,7 @@ public:
     // the strip is open in this frame.
     void begin_frame(std::vector<JobSystem::JobView> views, double now);
     bool open() const { return presence_.open(); }
+    bool layout_pending() const { return presence_.layout_pending(); }
 
     // Draws the strip when it is open. Call it after the status bar and
     // before the dock space (dock_space_over_work_area), so the strip lands

@@ -3561,7 +3561,7 @@ private:
 #if CALIPER_WITH_BUILDER
         blueprint_ui_->set_agent_settings(&agent_settings_);
 #endif
-        blueprint_ui_->feed(*blueprint_page_, *session_, chat_.get());
+        blueprint_ui_->feed(*blueprint_page_, *session_, chat_.get(), jobs_tray_.layout_pending());
         blueprint_ui_->clear_page_items();
         if (blueprint_ui_->take_shot_request()) captures_.add(caliper_host::BlueprintUiDriver::kShotTicket);
         for (const std::string& line : blueprint_ui_->take_log()) caliper_host::StderrLine() << "[ui] " << line;
