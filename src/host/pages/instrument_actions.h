@@ -52,6 +52,8 @@ public:
     // under the ID; `done` gets whether it saved (false for Cancel).
     void save_untitled(AppSession& app, std::function<void(bool)> done = {});
     bool active() const { return action_.has_value() || writable_save_ || !open_copy_.empty(); }
+    // A file result can close the modal after the page draws underneath it.
+    bool awaiting_result() const { return request_.has_value(); }
     void draw(AppSession& app);
 
 private:

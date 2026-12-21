@@ -11,6 +11,7 @@ namespace caliper_host {
 
 void ProjectTabs::refresh(const InstrumentLoader& loader, const BuiltInDemo* demo) {
     std::vector<Tab> next;
+    layout_pending_ = true;
     sync_selection_ = true;
     for (int i = 0; i < loader.count(); ++i) {
         const auto& entry = loader.at(i);
@@ -36,7 +37,10 @@ ProjectTabs::Request ProjectTabs::draw(const std::string& current, bool busy, st
     hovered_item_.clear();
     // A project with one instrument shows its tab too, as JetBrains, VS Code
     // and Xcode show a single editor tab, so the "+" is always at hand.
-    if (tabs_.empty()) return {};
+    if (tabs_.empty()) {
+        layout_pending_ = false;
+        return {};
+    }
     Request request;
     std::string target, visible;
     // ImGui selects a tab on a right click, to mark its menu's target. The
@@ -157,6 +161,11 @@ ProjectTabs::Request ProjectTabs::draw(const std::string& current, bool busy, st
             items["tab:new"] = ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax());
         }
         ImGui::PopStyleVar();
+        // ImGui lays out new tabs and applies queued selection at the next
+        // TabBarLayout. A scrolling strip can still move their rectangles.
+        const auto& strip = *ImGui::GetCurrentContext()->CurrentTabBar;
+        layout_pending_ = strip.TabsAddedNew || strip.NextSelectedTabId ||
+                          strip.ScrollingAnim != strip.ScrollingTarget;
         ImGui::EndTabBar();
     }
     // Restore the displayed tab while the command or the save question is pending.

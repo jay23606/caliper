@@ -59,6 +59,8 @@ public:
         return open_;
     }
     bool open() const { return open_; }
+    // The strip moves only when its requested presence differs from its current state.
+    bool layout_pending() const { return open_ != (wanted_since_ >= 0.0); }
     // The user cleared the tray with nothing running: the strip goes now,
     // without the close delay, because the user asked for the space back.
     void close() {

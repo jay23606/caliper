@@ -388,7 +388,7 @@ public:
     void set_agent_settings(AgentSettings* settings) { settings_ = settings; }
 #endif
 
-    void feed(BlueprintPage& page, AppSession& app, ChatPane* chat = nullptr) {
+    void feed(BlueprintPage& page, AppSession& app, ChatPane* chat = nullptr, bool tray_pending = false) {
         if (done() && released()) return;
         auto& g = *ImGui::GetCurrentContext();
         ImGuiIO& io = g.IO;
@@ -647,7 +647,10 @@ public:
                 waiting_for_worker_ = true;
                 return;
             }
-            if (page_ != draw_page_ && !click_hovered_) return;
+            // A different page after the move is a lost target, even if it has the same item.
+            if (click_hovered_ && page_ != click_.page)
+                return void(error_ = "click " + name + ": disabled or wrong target");
+            if (!click_layout_ready(page, tray_pending)) return;
             float x = 0, y = 0;
             ImRect rect;
             const bool found = item_point(page, name, fx, fy, &x, &y, &rect);
@@ -663,16 +666,14 @@ public:
                     if (!item.id) return;  // Hidden popup measurement.
                     click_.live_id = item.id;
                 }
-                // Landing rows have their own move below.
-                if (page_ != "landing" || click_.button) {
-                    io.AddMousePosEvent(x, y);
-                    click_.move_end = g.InputEventsNextEventId;
-                    click_hovered_ = true;
-                    return;
-                }
+                // ImGui resolves the hovered window on the move, before the button edge.
+                io.AddMousePosEvent(x, y);
+                click_.move_end = g.InputEventsNextEventId;
+                click_hovered_ = true;
+                return;
             } else {
                 if (input_pending(click_.move_end)) return;
-                if (!found || page_ != click_.page || x != click_.point.x || y != click_.point.y ||
+                if (!found || x != click_.point.x || y != click_.point.y ||
                     io.MousePos.x != x || io.MousePos.y != y || !g.HoveredWindow || g.HoveredIdIsDisabled)
                     return void(error_ = "click " + name + ": disabled or wrong target");
 #if CALIPER_WITH_BUILDER
@@ -692,15 +693,8 @@ public:
             }
             if (click_.live_id)
                 return click_live_button(name, {x, y});
-            const bool reentry = page_ == "instrument" && !ImGui::IsMousePosValid(&io.MousePos);
+            // Restore the verified point if another pointer move is in the input queue.
             io.AddMousePosEvent(x, y);
-            // Landing rows and instrument controls reentering from outside need
-            // the pointer move before the press, as the platform delivers it.
-            if ((page_ == "landing" || reentry) && !click_hovered_) {
-                click_hovered_ = true;
-                click_.move_end = g.InputEventsNextEventId;
-                return;
-            }
             const auto& ctx = *ImGui::GetCurrentContext();
             const auto event = ctx.InputEventsNextEventId;
             io.AddMouseButtonEvent(0, true);
@@ -1487,6 +1481,19 @@ private:
             return e.EventId + 1 == end && e.Type == ImGuiInputEventType_MouseButton &&
                    e.MouseButton.Button == button && e.MouseButton.Down == down;
         });
+    }
+
+    // feed reads the completed draw, including overlays that follow the page.
+    // Check it before both the move and the press. A release always drains.
+    bool click_layout_ready(const BlueprintPage& page, bool tray_pending) const {
+        const auto& g = *ImGui::GetCurrentContext();
+        if (draw_page_ != page_ || g.FrameCountEnded != g.FrameCount) return false;
+        // The blueprint includes its tray in the draw. Other pages share the host tray.
+        if (page_ == "blueprint" ? !page.layout_settled(save_prompt_) : tray_pending) return false;
+        // An open popup has no final hit area until ImGui measures and shows it.
+        for (const auto& popup : g.OpenPopupStack)
+            if (!popup.Window || popup.Window->Hidden) return false;
+        return true;
     }
 
     static bool input_pending(ImU32 end) {

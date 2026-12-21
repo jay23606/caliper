@@ -336,6 +336,7 @@ struct BlueprintPage::Impl {
     // last frame drew them: "panel:<id>", "remove:<id>" (the × on a panel's
     // strip) and "menu:remove" (Remove panel in a panel's menu).
     std::map<std::string, ImRect> items;
+    bool layout_settled = false;
     std::string remove_request;   // the × clicked this frame, removed after drawing
     std::string menu_request;     // a panel right-clicked this frame
     std::string menu_panel;       // the panel whose menu is open
@@ -1641,6 +1642,7 @@ BlueprintPage::Result BlueprintPage::draw(AppSession& session, const char* rende
     Result r;
     bool clicked_command = false;
     // The hidden driver must not see an old popup, bar or skipped pane.
+    im.layout_settled = false;
     im.items.clear();
     im.browser_rect[2] = 0.0f;
     if (im.builder) im.builder->clear_item_rects();
@@ -1663,10 +1665,6 @@ BlueprintPage::Result BlueprintPage::draw(AppSession& session, const char* rende
     if (im.widget_open() || im.command_open || ImGui::GetIO().WantTextInput ||
         (prompt && prompt->waiting()) || clicked_command)
         caliper_ui::UiPieceInput::reserve_escape(display);
-    // The import can finish before its tray closes. Only this draw gives the
-    // hidden driver the work area with the tray's space back.
-    if (im.hidden && im.building() && (!tray || !tray->open()))
-        im.items["page:work-area-without-tray"] = work_area();
     im.draw_blueprint();
     if (caliper_ui::UiPieceInput::pen_cancelled(display)) escape = false;
     im.apply_pending_ollama(session);
@@ -1754,6 +1752,10 @@ BlueprintPage::Result BlueprintPage::draw(AppSession& session, const char* rende
             break;
     }
     im.refresh(session);
+    // A document request replaces the canvas. A file dialog consumes its
+    // answer after this draw, too late for ImGui to hover the page beneath it.
+    im.layout_settled = !im.request.valid() && !im.request_new_f.valid() && !im.tab_navigation.valid() &&
+                        (!prompt || !prompt->instruments.awaiting_result()) && (!tray || !tray->layout_pending());
     return r;
 }
 
@@ -1879,6 +1881,11 @@ std::string BlueprintPage::browser_note() const { return impl_->browser_note(); 
 void BlueprintPage::set_status_note(const std::string& note, const std::string& title) {
     impl_->status_note = note;
     impl_->load.set_notice(title, note);   // the page notice in the panels' place, as for a run that is not there
+}
+
+bool BlueprintPage::layout_settled(const SavePrompt* prompt) const {
+    // The host can refresh the catalog between draws. Files outside the workspace have no tab strip.
+    return impl_->layout_settled && (impl_->from_file || !prompt || !prompt->instruments.tabs.layout_pending());
 }
 
 bool BlueprintPage::item_rect(const std::string& name, float rect[4]) const {
@@ -2117,6 +2124,7 @@ std::string BlueprintPage::scene_panel_at(float, float) const { return {}; }
 const BlueprintRuntime* BlueprintPage::stroke_runtime() const { return nullptr; }
 std::string BlueprintPage::source_frame_json() const { return "{}"; }
 bool BlueprintPage::item_rect(const std::string&, float*) const { return false; }
+bool BlueprintPage::layout_settled(const SavePrompt*) const { return false; }
 bool BlueprintPage::panel_rect(const std::string&, float*) const { return false; }
 std::string BlueprintPage::widget_state() const { return "idle"; }
 std::string BlueprintPage::widget_facts() const { return {}; }

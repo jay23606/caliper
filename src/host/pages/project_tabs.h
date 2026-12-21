@@ -53,6 +53,8 @@ public:
     std::string marks(const std::string& id) const;
     // The visible, enabled tab under the pointer in the last draw.
     const std::string& hovered_item() const { return hovered_item_; }
+    // A catalog refresh can precede the first draw of the new strip.
+    bool layout_pending() const { return layout_pending_; }
     // Whether the strip has a tab of that workspace id, and the tabs' ids in
     // their order, joined by commas (the driver's `tabs`).
     bool has(const std::string& id) const;
@@ -75,6 +77,7 @@ private:
     std::map<std::string, std::string> marks_;   // the last strip's marks, by tab id
     std::string last_current_, hovered_item_;
     bool order_changed_ = false;
+    bool layout_pending_ = false;
     bool sync_selection_ = true;
 };
 
