@@ -24,6 +24,20 @@ import numpy as np
 from caliper import _wire as w
 
 
+def wait_for_pending_value(ctl, stopped):
+    """Each set wakes the training thread. The caller also signals stop under the same lock."""
+    with ctl.cond:
+        ctl.cond.wait_for(lambda: ctl._npending or stopped())
+        return not stopped()
+
+
+def wait_for_controls_idle(ctl, *, after):
+    """Wait for a later idle checkpoint while the training thread can still step."""
+    with ctl.cond:
+        # The version survives an early notification. A new request invalidates that idle state.
+        ctl.cond.wait_for(lambda: ctl._idle_version > after and not ctl.busy)
+
+
 class RawViewer:
     """A viewer on a bare socket with a small receive buffer."""
 
