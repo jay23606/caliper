@@ -6059,22 +6059,22 @@ copies = [
 
 [limit.py_interp_checkpoint_bytes]
 summary = "Maximum JSON metadata size for a hosted inference checkpoint in Caliper Py."
-source = "Bounds checkpoint metadata reads in `sdk/python/caliper/interp/_hosted_resources.py`."
+source = "Bounds checkpoint metadata reads in `sdk/python/caliper/_inference_checkpoint.py`."
 status = "active"
 class = "input_safety"
 value = "4 MiB"
 copies = [
-    { file = "sdk/python/caliper/interp/_hosted_resources.py", pattern = '^CHECKPOINT_BYTES = 4 \* 1024 \* 1024$' },
+    { file = "sdk/python/caliper/_inference_checkpoint.py", pattern = '^CHECKPOINT_BYTES = 4 \* 1024 \* 1024$' },
 ]
 
 [limit.py_interp_checkpoint_values]
 summary = "Maximum JSON values visited in hosted inference checkpoint metadata."
-source = "Bounds metadata tree traversal in `sdk/python/caliper/interp/_hosted_resources.py`."
+source = "Bounds metadata tree traversal in `sdk/python/caliper/_inference_checkpoint.py`."
 status = "active"
 class = "input_safety"
 value = 262144
 copies = [
-    { file = "sdk/python/caliper/interp/_hosted_resources.py", pattern = '^CHECKPOINT_VALUES = (?P<value>\d+)$' },
+    { file = "sdk/python/caliper/_inference_checkpoint.py", pattern = '^CHECKPOINT_VALUES = (?P<value>\d+)$' },
 ]
 
 [limit.py_interp_index_max_tokens]

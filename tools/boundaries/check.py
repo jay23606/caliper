@@ -1,4 +1,4 @@
-"""Compare the check's exact paths and individual findings with the migration state."""
+"""Reject boundary violations and compare the remaining migration lists."""
 
 import argparse
 from collections import Counter
@@ -81,6 +81,16 @@ def main():
     options.add_argument("--write", action="store_true", help="record current paths for migration")
     args = parser.parse_args()
     tool = import_module(f"tools.boundaries.{args.name}.check")
+    # Caliper Py has no migration list. Check the proposed tree directly,
+    # because any upward import breaks the base package in isolation.
+    if args.name == "python":
+        if args.base or args.write:
+            parser.error(f"{args.name} has no baseline")
+        findings = list(tool.scan(Path(".")))
+        print(f"{args.name}: {len(findings)} violations")
+        if findings:
+            raise SystemExit("\n".join(f"{path}: {detail}" for path, detail in findings))
+        return
     baseline = Path("tools/boundaries") / args.name / "baseline.txt"
     if args.write:
         paths = sorted({path for path, detail in tool.scan(Path("."))})

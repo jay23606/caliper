@@ -194,7 +194,7 @@ Use `python -m tools.boundaries.includes.deps` to generate these files after a c
 The path map identifies the public headers that left an `include/` folder.
 
 Import Linter checks [Caliper Py imports](code-conventions.md#file-placement-and-includes).
-The layers contract places `caliper.interp` above the base modules because the base must work without the optional dependencies.
+Each violation fails the check because the base package must work without the optional dependencies.
 
 The ESLint rule `import/no-restricted-paths` checks imports from the public elements, client and protocol into private viewer code.
 The linter has a separate lock file because the parser needs TypeScript 5 and the web build uses TypeScript 7.
@@ -204,7 +204,7 @@ The [platform check](system-architecture.md#architecture-properties) examines pr
 It counts each directive once, even when a condition spans lines or names more than one platform.
 An OS suffix on a file name gives no exemption because shared folders must stay independent of the OS.
 
-Each check reads `baseline.txt` beside its code.
+The other checks read `baseline.txt` beside their code.
 The file lists each path with a violation once, in sort order.
 Remove a path when its last violation goes.
 The check fails on a stale path, an addition to the list or a new violation in a listed file.
