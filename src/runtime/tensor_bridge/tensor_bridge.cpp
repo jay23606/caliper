@@ -525,7 +525,6 @@ bool TensorBridge::upload_into(Entry& e, const CaliperTensor* t) {
     // The validated host span stays valid through the synchronous upload.
     const auto* data = t->data;
     const uint64_t pixels = uint64_t(e.w) * uint64_t(e.h);
-    const uint64_t bytes = pixels * (e.mapped ? sizeof(float) : e.channels);
     // A backend that colormaps host memory on its GPU (the browser's WebGPU
     // renderer, web/wasm) takes the f32 bytes as they are; every other backend
     // returns false and keeps the CPU staging below.
@@ -536,7 +535,7 @@ bool TensorBridge::upload_into(Entry& e, const CaliperTensor* t) {
         renderer_.tex_update_mapped_from_host(e.tex, static_cast<const float*>(data), e.w, e.h,
                                               colormap_lut(e.colormap), e.vmin, e.vmax)) {
         last_upload_path_ = renderer_.last_device_path();
-        renderer_.note_copy(bytes);
+        renderer_.note_copy(pixels * sizeof(float));
         return true;
     }
     last_upload_path_ = "cpu-staged";
