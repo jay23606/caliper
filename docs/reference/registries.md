@@ -22,10 +22,10 @@ Hand-written files that cannot import a generated header or module stay in the `
 
 The generator writes these bound code files:
 
-- From `registry/versions.toml`, `tools/registry.py` generates `cmake/caliper_versions.gen.cmake`, `src/protocol/caliper_versions.gen.h`, `sdk/python/caliper/_versions_gen.py`, and `web/src/versions.gen.ts`.
-- From `registry/env.toml`, `tools/registry.py` generates `src/protocol/env_gen.h`, `sdk/python/caliper/_env_gen.py`, and `web/src/env.gen.ts`.
-- From `registry/names.toml`, `tools/registry.py` generates `src/core/names_gen.h`, `sdk/python/caliper/_names_gen.py`, and `web/src/names.gen.ts`.
-- From `registry/codes.toml`, `tools/registry.py` generates `src/protocol/caliper_codes.gen.h`, `sdk/python/caliper/_codes_gen.py`, and `web/src/codes.gen.ts`.
+- From `registry/versions.toml`, `tools/registry.py` generates `cmake/caliper_versions.gen.cmake`, `src/protocol/caliper_versions.gen.h`, `sdk/python/caliper/_versions_gen.py`, and `sdk/js/versions.gen.ts`.
+- From `registry/env.toml`, `tools/registry.py` generates `src/protocol/env_gen.h`, `sdk/python/caliper/_env_gen.py`, and `sdk/js/env.gen.ts`.
+- From `registry/names.toml`, `tools/registry.py` generates `src/core/names_gen.h`, `sdk/python/caliper/_names_gen.py`, and `sdk/js/names.gen.ts`.
+- From `registry/codes.toml`, `tools/registry.py` generates `src/protocol/caliper_codes.gen.h`, `sdk/python/caliper/_codes_gen.py`, and `sdk/js/codes.gen.ts`.
 - From `registry/demos.toml`, `tools/registry.py` generates `src/cli/demos_gen.h`, `src/cli/demos.gen.json`, and `sdk/python/caliper/_demos_gen.py`.
 
 Drift verification protects both generated files and standalone literal copies during local work and continuous integration.

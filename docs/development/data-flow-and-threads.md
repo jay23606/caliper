@@ -32,7 +32,7 @@ flowchart TB
     end
 
     subgraph browser["Browser Process"]
-        web["Caliper JS and WebAssembly (web/src/, web/wasm/)"]
+        web["Caliper JS and WebAssembly (sdk/js/, web/wasm/)"]
     end
 
     acp -->|"ACP v1 stdio"| host

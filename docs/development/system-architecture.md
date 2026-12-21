@@ -58,8 +58,8 @@ The public C and C++ headers of Caliper SDK and Caliper C++ stand below every la
 
 | Folder | Holds | Can Use |
 |---|---|---|
-| `sdk/` | One folder for each interface for other code: Caliper SDK for instruments, Caliper Py, Caliper C++ and the C headers of the embed library | `protocol`, `compute` and the public headers |
-| `web/` | Caliper JS and the WebAssembly build that Caliper Web runs | `protocol`, `compute`, `core`, `gpu`, `runtime` |
+| `sdk/` | Caliper SDK for instruments, Caliper Py, Caliper JS, Caliper C++ and the C headers of the embed library | `protocol`, `compute` and the public headers |
+| `web/` | Caliper Web pages, the browser build and the WebAssembly module | Caliper JS, `protocol`, `compute`, `core`, `gpu`, `runtime` |
 | `examples/` | Built-in demos and example instruments | `sdk/` |
 | `tests/` | Tests that span modules, in one folder for each kind, and the shared fixtures | Every layer |
 | `tools/` | Build, package, CI, check and generator scripts | Product code uses none of it |
@@ -67,7 +67,7 @@ The public C and C++ headers of Caliper SDK and Caliper C++ stand below every la
 
 [Test Structure](testing.md#test-structure) gives the folders of module tests, of tests that span modules and of shared fixtures. [Test Suite Design](testing.md#test-suite-design) gives the kinds of tests and their rules.
 
-Standard tools check the boundaries, and the project writes no checker of its own. The `checkdeps` tool of Chromium reads one `DEPS` file in each layer folder and checks every C and C++ include line. CMake target scope checks the links, because a layer target links only the targets that the table allows. Import Linter checks the layers of Caliper Py, and the ESLint rule `import/no-restricted-paths` checks the TypeScript of `web/`. [Code Conventions](code-conventions.md#file-placement-and-includes) gives the placement, include and import rules that follow from the layers.
+Standard tools check the boundaries. The `checkdeps` tool of Chromium reads one `DEPS` file in each layer folder and checks every C and C++ include line. CMake target scope checks the links, because a layer target links only the targets that the table allows. Import Linter checks the layers of Caliper Py. The ESLint rule `import/no-restricted-paths` checks the boundary between `sdk/js/` and `web/`. [Code Conventions](code-conventions.md#file-placement-and-includes) gives the placement, include and import rules that follow from the layers.
 
 ## Device Adapters
 
@@ -120,7 +120,7 @@ A new command adds one row to the command table and one handler in the `core` mo
 
 ## Migration State
 
-The source files now use the layer folders above. The live client and its POSIX test are in `src/compute/live/`. The views are in `src/runtime/live/`. The four interfaces are in `sdk/instrument/`, `sdk/python/`, `sdk/cpp/` and `sdk/c/`.
+The source files now use the layer folders above. The live client and its POSIX test are in `src/compute/live/`. The views are in `src/runtime/live/`. The interfaces are in `sdk/instrument/`, `sdk/python/`, `sdk/js/`, `sdk/cpp/` and `sdk/c/`.
 
 The move script, rules and index map are in `tools/`. The map gives the new path for each file in the original index. [Ordered Layers](../roadmap/plan.md#ordered-layers) gives the sequence of changes.
 
@@ -130,7 +130,7 @@ Most properties do not hold. The table states the state of each property.
 |---|---|
 | One reference | Holds. The last scan gave one home to each rule copy and plan copy that it found, and the other pages link to that home. |
 | Ordered layers | Partly holds. The folders follow the layers. The dependencies between modules still need review. |
-| Enforced boundaries | Partly holds. [CI](ci.md#source-boundaries) checks includes and imports. The include list contains 13 paths with 20 violations. Caliper Py passes without exceptions. The Caliper JS list contains 4 paths with 4 violations. CMake checks some links. |
+| Enforced boundaries | Partly holds. [CI](ci.md#source-boundaries) checks includes and imports. Caliper Py and Caliper JS pass without exceptions. The include list contains 13 paths with 20 violations. CMake checks some links. |
 | One command path | Partly holds. Caliper API, Caliper MCP, Caliper AI and Caliper Web submit commands to `CommandQueue`. Deferred actions in `src/app/main.cpp`, the Luau run controls and the live run bar still change state outside the queue. Slow commands drain on a job thread while the frame skips the session, and approval cards close after a wait. |
 | One name per concept | Partly holds. `tools/registry.py --check` checks product names and retired terms in listed copies. Older names, such as `ui_piece`, widget and project, remain in files and types. |
 | Generated surfaces | Partly holds. `registry/` generates names, codes, limits, versions and environment tables, and the command table generates [Caliper MCP Commands](../reference/mcp-commands.md). The [Caliper API](../agents/http-api.md) page is written by hand, and Caliper Py and Caliper JS have no generated command bindings. |

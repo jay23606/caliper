@@ -11,7 +11,7 @@ Caliper builds and checks code on GitHub Actions. The workflows validate native 
 | Sanitizers | `.github/workflows/sanitizers.yml` | Every pull request, pushes to `main` outside docs-only paths, manual runs, and the nightly workflow | Runs `scope` on every pull request, runs no native job on draft or docs-only changes, and runs `asan` as one job and `tsan` as two shards on `macos-15` ([Sanitizer Workflow](#sanitizer-workflow)). |
 | Identity | `.github/workflows/identity.yml` | Pull requests, merge groups and pushes to `main` | Checks commit identities and public output for contributor data. |
 | Linux | `.github/workflows/linux.yml` | Every pull request with drafts, merge groups, pushes to `main` outside docs-only paths, and manual runs | Builds the app and the builder without Torch and CUDA on a hosted Linux aarch64 runner and runs the tests that need no GPU ([Linux Workflow](#linux-workflow)). |
-| `Browser views` | `.github/workflows/web.yml` | Pull requests and pushes to `main` that change `web/`, WebAssembly sources, or packaging scripts, plus manual runs | Builds WebAssembly views for Caliper JS at pinned Emscripten, runs Playwright suites in Chromium, uploads `caliper-views`, and builds the wheel on `main` or manual runs. |
+| `Browser views` | `.github/workflows/web.yml` | Pull requests and pushes to `main` that change `sdk/js/`, `web/`, WebAssembly sources or package scripts, plus manual runs | Builds WebAssembly views for Caliper JS with Emscripten, runs Playwright in Chromium and uploads `caliper-views`. Builds the wheel on `main` or manual runs. |
 | Nightly Tests | `.github/workflows/nightly.yml` | Daily at 09:23 UTC and manual runs | Runs native tests with the `nightly` label on macOS and Windows, browser bounds, pixel parity, and packaged install on macOS, plus the TSan stress job. |
 | Shaders | `.github/workflows/shaders.yml` | Pull requests and pushes to `main` that change `src/gpu/shaders/`, `src/compute/gfx/gfx.h`, or `tools/shaders/`, plus manual runs | Builds pinned Naga, runs `tools/shaders/generate.py --check`, tests the generator, validates SPIR-V, and checks C++17 headers ([Graphics and Pieces](graphics-and-pieces.md#translator)). |
 | WGSL Library | `.github/workflows/wgsl.yml` | Pull requests and pushes to `main` that change `tools/shaders/caliper-wgsl/`, `cmake/CaliperWgsl.cmake`, `src/compute/programs/tests/`, or generated shaders, plus manual runs | Builds prebuilt `caliper_wgsl` archives on macOS and Windows, runs Rust and C tests, uploads archives, and publishes a release when requested on `main`. |
@@ -178,7 +178,7 @@ python -m pytest -q tests/commands/interp -m "not local_model and not gpu" --str
 ## Source Boundaries
 
 The `boundaries` job checks the [layer rules](system-architecture.md#layers) on each pull request and merge group.
-It compares the proposed tree with the event base because two changes can introduce a violation together.
+It checks the proposed tree because two changes can introduce a violation together.
 Run the commands from the repository root in a Python environment.
 
 | Check | Setup | Command |
@@ -196,7 +196,7 @@ The path map identifies the public headers that left an `include/` folder.
 Import Linter checks [Caliper Py imports](code-conventions.md#file-placement-and-includes).
 Each violation fails the check because the base package must work without the optional dependencies.
 
-The ESLint rule `import/no-restricted-paths` checks imports from the public elements, client and protocol into private viewer code.
+The ESLint rule `import/no-restricted-paths` checks [TypeScript imports](code-conventions.md#file-placement-and-includes) across the entire Caliper JS package.
 The linter has a separate lock file because the parser needs TypeScript 5 and the web build uses TypeScript 7.
 The import plugin supports ESLint through version 9.
 
@@ -204,11 +204,12 @@ The [platform check](system-architecture.md#architecture-properties) examines pr
 It counts each directive once, even when a condition spans lines or names more than one platform.
 An OS suffix on a file name gives no exemption because shared folders must stay independent of the OS.
 
-The other checks read `baseline.txt` beside their code.
+Only the include and platform checks read `baseline.txt` beside their code.
 The file lists each path with a violation once, in sort order.
 Remove a path when its last violation goes.
 The check fails on a stale path, an addition to the list or a new violation in a listed file.
-Local checks use `HEAD` as the base. Add `--base origin/main` to check the full change after a rebase.
+These two checks compare the proposed tree with the event base in CI and with `HEAD` locally.
+Add `--base origin/main` to either command to check the full change after a rebase.
 Run `python -m unittest tests/commands/tools/test_boundaries.py` for the isolated cases.
 
 ## Documentation Checks

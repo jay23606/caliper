@@ -178,7 +178,7 @@ ENV_TYPES: frozenset[str] = frozenset({"bool", "int", "float", "string", "path",
 ENV_AREAS: tuple[str, ...] = ("host", "renderer", "examples", "test", "python", "memory")
 ENV_VAR_NAME_RE = re.compile(r"^CALIPER_[A-Z0-9_]+\Z")
 ENV_FALSE_POSITIVE_KEY_RE = re.compile(r"^CALIPER_[A-Z0-9_]*\Z")
-ENV_SCAN_DIRS: tuple[str, ...] = ("src", "sdk/python", "tools/bench", "web/src", "sdk/c/include", "sdk/instrument", "tests/support/builder")
+ENV_SCAN_DIRS: tuple[str, ...] = ("src", "sdk/python", "tools/bench", "sdk/js", "web/src", "sdk/c/include", "sdk/instrument", "tests/support/builder")
 ENV_SCAN_SUFFIXES: frozenset[str] = frozenset(
     {".c", ".cc", ".cpp", ".cu", ".h", ".hpp", ".mm", ".py", ".ts", ".mts", ".js", ".mjs"}
 )
@@ -296,7 +296,7 @@ NAMES_ENV_VAR_RULE_RE = re.compile(r"^CALIPER_[A-Z0-9]+(?:_[A-Z0-9]+)+\Z")
 NAMES_MANIFEST_ID_RE = re.compile(
     r"^ai\.caliperapp\.(?:test\.[a-z0-9]+(?:-[a-z0-9]+)*|[a-z0-9]+(?:-[a-z0-9]+)*)\Z"
 )
-NAMES_RETIRED_CODE_DIRS: tuple[str, ...] = ("src", "sdk/python", "tools/bench", "web/src")
+NAMES_RETIRED_CODE_DIRS: tuple[str, ...] = ("src", "sdk/python", "tools/bench", "sdk/js", "web/src")
 NAMES_CMAKE_SKIP_DIRS: frozenset[str] = frozenset(
     {"third_party", "site", "docs-theme", ".git", "node_modules", "build", "dist", ".venv", "out"}
 )
@@ -2213,9 +2213,8 @@ def _check_structured_separators(
                         "'caliper-<word>'"
                     )
 
-    # 5. customElements.define calls (web/src/**/*.{ts,mts,js,mjs})
-    web_src_dir = root / "web" / "src"
-    if web_src_dir.is_dir():
+    # 5. Both the package and the pages can register custom elements.
+    for web_src_dir in (root / "sdk/js", root / "web/src"):
         for dirpath, dirs, fnames in os.walk(web_src_dir):
             dirs[:] = sorted(d for d in dirs if d not in ENV_SKIP_DIR_PARTS)
             dir_path = pathlib.Path(dirpath)

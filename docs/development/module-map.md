@@ -105,19 +105,25 @@ Utilities and Rust shader crates live under `tools/`. `tools/interp/` holds thre
 
 ## Caliper JS and WebAssembly Targets
 
-Caliper JS in `web/` compiles TypeScript sources with `esbuild` (`web/build.mjs`) into five distributable bundles. `tools/build_web.py` copies all five bundles into `sdk/python/caliper/_web/`, where both the Python server and the native executable read them. `caliper-view.js` exports `<caliper-view>` and `<caliper-controls>`, while `caliper-widget.js` and `caliper-controls-widget.js` provide Jupyter anywidgets. `index.html` packages the standalone browser page with inlined fonts and script. `blueprint.html` packages the `/v0/blueprint` instrument page that the native `caliper` executable embeds at build time.
+Caliper JS in `sdk/js/` supplies the custom elements, notebook modules and replay client.
+The elements share the run bar, views and WebAssembly interface.
+Caliper Web in `web/src/` uses these modules for the viewer and instrument pages.
+The socket and the audio player both read the audio option through `sdk/js/client/audio.ts`.
 
-Source folders under `web/src/` mirror the native protocol and blueprint runtime boundaries beside top-level entries (`index.ts`, `element.ts`, `controls.ts`, `widget.ts`, `controls-widget.ts`, `wasm.ts`). `sdk/js/protocol/` splits wire protocol (version 3.2) support across `codec.ts`, `frame.ts`, `messages.ts`, `controls.ts`, `scenes.ts`, `programs.ts`, `timelines.ts`, and `param-text.ts`. `sdk/js/colors/` holds `palette.gen.ts` (generated from Sternbild v2 tokens `design-v2.1.0`), `colormaps.gen.ts` (all 16 colormaps), `colormap.ts`, and `heatmap-2d.ts`.
+`web/build.mjs` uses `esbuild` to bundle both source trees.
+`tools/build_web.py` copies the [browser assets](../web/webgpu-and-renderers.md) into `sdk/python/caliper/_web/` for the Python server and the native executable.
+The native executable embeds `blueprint.html` for the instrument page at `/v0/blueprint`.
 
 | Folder | Key Files | Role |
 |---|---|---|
-| `sdk/js/client/` | `socket.ts`, `stream.ts` | WebSocket client, reconnects, subscriptions |
-| `sdk/js/controls/` | `run.ts` | Run bar, parameter inputs, actions, text parameters |
+| `sdk/js/client/` | `socket.ts`, `stream.ts`, `replay.ts`, `audio.ts` | WebSocket connections, subscriptions, replay and audio option |
+| `sdk/js/controls/` | `run.ts` | Run bar and control requests |
+| `web/src/audio/` | `player.ts` | Browser audio playback |
 | `web/src/mock/` | `mock.ts`, `static.ts`, `tensor.ts` | Deterministic mock streams for tests |
 | `web/src/page/` | `index.html`, `main.ts`, `viewer.ts`, `caliper-view.d.ts` | Standalone browser page shell |
 | `sdk/js/protocol/` | `codec.ts`, `frame.ts`, `messages.ts`, `controls.ts`, `scenes.ts`, `programs.ts`, `timelines.ts`, `param-text.ts` | TypeScript wire protocol (version 3.2) codec and UTF-8 text parameters |
-| `sdk/js/colors/` | `palette.gen.ts`, `colormaps.gen.ts`, `colormap.ts`, `heatmap-2d.ts` | Generated v2 tokens, 16 colormaps, Canvas 2D heatmap |
-| `web/src/blueprint/` | `index.html`, `main.ts`, `page.ts`, `layout.ts`, `prepare.ts`, `draw.ts`, `plot.ts`, `controls.ts`, `programs.ts`, `types.ts`, `format.ts`, `look.ts` | Browser blueprint runtime over `/v0/blueprint` |
-| `sdk/js/views/` | `base.ts`, `box3d.ts`, `camera.ts`, `heatmap.ts`, `histogram.ts`, `info.ts`, `interact.ts`, `picker.ts`, `plot.ts`, `points.ts`, `series.ts`, `theme.ts` | Canvas 2D fallback views, 3D camera, pickers |
+| `sdk/js/colors/` | `palette.gen.ts`, `colormaps.gen.ts`, `colormap.ts` | Shared color tables and colormap lookup |
+| `web/src/blueprint/` | `index.html`, `main.ts`, `page.ts`, `client.ts` | Browser blueprint runtime over `/v0/blueprint` |
+| `sdk/js/views/` | `base.ts`, `box3d.ts`, `camera.ts`, `heatmap.ts`, `heatmap-2d.ts`, `histogram.ts`, `info.ts`, `interact.ts`, `picker.ts`, `plot.ts`, `points.ts`, `series.ts`, `theme.ts` | Canvas 2D fallback views, 3D camera, pickers |
 
 The WebAssembly build in `web/wasm/CMakeLists.txt` is an independent Emscripten CMake project pinned by `web/wasm/emscripten-version.txt`. It builds three static libraries (`caliper_view_layer`, `caliper_blueprint_reader`, and `caliper_wire`) and links them into the `caliper-views` executable with `--use-port=emdawnwebgpu`. `caliper_view_layer` compiles the shared live views, scene core, `DrawRuntime`, `ScenePieces`, `library_pieces.cpp`, `webgpu_renderer.cpp`, `webgpu_backend.cpp`, ImGui, and ImPlot. `caliper_blueprint_reader` compiles the subset of `src/core/blueprint/` needed to read `piece.toml` manifests, and `caliper_wire` compiles `src/protocol/net/wire*.cpp`. `tools/build_wasm.py` compiles `web/wasm/` and stages `caliper-views-loader.js`, `caliper-views.js`, and `caliper-views.wasm` into `sdk/python/caliper/_web/` (while `tools/fetch_wasm.py` downloads those outputs from CI artifacts).

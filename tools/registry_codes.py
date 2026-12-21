@@ -36,6 +36,7 @@ CODES_SCAN_DIRS: tuple[str, ...] = (
     "src",
     "sdk/python/caliper",
     "sdk/python/src",
+    "sdk/js",
     "web/src",
     "web/wasm/src",
 )

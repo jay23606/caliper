@@ -254,6 +254,9 @@ Caliper JS assets and graphics-layer shaders use dedicated generator scripts so 
 
 ### Caliper JS Bundles
 
+The browser build combines the Caliper JS entry points in `sdk/js/` with the Caliper Web pages in `web/src/`.
+The WebAssembly module has a separate build in `web/wasm/`.
+
 `tools/build_web.py` runs `npm ci` and `npm run build` (`node build.mjs` with `esbuild`) inside `web/`. It then copies `caliper-view.js`, `caliper-widget.js`, `caliper-controls-widget.js`, `index.html`, and `blueprint.html` into `sdk/python/caliper/_web/`. Those five bundles stay committed so Python users need no Node.js, and CMake embeds `sdk/python/caliper/_web/blueprint.html` into `caliper_blueprint_page`.
 
 ```sh

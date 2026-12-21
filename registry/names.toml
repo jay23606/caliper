@@ -138,8 +138,8 @@ copies = []
 [products.js]
 title = "Caliper JS"
 code_names = ["<caliper-view>"]
-summary = "Browser package (`web/`) with custom elements and WebAssembly views over WebGPU and Canvas 2D."
-glossary = "Browser package (`web/`) that provides the `caliper-view`, `caliper-controls`, and `caliper-replay` custom elements plus WebAssembly views over WebGPU and Canvas 2D. See [Caliper JS](../web/index.md) and [Caliper JS Elements](../web/browser-elements.md)."
+summary = "Browser package with custom elements in `sdk/js/` and views for WebGPU and Canvas 2D."
+glossary = "Browser package with the `caliper-view`, `caliper-controls` and `caliper-replay` custom elements in `sdk/js/`. The elements use WebAssembly views over WebGPU or draw with Canvas 2D. See [Caliper JS](../web/index.md) and [Caliper JS Elements](../web/browser-elements.md)."
 source = "web/package.json and `sdk/js/element.ts` define the browser bundle and custom elements."
 status = "active"
 site_order = 5

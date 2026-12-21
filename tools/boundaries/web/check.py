@@ -4,15 +4,14 @@ import json
 from pathlib import Path
 import subprocess
 
-FOLDERS = ("web/src",)
 HERE = Path(__file__).resolve().parent
 
 
 def scan(root):
-    # Inline directives must not hide a violation from the migration list.
+    # Inline directives must not disable the package boundary.
     result = subprocess.run([
         HERE / "node_modules/.bin/eslint", "--config", HERE / "eslint.config.mjs",
-        "--no-inline-config", "--format", "json", *FOLDERS,
+        "--no-inline-config", "--format", "json", "sdk/js", "web/src",
     ], cwd=root, stdout=subprocess.PIPE, text=True)
     # ESLint exits 1 for lint errors and 2 for invocation or config errors.
     if result.returncode not in (0, 1):
