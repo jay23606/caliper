@@ -1176,18 +1176,9 @@ def _extract_clike_strings_and_code(
     return strings, "".join(code_parts)
 
 
-def _separate_test_paths() -> set[str]:
-    # The environment scan includes module tests. The separate tests tree was outside
-    # its roots. The index map identifies those files in the new folders.
-    path_map = pathlib.Path(__file__).with_name("codebase-structure-map.tsv")
-    rows = path_map.read_text(encoding="utf-8").splitlines()
-    return {row.split("\t")[1] for row in rows if row.startswith("tests/")}
-
-
 def _iter_env_scan_files(root: pathlib.Path) -> list[tuple[pathlib.Path, str]]:
     """Yield sorted (path, rel_posix) pairs under ENV_SCAN_DIRS."""
     scanned: list[tuple[pathlib.Path, str]] = []
-    separate_tests = _separate_test_paths()
     for scan_dir_rel in ENV_SCAN_DIRS:
         scan_dir = root / scan_dir_rel
         if not scan_dir.is_dir():
@@ -1213,7 +1204,7 @@ def _iter_env_scan_files(root: pathlib.Path) -> list[tuple[pathlib.Path, str]]:
                 if rel_path.parts[:4] == ("sdk", "python", "caliper", "_web"):
                     continue
                 rel_file = rel_path.as_posix()
-                if rel_file in ENV_SKIP_REL_FILES or rel_file in separate_tests:
+                if rel_file in ENV_SKIP_REL_FILES:
                     continue
                 scanned.append((path, rel_file))
     return scanned

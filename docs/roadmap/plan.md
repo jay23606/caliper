@@ -29,7 +29,7 @@ The table gives the entries in the order of the work, with the state of each ent
 | # | Entry | Status | Needs First | Runs Beside | Estimate |
 |---|---|---|---|---|---|
 | 1 | [One Reference](#one-reference) | Done, 20 December 2026 | Nothing | | 1 week |
-| 2 | [Ordered Layers](#ordered-layers) | Not started | One Reference | | 2 weeks |
+| 2 | [Ordered Layers](#ordered-layers) | In progress | One Reference | | 2 weeks |
 | 3 | [Enforced Boundaries](#enforced-boundaries) | Not started | Ordered Layers | One Command Path | 7 weeks |
 | 4 | [One Command Path](#one-command-path) | Not started | Enforced Boundaries. The work starts after the split of the main application file. | The rest of Enforced Boundaries, Remote Run | 5 weeks |
 | 5 | [One Name per Concept](#one-name-per-concept) | Not started | One Command Path | Remote Run | 3 weeks |
@@ -52,7 +52,9 @@ One reference states the structure, the code rules and the plan, and every other
 
 ### Ordered Layers
 
-The source tree moves into the eight layer folders of [System Architecture](../development/system-architecture.md#layers), and the interfaces for other code move to `sdk/`. A script moves each file with `git mv` and changes the includes and the CMake source lists. A check runs the script again on the base and compares the result with the pull request. Tests move with their modules, other tests go to the four folders of `tests/` that [Testing](../development/testing.md#test-structure) names, and fixtures go to `support/` under `tests/`. The move rewrites no test and deletes no code, and it completes the cleanup of the top-level layout. Today the layer folders do not exist, and [Module Map](../development/module-map.md) lists the current folders.
+The source tree uses the eight layer folders of [System Architecture](../development/system-architecture.md#layers). [Module Map](../development/module-map.md) lists their targets and the interfaces under `sdk/`. A script moves each file with `git mv` and changes the includes and the CMake source lists. A check runs the script again on the base and compares the result with the pull request. Tests move with their modules. [Testing](../development/testing.md#test-structure) gives the folders for tests that span modules and for shared fixtures.
+
+The move completes the top-level layout. It rewrites no test and deletes no code.
 
 - **A Person Can.** A contributor finds each module in the folder of its layer and knows from the folder what the module can use.
 - **Source.** Architecture property 2.
