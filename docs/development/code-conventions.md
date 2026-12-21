@@ -61,14 +61,16 @@ Two repository scripts check host hygiene on request, and CI runs neither of the
 
 ## File Shape, Unused Code and Repeated Code
 
-Product code and tests hold one subject in each file, as property 9 of [System Architecture](system-architecture.md#architecture-properties) states. These rules apply to product files and to test files alike:
+Property 9 of [System Architecture](system-architecture.md#architecture-properties) applies to product code and tests alike. In a well-run production codebase, a file holds a cohesive area that a maintainer works on as a unit. For example, the methods that select, open and switch workspaces belong together. The methods that attach and detach a live session form a separate area.
 
-- **File shape.** A file holds one subject, and its name states that subject. A function does one task that its name states. A file has no line limit, because a count of lines does not show whether a file is clear. The size of a file is a result of its subject. A file splits when it holds two subjects, when a reader cannot follow one of its functions as one unit, or when parallel work conflicts in it again and again. A split follows the borders of the subjects, and it never cuts a file only to make it shorter. The reviewer of a pull request judges the shape. The style guides of Google and of the Linux kernel take the same position: they set no limit on the length of a file, and they ask for functions that do one thing.
+A file with one small helper has the same fault as a file that holds everything. The first separates code that changes together, and the second combines areas that change independently.
+
+- **File shape.** The reviewer checks that each file keeps the code of its area together. No rule requires a separate file for each function, task or subject. A line count cannot show which parts change together. Thus files have no line limit, and CI has no line count check.
 - **Unused code.** Vulture checks Python and knip checks TypeScript for the unused code of property 9. A check confirms that every source file under `src/` belongs to a CMake target.
 - **Repeated code.** One piece of logic exists in one place. jscpd scans product code and tests and lists each new repeated block in the pull request. The reviewer decides each block: it moves to one shared place, or it stays with a stated reason, such as two tests that read better with their setup in view. The scan has no numeric threshold, because a count of repeated lines does not tell a harmful copy from a clear one.
 - **Reach of checks.** A check builds or runs each part that the repository declares. Each CMake preset builds in a CI job. Each test belongs to a lane of [Test Lanes](testing.md#test-lanes) or to the local real-model gate. Each build output names every input file that it copies or reads, thus a changed input builds it again. Each link of the site and the docs resolves in a check. A part that no check reaches gets a check or goes, because nobody knows whether it works.
 
-No check for these rules runs in CI. The Plan entries for these checks are [Enforced Boundaries](../roadmap/plan.md#enforced-boundaries) for unused code and the file splits, and [One Name per Concept](../roadmap/plan.md#one-name-per-concept) for jscpd. A change gives no file a second subject, adds no unused file and copies no existing code.
+No check for these rules runs in CI. [Enforced Boundaries](../roadmap/plan.md#enforced-boundaries) covers unused code and the file splits. [One Name per Concept](../roadmap/plan.md#one-name-per-concept) covers jscpd. A change keeps related code together, adds no unused file and copies no existing code.
 
 ## State Changes and Threads
 

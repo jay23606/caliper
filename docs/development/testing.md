@@ -32,7 +32,7 @@ These rules apply to every test of the design, and a new or changed test keeps t
 - **No timed waits.** The support library offers no wait that takes a time. The only time guard is the job limit of CI.
 - **Shared fixtures.** Shared fixtures live only in `support/` under `tests/`.
 - **No repeats.** No test repeats another test. A new check extends the existing test of its behavior.
-- **Product code rules.** Tests follow the names, the style and the file shape rules of product code, as [Code Conventions](code-conventions.md#file-shape-unused-code-and-repeated-code) states. A test file holds the tests of one behavior area of its module.
+- **Product code rules.** Tests follow the names, style and file shape rules of product code in [Code Conventions](code-conventions.md#file-shape-unused-code-and-repeated-code). A test file groups the tests for a cohesive area that a maintainer works on as a unit. Each test still proves one behavior.
 - **Deletion.** A change deletes a test only when the test repeats another test or guards no behavior. The pull request says which of the two applies.
 
 ### Skip Reports
