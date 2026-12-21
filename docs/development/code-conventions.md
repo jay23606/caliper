@@ -59,16 +59,16 @@ Two repository scripts check host hygiene on request, and CI runs neither of the
 - **`tools/check_windows_includes.py`:** Preprocesses every Windows translation unit on macOS with Clang for `x86_64-pc-windows-msvc` and `-nostdinc`. It fails if Windows code reaches a macOS-only or POSIX-only header (`unistd.h`, `dlfcn.h`, `pthread.h`, `sys/mman.h`) or non-MSVC extensions.
 - **`tools/check_app_names_no_instrument.py`:** Collects every `[instrument]` ID, name, and `ImGui::Begin(...)` title from `instruments/` and `examples/`. It fails if any appears as a C or C++ string literal under `src/` or `sdk/c/include/`. Its local CTest entry is `caliper_host_names_no_instrument`, with the `manual` label.
 
-## File Size, Unused Code and Repeated Code
+## File Shape, Unused Code and Repeated Code
 
-Product code and tests stay small, as property 9 of [System Architecture](system-architecture.md#architecture-properties) states. These rules apply to product files and to test files alike:
+Product code and tests hold one subject in each file, as property 9 of [System Architecture](system-architecture.md#architecture-properties) states. These rules apply to product files and to test files alike:
 
-- **Size limit.** No product file or test file has more than 2,000 lines. Generated files and third-party files are outside the rule. The rule has no exception list.
+- **File shape.** A file holds one subject, and its name states that subject. A function does one task that its name states. A file has no line limit, because a count of lines does not show whether a file is clear. The size of a file is a result of its subject. A file splits when it holds two subjects, when a reader cannot follow one of its functions as one unit, or when parallel work conflicts in it again and again. A split follows the borders of the subjects, and it never cuts a file only to make it shorter. The reviewer of a pull request judges the shape. The style guides of Google and of the Linux kernel take the same position: they set no limit on the length of a file, and they ask for functions that do one thing.
 - **Unused code.** Vulture checks Python and knip checks TypeScript for the unused code of property 9. A check confirms that every source file under `src/` belongs to a CMake target.
-- **Repeated code.** jscpd scans product code and tests. Its failure threshold stays at the measured level, thus repeated code cannot grow.
+- **Repeated code.** One piece of logic exists in one place. jscpd scans product code and tests and lists each new repeated block in the pull request. The reviewer decides each block: it moves to one shared place, or it stays with a stated reason, such as two tests that read better with their setup in view. The scan has no numeric threshold, because a count of repeated lines does not tell a harmful copy from a clear one.
 - **Reach of checks.** A check builds or runs each part that the repository declares. Each CMake preset builds in a CI job. Each test belongs to a lane of [Test Lanes](testing.md#test-lanes) or to the local real-model gate. Each build output names every input file that it copies or reads, thus a changed input builds it again. Each link of the site and the docs resolves in a check. A part that no check reaches gets a check or goes, because nobody knows whether it works.
 
-No check for these rules runs in CI. The Plan entries for these checks are [Enforced Boundaries](../roadmap/plan.md#enforced-boundaries) for unused code and the line count, and [One Name per Concept](../roadmap/plan.md#one-name-per-concept) for jscpd. A change makes no file pass the size limit, adds no unused file and copies no existing code.
+No check for these rules runs in CI. The Plan entries for these checks are [Enforced Boundaries](../roadmap/plan.md#enforced-boundaries) for unused code and the file splits, and [One Name per Concept](../roadmap/plan.md#one-name-per-concept) for jscpd. A change gives no file a second subject, adds no unused file and copies no existing code.
 
 ## State Changes and Threads
 
