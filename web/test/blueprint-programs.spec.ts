@@ -4,7 +4,10 @@ import { test, expect, type JSHandle, type Page } from '@playwright/test';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { mockApp, openBlueprint, panelData, snapshot, tensorSlot, VIEWS_FILES, WASM, type Json, type MockApp } from './blueprint-mock.js';
+import {
+  mockApp, openBlueprint, panelData, snapshot, tensorSlot, VIEWS_FILES, waitForBlueprintDraw, WASM,
+  type Json, type MockApp,
+} from './blueprint-mock.js';
 import { attachUiPiece } from './ui-snapshot.js';
 import { REPO } from './util.js';
 
@@ -922,7 +925,8 @@ return { draw = draw }
 });
 
 test('page-local cursor.set({ playing = true }), live resume after cursor.follow(), and run restart update UI and WGSL { state: cursor }', async ({ page }) => {
-  test.setTimeout(120_000);
+  // Luau can suspend a draw across browser refreshes. Only publication or failure ends the wait.
+  test.setTimeout(0);
   const pageErrors: string[] = [];
   page.on('pageerror', (e) => pageErrors.push(e.message));
 
@@ -1004,40 +1008,57 @@ return { draw = draw }
     ],
   };
   const app = await openProgramPage(page, instId, (args) => probeReply(instId, blueprint, {}, history, args), 960, 540);
-  await readyPrograms(page, ['probe'], ['scrubber', 'mirror']);
+  // Both pieces read the same cursor. Only the mirror also checks its bound parameter.
+  const panels = ['scrubber', 'mirror'];
+  await readyPrograms(page, ['probe'], panels);
 
-  // Playback detaches from the live cursor, and its flag reaches both UI pieces and the shader.
+  // Each input or history change supplies a new snapshot. A pixel read leaves the snapshot in place.
+  let applied = (await facts(page, true)).framesApplied;
+  const checkCursor = async (step: number, live: boolean, playing: boolean, event: 'snapshot' | 'draw') => {
+    // The scene can advance while a suspended piece exposes only Stop. Both must publish together.
+    const { page: state } = await waitForBlueprintDraw(page, {
+      pieces: panels, after: event === 'snapshot' ? applied : undefined,
+    });
+    applied = state.framesApplied;
+    // The probe uses the resource at the cursor. Neither UI piece binds a source with a step.
+    expect(state.cursor).toMatchObject({ step, live, playing });
+    expect(state.programs.find((program: Json) => program.id === 'probe')?.draw?.resource_step).toBe(step);
+    for (const id of panels) {
+      expect(state.uiPieces[id]).toMatchObject({ shownStep: null, errorCard: false });
+      expect(state.uiPieces[id].widgets).toEqual(expect.arrayContaining([
+        expect.objectContaining({ label: cursorLabel(step, live, playing) }),
+      ]));
+    }
+    return state;
+  };
+
+  // Play detaches at the latest retained step. The flag must persist across the shader pixel read.
   await clickUiWidget(page, 'scrubber', 'Play');
-  await expectCursor(page, 30, false, ['scrubber', 'mirror'], { playing: true });
+  await checkCursor(30, false, true, 'snapshot');
   const rightPlay = await sampleSceneRgb(page, 'view', 0.75, 0.5);
   expect(rightPlay[2]).toBeLessThan(15);
-  const afterPlayFrames = await facts(page);
-  for (const panel of ['scrubber', 'mirror']) {
-    expect(afterPlayFrames.uiPieces[panel].widgets).toEqual(expect.arrayContaining([
-      expect.objectContaining({ label: cursorLabel(30, false, true) }),
-    ]));
-  }
+  await checkCursor(30, false, true, 'draw');
 
   await clickUiWidget(page, 'scrubber', 'Step 10');
-  await expectCursor(page, 10, false, ['scrubber', 'mirror']);
+  await checkCursor(10, false, false, 'snapshot');
 
   // Eviction advances the floor of the same run while the page holds step 10.
   const beforeEviction = app.requests.length;
   history.resources = history.resources.slice(1);
   history.version = 'evicted';
-  await expectCursor(page, 20, false, ['scrubber', 'mirror']);
+  await checkCursor(20, false, false, 'snapshot');
   expect(app.requests.slice(beforeEviction).some(
     (request) => request.name === 'page.snapshot' && request.args.cursor_step === 20,
   )).toBe(true);
 
   await clickUiWidget(page, 'scrubber', 'Follow Live');
-  await expectCursor(page, 30, true, ['scrubber', 'mirror']);
+  await checkCursor(30, true, false, 'snapshot');
 
   // The next live step updates both UI pieces and both WGSL inputs.
   history.resources.push(swatchResource(40, [1, 1, 0, 1]));
   history.step = 40;
   history.version = 'live-40';
-  await expectCursor(page, 40, true, ['scrubber', 'mirror']);
+  await checkCursor(40, true, false, 'snapshot');
 
   const left40 = await sampleSceneRgb(page, 'view', 0.25, 0.5);
   const right40 = await sampleSceneRgb(page, 'view', 0.75, 0.5);
@@ -1053,8 +1074,8 @@ return { draw = draw }
   history.step = 0;
   history.resources = [swatchResource(0, [0, 1, 1, 1], 42)];
   history.version = 'restarted';
-  await expectCursor(page, 0, true, ['scrubber', 'mirror']);
-  expect((await facts(page)).frameVersion).toBe('restarted:follow');
+  const restarted = await checkCursor(0, true, false, 'snapshot');
+  expect(restarted.frameVersion).toBe('restarted:follow');
   const leftRestart = await sampleSceneRgb(page, 'view', 0.25, 0.5);
   const rightRestart = await sampleSceneRgb(page, 'view', 0.75, 0.5);
   expect(leftRestart[0]).toBeLessThan(15);
