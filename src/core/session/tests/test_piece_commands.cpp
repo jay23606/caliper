@@ -1177,7 +1177,7 @@ TEST_CASE("pieces: piece.check and blueprint.validate pass the MNIST pieces and 
         {"mnist_transform_probe", 8},
         {"mnist_probe_scores", 1},
         {"mnist_probe_scores", 2},
-        {"mnist_probe_scores", 3},
+        {"occlusion_probe_scores", 1},
         {"mnist_probe_scores", 4},
         {"spatial_robustness", 1},
         {"spatial_robustness", 2},

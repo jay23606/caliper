@@ -5676,6 +5676,7 @@ TEST_CASE("ui_piece: examples/mnist Class Separation, Stroke Evidence, Decision 
         "mnist_transform_probe",
         "morph_boundary_stage",
         "morph_digit_selector",
+        "occlusion_probe_scores",
         "pool_and_channel_detail",
         "robustness_chart",
         "spatial_robustness",
@@ -6386,7 +6387,7 @@ TEST_CASE("ui_lint: Class Separation, Stroke Evidence, and Decision Boundary pie
         {"mnist_transform_probe", "7"},
         {"mnist_transform_probe", "8"},
         {"mnist_probe_scores", "1"},
-        {"mnist_probe_scores", "3"},
+        {"occlusion_probe_scores", "1"},
         {"mnist_probe_scores", "4"},
         {"spatial_robustness", "1"},
         {"spatial_robustness", "2"},
@@ -8815,7 +8816,7 @@ TEST_CASE("ui_piece: Digit Occlusion v6 removes 28 px cover, supports live recta
     const auto probe_path = std::filesystem::path(CALIPER_TEST_SOURCE_ROOT)
         / "examples/mnist/pieces/mnist_transform_probe/6/ui.luau";
     const auto scores_path = std::filesystem::path(CALIPER_TEST_SOURCE_ROOT)
-        / "examples/mnist/pieces/mnist_probe_scores/3/ui.luau";
+        / "examples/mnist/pieces/occlusion_probe_scores/1/ui.luau";
     const std::string probe_source = read_text_file(probe_path);
     const std::string scores_source = read_text_file(scores_path);
 
@@ -9258,7 +9259,7 @@ TEST_CASE("ui_piece: Digit Occlusion v6 removes 28 px cover, supports live recta
     scores_in.height = 600;
     scores_in.states = {{"probe_method", "occlusion"}, {"probe_digit", 0}, {"true_class", 7},
                         {"probe_x", 11}, {"probe_y", 11}, {"cover_width", 7}, {"cover_height", 4}};
-    REQUIRE_MESSAGE(scores_vm.frame(scores_in, scores_backend).ok(), "mnist_probe_scores v3 frame failed");
+    REQUIRE_MESSAGE(scores_vm.frame(scores_in, scores_backend).ok(), "occlusion_probe_scores frame failed");
     auto scores_has = [&](std::string_view needle) {
         return std::any_of(scores_backend.calls.begin(), scores_backend.calls.end(),
                            [&](const RecordedCall& c) { return c.kind == "text" && c.label == needle; });
