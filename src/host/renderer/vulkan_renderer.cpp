@@ -46,6 +46,7 @@
 
 #include "../pages/load_frame.h"
 #include "../pages/load_ui_textures.h"
+#include "../ui/frame_textures.h"
 #include <volk.h>                 // also provides <vulkan/vulkan.h> types
                                   // (implementation: volk::volk static lib)
 
@@ -255,6 +256,7 @@ public:
         destroy_buffer(lut_buf_);
         if (oneshot_pool_) { vkDestroyCommandPool(device_, oneshot_pool_, nullptr); oneshot_pool_ = VK_NULL_HANDLE; }
         if (oneshot_fence_) { vkDestroyFence(device_, oneshot_fence_, nullptr); oneshot_fence_ = VK_NULL_HANDLE; }
+        caliper_ui::list_owned_textures();   // the list of the last frame can name freed atlas pages
         ImGui_ImplVulkan_Shutdown();
         ImGui_ImplGlfw_Shutdown();
         ImGui_ImplVulkanH_DestroyWindow(instance_, device_, &wd_, nullptr);
@@ -1117,7 +1119,11 @@ private:
             destroy_buffer(staging_);
             destroy_buffer(lut_buf_);
         }
-        if (canvas_imgui_) { ImGui_ImplVulkan_Shutdown(); canvas_imgui_ = false; }
+        if (canvas_imgui_) {
+            caliper_ui::list_owned_textures();   // the list of the last frame can name freed atlas pages
+            ImGui_ImplVulkan_Shutdown();
+            canvas_imgui_ = false;
+        }
         if (canvas_mode_ == CANVAS_WINDOW && wd_.Swapchain != VK_NULL_HANDLE) {
             ImGui_ImplVulkanH_DestroyWindow(instance_, device_, &wd_, nullptr);
             surface_ = VK_NULL_HANDLE;   // destroyed by DestroyWindow

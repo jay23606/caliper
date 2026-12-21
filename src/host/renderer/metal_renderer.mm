@@ -17,6 +17,7 @@
 #include "../env_gen.h"
 #include "gfx/gfx.h"
 #include "gfx/metal_backend.h"
+#include "ui/frame_textures.h"
 #include <caliper/services/tensor_bridge_v1_2.h>   // CALIPER_ALLOC_HANDLE_MTLBUFFER
 
 #import <Metal/Metal.h>
@@ -322,6 +323,7 @@ public:
         if (!canvas_ready_) return;
         stats_print();
         gfx_.reset();   // waits for its last submit; nothing of it may outlive the queue
+        caliper_ui::list_owned_textures();   // the list of the last frame can name freed atlas pages
         ImGui_ImplMetal_Shutdown();
         font_sampler_ = nil;
         [events_ removeAllObjects]; events_ = nil; event_values_.clear();
@@ -628,6 +630,7 @@ public:
         gfx_.reset();   // waits for its last submit; nothing of it may outlive the queue
         cap_buf_ = nil;
         cap_->state.store(kCapNone);
+        caliper_ui::list_owned_textures();   // the list of the last frame can name freed atlas pages
         ImGui_ImplMetal_Shutdown();
         font_sampler_ = nil;
         ImGui_ImplGlfw_Shutdown();

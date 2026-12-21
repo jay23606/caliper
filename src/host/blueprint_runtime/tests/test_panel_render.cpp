@@ -19,6 +19,7 @@
 #include <caliper_builder/blueprint/format.h>
 
 #include <doctest/doctest.h>
+#include <imgui_internal.h>
 
 #include <algorithm>
 #include <cmath>
@@ -454,6 +455,59 @@ return {
     CHECK(red.n > 300);
 }
 #endif
+
+// The app's panel renderer draws on a canvas that shares the host's font atlas. The canvas keeps
+// the texture list of its last frame, and its renderer's backend reads each entry of that list
+// when the canvas ends. Meanwhile the host's frames can replace a full atlas page and free the old
+// one. The process test canvas plays the host here: it owns the atlas of the house faces.
+TEST_CASE("panel.render: a canvas that shares the host's atlas ends after the host freed a page it drew with") {
+    BlueprintOffscreen* host = canvas();
+    if (!host) return;
+    std::string why;
+    std::unique_ptr<BlueprintOffscreen> panel;
+    host->with_context([&] { panel = BlueprintOffscreen::create(64, 64, 1.0f, &why); });
+    REQUIRE_MESSAGE(panel, why);
+    const auto text = [](const ImRect&) { ImGui::TextUnformatted("attention"); };
+    REQUIRE_MESSAGE(panel->render(1, text, nullptr, &why), why);
+
+    // The atlas grows, as when new glyphs fill its page. The host's frames retire the old page,
+    // and the atlas frees it when it takes it off its list.
+    ImFontAtlas* atlas = nullptr;
+    ImTextureData* freed = nullptr;
+    host->with_context([&] {
+        atlas = ImGui::GetIO().Fonts;
+        freed = atlas->TexData;
+        ImFontAtlasTextureGrow(atlas);
+    });
+    REQUIRE(atlas->TexData != freed);
+    while (atlas->TexList.contains(freed)) REQUIRE_MESSAGE(host->render(1, text, nullptr, &why), why);
+    bool listed = false;
+    panel->with_context([&] { listed = ImGui::GetPlatformIO().Textures.contains(freed); });
+    REQUIRE(listed);   // the canvas's list of its last frame names the freed page
+
+    // The canvas context's shutdown comes after its backend's end, and nothing changes the list
+    // between the two: the hook sees the list that the backend ended on.
+    struct End {
+        ImTextureData* freed = nullptr;
+        bool backend_ended = false;
+        bool lists_freed = true;
+    } end;
+    end.freed = freed;
+    panel->with_context([&] {
+        ImGuiContextHook hook;
+        hook.Type = ImGuiContextHookType_Shutdown;
+        hook.UserData = &end;
+        hook.Callback = [](ImGuiContext* ctx, ImGuiContextHook* h) {
+            End& e = *static_cast<End*>(h->UserData);
+            e.backend_ended = ctx->IO.BackendRendererUserData == nullptr;
+            e.lists_freed = ctx->PlatformIO.Textures.contains(e.freed);
+        };
+        ImGui::AddContextHook(ImGui::GetCurrentContext(), &hook);
+    });
+    panel.reset();
+    CHECK(end.backend_ended);
+    CHECK_FALSE(end.lists_freed);
+}
 
 TEST_CASE("blueprint.check: Class Separation, Stroke Evidence, and Decision Boundary pass offscreen self-check with zero lint or text faults") {
     if (!canvas()) return;
