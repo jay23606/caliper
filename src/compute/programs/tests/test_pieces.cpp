@@ -7,10 +7,6 @@
 #include <compute/programs/sandbox.h>
 #include <core/blueprint/blueprint.h>
 
-#if defined(CALIPER_HAVE_UI_VM)
-#include "runtime/interface_engine/ui_vm.h"
-#endif
-
 #include <doctest/doctest.h>
 
 #include <fstream>
@@ -860,15 +856,14 @@ TEST_CASE("ui piece manifest, hash pinning, Luau :: preservation and UI refusal 
     CHECK(cp::check_piece_file(p, "ui.luau").ok());
 
 #if defined(CALIPER_HAVE_UI_VM)
-    const caliper_ui::UiCheckResult checked_default =
-        caliper_ui::check_and_compile_ui_piece(p.files.at("ui.luau"));
-    CHECK_MESSAGE(checked_default.ok(), checked_default.diagnostic.message);
-    CHECK(!checked_default.bytecode.empty());
-
-    const caliper_ui::UiCheckResult checked_explicit = caliper_ui::check_and_compile_ui_piece(
-        p.files.at("ui.luau"), caliper_ui::limits::kSourceBytesMax, p.name);
-    CHECK_MESSAGE(checked_explicit.ok(), checked_explicit.diagnostic.message);
-    CHECK(!checked_explicit.bytecode.empty());
+    // The manifest must preserve the compiler's source location for the editor.
+    cs::Piece invalid = p;
+    invalid.files["ui.luau"] = "--!strict\nlocal x: number = 'text'\nreturn {}\n";
+    const auto error = cp::check_piece_manifest(invalid);
+    CHECK(error.code == cp::kPieceUiTypeError);
+    CHECK(error.where == "ui.luau");
+    CHECK(error.line == 2);  // The type mismatch follows the strict directive.
+    CHECK(error.column > 0);  // Verdict uses one-based source positions.
 #endif
 
     // resolve_imports skips ui.luau so Luau :: type assertions pass through untouched.

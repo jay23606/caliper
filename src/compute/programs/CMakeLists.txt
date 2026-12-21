@@ -36,7 +36,6 @@ if(TARGET caliper_builder_programs_tests)
     target_compile_definitions(caliper_builder_programs_tests
                                PRIVATE CALIPER_PROGRAMS_LIBRARY_DIR="${CMAKE_CURRENT_SOURCE_DIR}/library")
     if(TARGET caliper_ui_vm)
-        target_link_libraries(caliper_builder_programs_tests PRIVATE caliper_ui_vm)
         target_compile_definitions(caliper_builder_programs_tests PRIVATE CALIPER_HAVE_UI_VM=1)
     endif()
 endif()
