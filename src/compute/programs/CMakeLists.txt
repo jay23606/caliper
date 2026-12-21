@@ -28,6 +28,7 @@ caliper_builder_add_tests(programs
     SOURCES
         tests/test_sandbox.cpp
         tests/test_pieces.cpp
+        "${_caliper_repo_root}/tests/commands/test_piece_layouts.cpp"
         tests/test_compose_derive.cpp
         tests/test_compose_draw.cpp
     LIBS caliper_builder_programs caliper_builder_blueprint)
