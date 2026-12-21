@@ -84,7 +84,7 @@ def load_example_menu(root: pathlib.Path) -> list[dict[str, str]]:
     root_path = pathlib.Path(root)
     path = root_path / DEMOS_TOML_REL
     data = tomllib.loads(path.read_text(encoding="utf-8"))
-    # Schema only: scripts/registry.py --check validates the demo paths and cross-checks.
+    # Schema only: tools/registry.py --check validates the demo paths and cross-checks.
     validate_demos(data)
     card_slugs: dict[str, str] | None = None
 

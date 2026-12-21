@@ -34,7 +34,7 @@ Install platform toolchains and build Caliper App first, as [Installation](../in
 
 | Library | Source | Link Target | Notes |
 |---|---|---|---|
-| Caliper SDK headers | Installed `caliper-sdk` package (`sdk/include/`) | `caliper::sdk` | Header-only INTERFACE target for Instrument ABI, services, sugar, and adapters. |
+| Caliper SDK headers | Installed `caliper-sdk` package (`sdk/instrument/include/`) | `caliper::sdk` | Header-only INTERFACE target for Instrument ABI, services, sugar, and adapters. |
 | ImGui, ImPlot, ImPlot3D, FileDialog | Pinned sources inside `caliper-sdk` | `caliper::ui_stack` | Compiled in the instrument build without a graphics backend. Do not supply another copy because the pin is part of Instrument ABI ([Compatibility and Epochs](../development/compatibility-and-epochs.md)). |
 | LibTorch | Prebuilt archive named by Caliper SDK | `caliper_add_instrument(... TORCH)` | Links the LibTorch version of Caliper App and records it in the manifest. `caliper` and `libcaliper` do not link LibTorch ([Architecture](../introduction/architecture.md#design-decisions)). |
 | curl, zlib | Platform system libraries | `CURL::libcurl`, `ZLIB::ZLIB` | Optional for instruments that download or decompress data. |
@@ -154,7 +154,7 @@ CALIPER_AUTOLAUNCH=dev.example.my-viewer "$CALIPER" dev build/instruments
 
 Set `CALIPER_EXIT_AFTER=<sec>` for timed automated exits. In CLion, open the instrument folder as its own project and add `-DCMAKE_PREFIX_PATH=<sdk prefix>` to CMake options. Put downloads, caches, and scratch files inside `host.data_dir()`, which `CALIPER_DATA_DIR` relocates ([Folders and Environment](../reference/folders-and-environment.md)).
 
-Inside the Caliper repository, the core build compiles no instruments unless `CALIPER_BUILD_INSTRUMENTS=ON`, except the `examples/hello_world` and `examples/mnist` test fixtures. `scripts/build_instruments_against_sdk.sh <core build folder> <work folder> [instrument folder...]` installs Caliper SDK and builds repository instruments standalone against it.
+Inside the Caliper repository, the core build compiles no instruments unless `CALIPER_BUILD_INSTRUMENTS=ON`, except the `examples/hello_world` and `examples/mnist` test fixtures. `tools/build_instruments_against_sdk.sh <core build folder> <work folder> [instrument folder...]` installs Caliper SDK and builds repository instruments standalone against it.
 
 ## Instrument Loading
 

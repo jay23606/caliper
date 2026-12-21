@@ -1,7 +1,7 @@
 """A synthetic producer for testing Caliper's browser views (web/wasm).
 
 It serves one session over wire protocol v3 on 127.0.0.1, with the shared
-codec in python/caliper/_wire.py and the websockets package, the way
+codec in sdk/python/caliper/_wire.py and the websockets package, the way
 caliper.serve() does: the WebSocket endpoint /v3/stream?token=<token>, and the
 files of a build directory (then of test/pages) over plain HTTP on the same
 port, so a test page and its module come from the producer's own origin, as

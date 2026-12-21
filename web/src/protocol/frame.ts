@@ -1,5 +1,5 @@
 // Frame-level binary codec, canonical JSON, typed section views, and shared
-// field validators for wire protocol v3 (include/caliper/live_net.h).
+// field validators for wire protocol v3 (sdk/c/include/caliper/live_net.h).
 
 import {
   CLOSE, DTYPE, DTYPE_SIZE, LIMITS, LIMITS_31, LIMITS_32, MAX_TIMELINES, MSG, PROTOCOL_MAJOR, PROTOCOL_MINOR,

@@ -44,7 +44,7 @@ function isFullStrength(c: number): boolean {
 
 /**
  * The depth cues of 3-D points, as the native renderers draw them
- * (src/host/renderer/host_renderer.h, HostGeomDraw): a point is
+ * (src/runtime/renderer/host_renderer.h, HostGeomDraw): a point is
  * radius * clamp(attRef / w, 0.5, 2) wide, w being its clip w, so nearer
  * points are larger; its colour is scaled from 1 at w = fadeW0 to 0.5 at
  * w = fadeW1, so farther points are dimmer with their hue kept. A selected

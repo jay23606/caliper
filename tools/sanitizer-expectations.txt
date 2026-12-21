@@ -1,6 +1,6 @@
 # Failures of the ASan suites (tools/sanitize.sh) that are known on main.
 #
-# The Sanitizers workflow (scripts/sanitizer_expectations.py) accepts a failure of a listed test
+# The Sanitizers workflow (tools/sanitizer_expectations.py) accepts a failure of a listed test
 # under asan only when ctest reports a plain failure: no crash, abort, timeout, exception, or
 # sanitizer report. Every failed assertion must also match a listed entry for that test on the
 # exact doctest TEST CASE name and the diagnostic text. Any other failure fails the job. The

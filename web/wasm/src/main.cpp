@@ -37,35 +37,35 @@
 #include "gfx_selftest.h"
 #include "scene_parity.h"
 #include "scene_selftest.h"
-#include "gfx/shaders/generated/programs_webgpu.h"
+#include "gpu/shaders/generated/programs_webgpu.h"
 #include "net_source.h"
-#include "net/json.h"
+#include "protocol/net/json.h"
 #include "page_style.h"
 #include "points_parity.h"
 #include "source_poll.h"
 #include "web_input.h"
 #include "web_programs.h"
-#include "web_ui_piece.h"
+#include "web_interface_engine.h"
 #include "page_runtime.h"
-#include "ui_piece/ui_imgui.h"
+#include "runtime/interface_engine/ui_imgui.h"
 
-#include <caliper_builder/programs/pieces.h>   // kMaxSelected
+#include <compute/programs/pieces.h>   // kMaxSelected
 
 #include "caliper/embed.h"
 #include "caliper/live_net.h"   // CALIPER_NET_BYE_NORMAL
 #include "caliper/live_views.h"
-#include "embed/embed_core.h"
-#include "gfx/colormap_keys.h"   // derive_keys, for the test of the keys this build derives
-#include "live/live_scene.h"         // a scene view's facts
-#include "live/live_views_scene.h"
-#include "live/live_points.h"        // the points check reads the view's scene, camera and payload
-#include "live/live_views_state.h"
-#include "host_services.h"
-#include "renderer/webgpu_backend.h"
-#include "renderer/webgpu_renderer.h"
-#include "tensor_bridge.h"   // colormap_lut, map_f32_to_rgba8 (the CPU reference)
-#include "ui/sternbild_fonts.h"
-#include "ui/sternbild_theme.h"
+#include "runtime/embed/embed_core.h"
+#include "gpu/colormaps/colormap_keys.h"   // derive_keys, for the test of the keys this build derives
+#include "runtime/live/live_scene.h"         // a scene view's facts
+#include "runtime/live/live_views_scene.h"
+#include "runtime/live/live_points.h"        // the points check reads the view's scene, camera and payload
+#include "runtime/live/live_views_state.h"
+#include "runtime/instrument_host/host_services.h"
+#include "compute/gfx/webgpu_backend.h"
+#include "runtime/renderer/webgpu_renderer.h"
+#include "runtime/tensor_bridge/tensor_bridge.h"   // colormap_lut, map_f32_to_rgba8 (the CPU reference)
+#include "runtime/ui/sternbild_fonts.h"
+#include "runtime/ui/sternbild_theme.h"
 
 #include <imgui.h>
 #include <implot.h>
@@ -1090,7 +1090,7 @@ void start() {
     ImPlot::CreateContext();
     ImGuiIO& io = ImGui::GetIO();
     io.IniFilename = nullptr;   // no file system in the page
-    // The native app's look (src/main.cpp): its faces, then its style.
+    // The native app's look (src/app/main.cpp): its faces, then its style.
     const caliper_web::EmbeddedFont ui = caliper_web::ui_font(), mono = caliper_web::mono_font();
     sternbild::load_fonts_from_memory(ui.data, ui.size, mono.data, mono.size);
     sternbild::apply_style();
@@ -1418,7 +1418,7 @@ EMSCRIPTEN_KEEPALIVE int caliper_views_points_parity() {
 }
 
 // The colormap keys that this build derives at run time for the range (vmin, vmax), from its own
-// CPU reference (src/host/gfx/colormap_keys.h), as the scene views derive them: the browser test
+// CPU reference (src/gpu/colormaps/colormap_keys.h), as the scene views derive them: the browser test
 // compares them with the case file that the native tool writes. Module.caliperColormapKeys =
 // Uint32Array [flip, key[0], ..., key[256]]. Returns 1.
 EMSCRIPTEN_KEEPALIVE int caliper_views_colormap_keys(float vmin, float vmax) {

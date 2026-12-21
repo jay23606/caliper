@@ -1,7 +1,7 @@
 // points_parity.h: the points view drawn by points@1 against its initial payload draw in the page, for the
 // browser test (web/test/points3d.spec.ts).
 //
-// Each case is one set of points through the points view's scene (src/host/live/live_points.h) on
+// Each case is one set of points through the points view's scene (src/runtime/live/live_points.h) on
 // the module's WebGPU backend, drawn twice at 320 x 240: once by the library piece points@1, the
 // view's default, and once by the initial payload points program. Both targets come back through the
 // layer's asynchronous readback a frame or two later, and the module holds the piece's picture to
@@ -12,7 +12,7 @@
 // the dimmed rest, and 20,000 flat 2-D points.
 #pragma once
 
-#include "gfx/gfx.h"
+#include "compute/gfx/gfx.h"
 
 #include <string>
 

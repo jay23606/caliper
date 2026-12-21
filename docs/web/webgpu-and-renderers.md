@@ -19,7 +19,7 @@ flowchart TD
 
 ## Two Browser Renderers
 
-The WebAssembly module (`web/wasm/`) compiles Caliper's C++ live-view code, Dear ImGui, ImPlot, the scene core, and the graphics layer with Emscripten (`emdawnwebgpu`). Behind `HostRenderer`, `src/host/renderer/webgpu_renderer.cpp` and `src/host/renderer/webgpu_backend.cpp` draw through standard `webgpu.h`. These compiled views are the only WebGPU code in Caliper JS.
+The WebAssembly module (`web/wasm/`) compiles Caliper's C++ live-view code, Dear ImGui, ImPlot, the scene core, and the graphics layer with Emscripten (`emdawnwebgpu`). Behind `HostRenderer`, `src/runtime/renderer/webgpu_renderer.cpp` and `src/compute/gfx/webgpu_backend.cpp` draw through standard `webgpu.h`. These compiled views are the only WebGPU code in Caliper JS.
 
 The TypeScript views inside `web/src/views/` draw heatmaps, images, point clouds, series, and histograms on HTML Canvas 2D. They contain no WebGPU code. Because the WebAssembly views share source code with Caliper App, they use the same fonts, color tokens, and plot layout. Those faces are IBM Plex Sans Condensed and Source Code Pro.
 
@@ -41,7 +41,7 @@ Only the WebAssembly views draw `scene` views (Caliper Net wire protocol 3.2). W
 
 Three WebGPU constraints shape the WebAssembly renderer while visual parity with Metal and Vulkan stays intact:
 
-- **Byte-exact WGSL colormaps.** WGSL allows up to 2.5 ULP division error and omits `isnan`. For heatmaps, the CPU computes 255 exact float thresholds against `map_f32_to_rgba8` with binary search. The WGSL compute shader (`kColormap` in `src/host/renderer/webgpu_programs.h`) then counts threshold crossings with eight float comparisons. It tests NaN bits directly, and thus matches the CPU reference byte for byte.
+- **Byte-exact WGSL colormaps.** WGSL allows up to 2.5 ULP division error and omits `isnan`. For heatmaps, the CPU computes 255 exact float thresholds against `map_f32_to_rgba8` with binary search. The WGSL compute shader (`kColormap` in `src/gpu/shaders/webgpu_programs.h`) then counts threshold crossings with eight float comparisons. It tests NaN bits directly, and thus matches the CPU reference byte for byte.
 - **Instanced quad points.** WebGPU draws point primitives at one pixel. The points view draws each point as an instanced quad through `points@1` in the scene core. In 3-D, it applies depth test, size attenuation, and distance fade. Positions and values travel in instance-step vertex buffers so points also render in WebGPU compatibility mode.
 - **Per-mount instances with shared compilation.** `caliper-views-loader.js` fetches and compiles `caliper-views.wasm` once per `assetBase` URL and shares the compiled module across every mount on the page. Each mount creates its own canvas, WebGPU device, heap, and WebSocket inside the target container, even inside a Shadow DOM root.
 
@@ -53,7 +53,7 @@ The graphics layer reuses released power-of-two GPU buffers across snapshots and
 
 ## Package Bundles and Builds
 
-Caliper JS ships two sets of browser files under `python/caliper/_web/` (and `web/docs-embed/` for documentation replays):
+Caliper JS ships two sets of browser files under `sdk/python/caliper/_web/` (and `web/docs-embed/` for documentation replays):
 
 | File | Source | Purpose |
 |---|---|---|
@@ -65,18 +65,18 @@ Caliper JS ships two sets of browser files under `python/caliper/_web/` (and `we
 | `web/docs-embed/caliper-replay.js` | `web/src/docs-embed.ts` | Registers `<caliper-replay>` and `<caliper-view>` for static `.calrec` pages. |
 | `caliper-views-loader.js`, `caliper-views.js`, `caliper-views.wasm` | `web/wasm/` | WebAssembly views on WebGPU, built with Emscripten (`web/wasm/emscripten-version.txt`). The instrument page requires these files. |
 
-In a source checkout, rebuild the TypeScript bundles with `scripts/build_web.py` (requires Node.js and npm) and verify checked-in copies with `--check`:
+In a source checkout, rebuild the TypeScript bundles with `tools/build_web.py` (requires Node.js and npm) and verify checked-in copies with `--check`:
 
 ```sh
-python3 scripts/build_web.py
-python3 scripts/build_web.py --check --no-install
+python3 tools/build_web.py
+python3 tools/build_web.py --check --no-install
 ```
 
-Build the WebAssembly views with the pinned Emscripten release, or fetch the CI build into `python/caliper/_web/`:
+Build the WebAssembly views with the pinned Emscripten release, or fetch the CI build into `sdk/python/caliper/_web/`:
 
 ```sh
-python3 scripts/build_wasm.py
-python3 scripts/fetch_wasm.py
+python3 tools/build_wasm.py
+python3 tools/fetch_wasm.py
 ```
 
 Set `CALIPER_WEB_DIR` to point `caliper.serve()` or Caliper App at another folder of built assets, such as a local build output folder. The module uses no threads and no `SharedArrayBuffer`, so pages need no cross-origin isolation headers.

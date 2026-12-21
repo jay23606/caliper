@@ -2,7 +2,7 @@
 """Agent-built MNIST instrument and first-layer filter intervention through caliper-mcp.
 
 Drives the hidden Caliper app exclusively through ``caliper-mcp`` on a managed run of
-``python/caliper/examples/mnist.py`` (the canonical PyTorch MNIST CNN from pytorch/examples/mnist):
+``sdk/python/caliper/examples/mnist.py`` (the canonical PyTorch MNIST CNN from pytorch/examples/mnist):
 
 1. Builds a live instrument containing:
    - a 10x10 row-normalized confusion matrix (one-pass WGSL GPU tensor program + existing

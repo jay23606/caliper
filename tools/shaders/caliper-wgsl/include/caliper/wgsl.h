@@ -33,7 +33,7 @@
  *   or an entry point stays valid until its module is destroyed.
  *
  * METAL BINDING MAP
- *   As in src/host/gfx/gfx.h: every binding that an entry point uses gets one
+ *   As in src/compute/gfx/gfx.h: every binding that an entry point uses gets one
  *   Metal index, the same in every stage. Buffers, textures and samplers are
  *   numbered separately, each from 0, in (group, binding) order across the
  *   module. Buffer indices stay below metal_vertex_buffer_base. The index

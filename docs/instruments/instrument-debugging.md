@@ -118,7 +118,7 @@ Timers inside the instrument alone mislead. They hide a cost in the app and do n
 
 ## Headless Testing
 
-Use the fixture host (`caliper::sdk_testing`, `<caliper/fixture_host.h>`) to unit-test instrument logic without a window. The fixture fakes `get_service` with service tables that your test injects through `provide`. `tests/test_sugar_services.cpp` shows the full pattern, and `caliper new` generates a fixture-host test in every new instrument project.
+Use the fixture host (`caliper::sdk_testing`, `<caliper/fixture_host.h>`) to unit-test instrument logic without a window. The fixture fakes `get_service` with service tables that your test injects through `provide`. `sdk/instrument/tests/test_sugar_services.cpp` shows the full pattern, and `caliper new` generates a fixture-host test in every new instrument project.
 
 ## Instrument Rules
 

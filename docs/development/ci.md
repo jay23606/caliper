@@ -12,10 +12,10 @@ Caliper builds and checks code on GitHub Actions. Thirteen workflows validate na
 | Linux | `.github/workflows/linux.yml` | Every pull request with drafts, merge groups, pushes to `main` outside docs-only paths, and manual runs | Builds the app and the builder without Torch and CUDA on a hosted Linux aarch64 runner and runs the tests that need no GPU ([Linux Workflow](#linux-workflow)). |
 | `Browser views` | `.github/workflows/web.yml` | Pull requests and pushes to `main` that change `web/`, WebAssembly sources, or packaging scripts, plus manual runs | Builds WebAssembly views for Caliper JS at pinned Emscripten, runs Playwright suites in Chromium, uploads `caliper-views`, and builds the wheel on `main` or manual runs. |
 | Nightly Tests | `.github/workflows/nightly.yml` | Daily at 09:23 UTC and manual runs | Runs native tests with the `nightly` label on macOS and Windows, browser bounds, pixel parity, and packaged install on macOS, plus the TSan stress job. |
-| Shaders | `.github/workflows/shaders.yml` | Pull requests and pushes to `main` that change `src/host/gfx/shaders/`, `src/host/gfx/gfx.h`, or `tools/shaders/`, plus manual runs | Builds pinned Naga, runs `tools/shaders/generate.py --check`, tests the generator, validates SPIR-V, and checks C++17 headers ([Graphics and Pieces](graphics-and-pieces.md#translator)). |
-| WGSL Library | `.github/workflows/wgsl.yml` | Pull requests and pushes to `main` that change `tools/shaders/caliper-wgsl/`, `cmake/CaliperWgsl.cmake`, `tests/wgsl/`, or generated shaders, plus manual runs | Builds prebuilt `caliper_wgsl` archives on macOS and Windows, runs Rust and C tests, uploads archives, and publishes a release when requested on `main`. |
-| Interpretability | `.github/workflows/interp.yml` | Pull requests and pushes to `main` that change `python/`, `tools/interp/`, `tests/interp/`, library pieces, or `pyproject.toml`, plus manual runs | Runs offline CPU interpretability fixtures on `macos-15` and `windows-latest`. |
-| Release | `.github/workflows/release.yml` | Tag pushes matching `v*` and manual runs | Builds `Caliper.app`, `Caliper-cpp-macos-arm64.tar.gz`, the Caliper Py wheel, WebAssembly views, `install.sh`, and `SHA256SUMS` on `macos-15`, runs `scripts/acceptance_packaged_install.py`, and creates a draft release. |
+| Shaders | `.github/workflows/shaders.yml` | Pull requests and pushes to `main` that change `src/gpu/shaders/`, `src/compute/gfx/gfx.h`, or `tools/shaders/`, plus manual runs | Builds pinned Naga, runs `tools/shaders/generate.py --check`, tests the generator, validates SPIR-V, and checks C++17 headers ([Graphics and Pieces](graphics-and-pieces.md#translator)). |
+| WGSL Library | `.github/workflows/wgsl.yml` | Pull requests and pushes to `main` that change `tools/shaders/caliper-wgsl/`, `cmake/CaliperWgsl.cmake`, `src/compute/programs/tests/`, or generated shaders, plus manual runs | Builds prebuilt `caliper_wgsl` archives on macOS and Windows, runs Rust and C tests, uploads archives, and publishes a release when requested on `main`. |
+| Interpretability | `.github/workflows/interp.yml` | Pull requests and pushes to `main` that change `sdk/python/`, `tools/interp/`, `tests/commands/interp/`, library pieces, or `pyproject.toml`, plus manual runs | Runs offline CPU interpretability fixtures on `macos-15` and `windows-latest`. |
+| Release | `.github/workflows/release.yml` | Tag pushes matching `v*` and manual runs | Builds `Caliper.app`, `Caliper-cpp-macos-arm64.tar.gz`, the Caliper Py wheel, WebAssembly views, `install.sh`, and `SHA256SUMS` on `macos-15`, runs `tests/install/acceptance_packaged_install.py`, and creates a draft release. |
 | Docs | `.github/workflows/docs.yml` | Pull requests that change `docs/`, reference sources, or doc scripts, plus manual runs. A change to `site/` alone runs Site instead. | Runs heading, generated-reference, stale-reference, unit-test, and strict MkDocs checks without publication. |
 | Site | `.github/workflows/site.yml` | Pull requests that change `site/`, `examples/`, `registry/`, or the site check scripts, plus manual runs | Builds the examples page, checks that every site script parses and every local file a page names exists, runs the site examples tests, and opens the landing page in headless Chrome. It builds no docs, so it finishes in under a minute. |
 | Deploy Pages | `.github/workflows/pages.yml` | Pushes to `main` that change `site/`, `docs/`, or embedded sources, plus manual runs | Checks headings, builds the docs site strictly, and deploys `site/` and `build/wiki-site/` to GitHub Pages. |
@@ -28,7 +28,7 @@ GitHub selects most workflows of a pull request from the changed files. Those wo
 
 Sanitizers runs its scope job on every pull request, and Build on every pull request that is not a draft. Neither runs a native job on draft, docs-only, or site-only pull requests.
 
-Build, Linux, Sanitizers and the web workflow read the scope checker from the event base. They look for `sanitizer_expectations.py` in `tools/` first. They use the copy in `scripts/` only if the first path is absent. A checker failure ends the scope job.
+Build, Linux, Sanitizers and the web workflow read the scope checker from the event base. They look for `sanitizer_expectations.py` in `tools/` first. They use the copy in `tools/` only if the first path is absent. A checker failure ends the scope job.
 
 The read-only `identity` job uses full history to check each commit between the event base and head. It applies the [identity rule](code-conventions.md#commits-and-pull-requests) to the original author and committer addresses without mailmap aliases. It rejects addresses outside its allow list.
 
@@ -48,7 +48,7 @@ Branch protection on `main` requires the six checks `macos`, `asan`, `tsan`, `wi
 
 [Time Limits](#time-limits) gives the rule for the time limits of jobs and steps.
 
-Hosted macOS runners expose no GPU for PyTorch MPS, thus GPU and MPS acceptance suites can skip for lack of a device. At the end of each native job, `CTest summary` reads the JUnit files of every `ctest` step with `scripts/ctest_summary.py`. The script writes the passed, failed, and `NOT RUN ON THIS RUNNER` table to the CI log and the job summary. It lists each skipped test with its reason and emits one `notice` annotation with those names and reasons. A skipped test never counts as passed there, because the `ctest` line counts skipped tests as passed.
+Hosted macOS runners expose no GPU for PyTorch MPS, thus GPU and MPS acceptance suites can skip for lack of a device. At the end of each native job, `CTest summary` reads the JUnit files of every `ctest` step with `tools/ctest_summary.py`. The script writes the passed, failed, and `NOT RUN ON THIS RUNNER` table to the CI log and the job summary. It lists each skipped test with its reason and emits one `notice` annotation with those names and reasons. A skipped test never counts as passed there, because the `ctest` line counts skipped tests as passed.
 
 The [local real-model gate](testing.md#local-real-model-gate) of Testing runs outside hosted CI, and Testing gives its rules.
 
@@ -69,7 +69,7 @@ A person or an agent can cancel a run whose log shows no progress. A cancellatio
 | macOS | `macos-15` (Apple Silicon) | Prebuilt `arm64` archive | Metal backend and MPS cases run when a Metal device exists | Enabled (`CALIPER_WITH_BUILDER=ON`) with C++ and Python suites |
 | Windows | `windows-latest` (MSVC) | Prebuilt CPU archive | Vulkan through `volk` with fetched `Vulkan-Headers`, and `glslang` in-tree. `USE_CUDA` turns off without a toolkit | Disabled by default (`CALIPER_WITH_BUILDER=OFF`) |
 
-On macOS, `scripts/check_macos_min.py` fails unless `caliper`, `caliper-viewer`, `libcaliper_cpp.dylib`, `libcaliper_producer.dylib`, `libcaliper_embed.dylib`, and binaries built with Caliper SDK target macOS 14.0. The `Browser views` wheel job checks the wheel platform tag and bundled binaries in the same way. On Windows, `tests/CMakeLists.txt` copies LibTorch DLLs beside test binaries because Windows has no rpath.
+On macOS, `tools/check_macos_min.py` fails unless `caliper`, `caliper-viewer`, `libcaliper_cpp.dylib`, `libcaliper_producer.dylib`, `libcaliper_embed.dylib`, and binaries built with Caliper SDK target macOS 14.0. The `Browser views` wheel job checks the wheel platform tag and bundled binaries in the same way. On Windows, `tests/CMakeLists.txt` copies LibTorch DLLs beside test binaries because Windows has no rpath.
 
 Both platforms in `.github/workflows/build.yml` use these core steps. The external SDK probes run only in the merge lane:
 
@@ -79,26 +79,26 @@ Both platforms in `.github/workflows/build.yml` use these core steps. The extern
 4. Build with `cmake --build cmake-build-release --parallel`. The core build compiles no instruments.
 5. Run CTest with `-LE '^(nightly|manual)$'` for the merge lane or `-L '^nightly$'` for the nightly lane. The nightly pixel comparison step runs the dashboard and UI parity entries separately.
 6. Upload `Testing/Temporary/LastTest.log` on failure.
-7. Install Caliper SDK and build external instruments with `scripts/build_instruments_against_sdk.sh`, which builds `examples/hello_world` and, when LibTorch is enabled in Caliper SDK, `examples/mnist`, then run `caliper new starter-check` and build and test that project against the installed Caliper SDK.
+7. Install Caliper SDK and build external instruments with `tools/build_instruments_against_sdk.sh`, which builds `examples/hello_world` and, when LibTorch is enabled in Caliper SDK, `examples/mnist`, then run `caliper new starter-check` and build and test that project against the installed Caliper SDK.
 8. Print `sccache --show-stats`.
 
 The macOS job also builds the full `debug` preset because the default Arrow configuration treats warnings as errors in Debug. Caliper sets `BUILD_WARNING_LEVEL=PRODUCTION` only when CMake configures Arrow. The tests use the release build and can run if the debug build fails.
 
 The macOS merge lane adds Python, builder, and interpretability checks:
 
-- Creates a Python 3.12 environment with `torch==2.15.0`, `torchvision`, interpretability packages (`transformers`, `transformer-lens`, `sae-lens`, `nnsight`, `circuit-tracer`), the `[agent]` and `[test]` extras in `pyproject.toml`, and `caliper._netio` (`scripts/build_netio.py`). Configure passes this interpreter as `CALIPER_ACCEPTANCE_PYTHON` and `CALIPER_BUILDER_TEST_PYTHON`.
+- Creates a Python 3.12 environment with `torch==2.15.0`, `torchvision`, interpretability packages (`transformers`, `transformer-lens`, `sae-lens`, `nnsight`, `circuit-tracer`), the `[agent]` and `[test]` extras in `pyproject.toml`, and `caliper._netio` (`tools/build_netio.py`). Configure passes this interpreter as `CALIPER_ACCEPTANCE_PYTHON` and `CALIPER_BUILDER_TEST_PYTHON`.
 - Verifies Rust tools and sets `CALIPER_WGSL_FROM_SOURCE=ON` to compile the runtime WGSL library.
-- Builds `_producer`, `_native`, and `_live` in `cmake-build-python` against `libcaliper_wgsl.a` and copies them into `python/caliper/`.
+- Builds `_producer`, `_native`, and `_live` in `cmake-build-python` against `libcaliper_wgsl.a` and copies them into `sdk/python/caliper/`.
 - Runs `builder_agent_py` in its own CTest step. A skip fails the step.
 - Runs the individual acceptance suites for MNIST and programmable graphics. Each Metal or PyTorch MPS skip emits a CI log notice, and any other prerequisite skip fails the step.
-- Runs the `python/tests/` CPU suite with `pytest -q -rs -p no:cacheprovider python/tests -m "not gpu and not window and not notebook and not timing" --strict-markers` and the canonical MNIST example check (`python -m caliper.examples.mnist --mode none --steps 20`).
-- Runs `tests/interp/test_native_capability.py` and `tests/interp/test_command_sidecar.py` against `caliper-interpret-command-host` and Caliper MCP (`caliper-mcp`).
+- Runs the `sdk/python/tests/` CPU suite with `pytest -q -rs -p no:cacheprovider sdk/python/tests -m "not gpu and not window and not notebook and not timing" --strict-markers` and the canonical MNIST example check (`python -m caliper.examples.mnist --mode none --steps 20`).
+- Runs `tests/commands/interp/test_native_capability.py` and `tests/commands/interp/test_command_sidecar.py` against `caliper-interpret-command-host` and Caliper MCP (`caliper-mcp`).
 
-On a pull request, `Browser Fixtures and Module` can use the three Release WebAssembly files from `Browser views`. Build requires a cache hit for the exact merge commit, runner OS and architecture, and Emscripten version. It verifies the files and their checksums. If the files are unavailable or invalid, Build uses the pinned Emscripten version to build them. The `Dashboard Viewer and Browser Session Acceptance` step runs `caliper_dashboard_viewer_acceptance` and `caliper_browser_session_acceptance` by name. It runs after the build, Python modules, and browser fixtures succeed. It reuses the test Python, MNIST cache, web packages, and headless Chromium. It copies the WebAssembly files from the fixture output folder into `python/caliper/_web/`.
+On a pull request, `Browser Fixtures and Module` can use the three Release WebAssembly files from `Browser views`. Build requires a cache hit for the exact merge commit, runner OS and architecture, and Emscripten version. It verifies the files and their checksums. If the files are unavailable or invalid, Build uses the pinned Emscripten version to build them. The `Dashboard Viewer and Browser Session Acceptance` step runs `caliper_dashboard_viewer_acceptance` and `caliper_browser_session_acceptance` by name. It runs after the build, Python modules, and browser fixtures succeed. It reuses the test Python, MNIST cache, web packages, and headless Chromium. It copies the WebAssembly files from the fixture output folder into `sdk/python/caliper/_web/`.
 
 The [Viewer test](testing.md#dashboard-viewer-acceptance) and [Browser Session Acceptance](testing.md#browser-session-acceptance) run the MNIST example on PyTorch MPS. Both entries are excluded from the general CTest selection. Hosted macOS runners expose no GPU for PyTorch MPS, thus the step emits a `notice` for a GPU skip. `CTest summary` lists each skipped test and its reason in the CI log and job summary. For either test, a non-GPU prerequisite skip, absent test, or nonzero CTest exit fails the step. Set `CALIPER_REQUIRE_GPU=1` on a GPU machine to fail a skip.
 
-The nightly `macos-package` job in `.github/workflows/build.yml` runs on `macos-15`. It packages `Caliper.app`, `Caliper-cpp-macos-arm64.tar.gz`, the wheel, and `install.sh` with `scripts/package_macos.py`, then runs the clean-prefix packaged acceptance check (`scripts/acceptance_packaged_install.py`).
+The nightly `macos-package` job in `.github/workflows/build.yml` runs on `macos-15`. It packages `Caliper.app`, `Caliper-cpp-macos-arm64.tar.gz`, the wheel, and `install.sh` with `tools/package_macos.py`, then runs the clean-prefix packaged acceptance check (`tests/install/acceptance_packaged_install.py`).
 
 Hosted runners do not guarantee a GPU. GPU suites (`gfx`, `embed`, `torch`, `live`) exit with code 77 and report as skipped without a Metal or Vulkan device. On Windows, Caliper has no fallback renderer, so `caliper_gfx_tests`, drawing cases of `caliper_embed_tests`, `caliper_cli_shot_temp`, `caliper_cli_shot_data_dir`, and the offscreen run of `caliper_embed_install` skip with explicit reasons. The refusal suites (`caliper_cli_app_no_renderer`, `caliper_cli_shot_no_renderer`, `caliper_cli_app_renderer_gl`, `caliper_cli_shot_renderer_gl`, and `embed/refusal`) need no GPU and pass on both lanes. Set `CALIPER_REQUIRE_GPU=1` on a dedicated GPU lane to make skips fail.
 
@@ -126,7 +126,7 @@ The account runs five macOS jobs at once. A commit that changes `src/` uses them
 
 ThreadSanitizer on macOS can report a data race between two accesses to different allocations. The runtime can keep the access history of a freed heap block, and of the `errno` of an ended thread. Memory that the system maps at the same address later inherits that history, for example the contents of a new `MTLBuffer`. Such a report shows two unrelated stacks and no `Location is heap block` line. `tools/sanitizer-suppressions/tsan.txt` suppresses these reports with `race_top` entries that name a DuckDB function as the top frame of one access. Each of these entries cites its CI reports and states what it can hide.
 
-Each native job fails on a sanitizer finding. Any UBSan, TSan, or unexpected ASan report from Caliper or third-party code fails the job, even when `ctest` exits zero. A crash of a test process, an abort, a timeout, an unknown exception, truncated output, or an incomplete doctest summary also fails the job. So do a test that fails to start, a JUnit file in which every test skipped, and a `ctest` exit status that the failed tests do not explain. After each suite, the workflow passes `--ctest-exit-code` and `--reports-dir` to `scripts/sanitizer_expectations.py`. The script applies the rule to the JUnit file and the report directory.
+Each native job fails on a sanitizer finding. Any UBSan, TSan, or unexpected ASan report from Caliper or third-party code fails the job, even when `ctest` exits zero. A crash of a test process, an abort, a timeout, an unknown exception, truncated output, or an incomplete doctest summary also fails the job. So do a test that fails to start, a JUnit file in which every test skipped, and a `ctest` exit status that the failed tests do not explain. After each suite, the workflow passes `--ctest-exit-code` and `--reports-dir` to `tools/sanitizer_expectations.py`. The script applies the rule to the JUnit file and the report directory.
 
 The two sanitizers differ for a plain assertion failure, which is a failed doctest assertion with a complete summary and no sanitizer report. The `asan` job fails on it, unless `tools/sanitizer-expectations.txt` lists it. Each entry has four pipe-delimited fields: the CTest test, the exact doctest `TEST CASE`, the diagnostic text, and the reason. The `file:line` of an assertion is not a key, because it moves when lines above it change. The `tsan` job does not fail on a plain assertion failure. It writes a warning annotation and a table in the job summary. The `macos` and `asan` jobs run the same assertions, and an unlisted failure fails them. Thus a slow assertion under ThreadSanitizer stays visible and does not block a merge.
 
@@ -162,7 +162,7 @@ On a manual `workflow_dispatch` from `main` with `publish` enabled, an Ubuntu jo
 `.github/workflows/interp.yml` runs offline CPU interpretability fixtures on `macos-15` and `windows-latest`. Each job allocates isolated directories (`CALIPER_DATA_DIR`, `TMPDIR`) and sets offline flags (`CALIPER_AGENT_OFFLINE=1`, `CALIPER_TEST_RUN=1`, `HF_HUB_OFFLINE=1`, `HF_DATASETS_OFFLINE=1`, `HF_HUB_DISABLE_TELEMETRY=1`, `TOKENIZERS_PARALLELISM=false`). After it installs pinned packages (`torch==2.15.0`, `transformers==5.24.0`, `transformer-lens==3.9.0`, `sae-lens==6.56.3`, `nnsight==0.8.4`, and `circuit-tracer`), it runs:
 
 ```sh
-python -m pytest -q tests/interp -m "not local_model and not gpu" --strict-markers
+python -m pytest -q tests/commands/interp -m "not local_model and not gpu" --strict-markers
 ```
 
 ## Site Checks
@@ -170,20 +170,20 @@ python -m pytest -q tests/interp -m "not local_model and not gpu" --strict-marke
 `.github/workflows/site.yml` checks the landing site in `site/` on pull requests and manual runs:
 
 - `python site/build_examples.py`: Generates the examples page, which the next check looks for.
-- `python scripts/check_site.py`: Fails when a site script does not parse with `node --check`, or when a page or module names a local file that does not exist. Links into `docs/` are left to the Docs workflow, because the deploy adds the docs site there.
-- `python -m unittest scripts/test_site_examples.py`: Tests the examples page generator and its template.
-- `python scripts/smoke_site.py`: Serves `site/`, opens the landing page in the Chrome of the runner image, scrolls through every section, and fails on an uncaught page error.
+- `python tools/check_site.py`: Fails when a site script does not parse with `node --check`, or when a page or module names a local file that does not exist. Links into `docs/` are left to the Docs workflow, because the deploy adds the docs site there.
+- `python -m unittest tests/commands/tools/test_site_examples.py`: Tests the examples page generator and its template.
+- `python tools/smoke_site.py`: Serves `site/`, opens the landing page in the Chrome of the runner image, scrolls through every section, and fails on an uncaught page error.
 
 ## Documentation Checks
 
 `.github/workflows/docs.yml` validates documentation on pull requests and manual runs with dependencies pinned in `[project.optional-dependencies].docs` in `pyproject.toml`:
 
 - `sternbild-docs check-headings`: Rejects headings that break declarative Title Case rules.
-- `python scripts/generate_mcp_reference.py --check`: Fails if `docs/reference/mcp-commands.md` drifts from `src/builder/commands/command_table.json`.
-- `python scripts/generate_piece_reference.py --check`: Fails if `docs/reference/piece-format.md` drifts from piece headers, validator checks, or JSON Schema.
-- `python scripts/registry.py --check`: Fails if generated registry files or listed literal copies drift from `registry/`.
-- `python scripts/check_doc_references.py`: Fails on broken links or anchors, stale paths, unknown commands or Caliper CLI subcommands, or unknown Python symbols in `docs/`, `AGENTS.md`, `CONTRIBUTING.md`, and `README.md`.
-- `python -m unittest scripts/test_doc_generators.py scripts/test_check_doc_references.py scripts/test_registry.py scripts/test_registry_demos.py scripts/test_ctest_summary.py scripts/test_sanitizer_expectations.py scripts/test_sanitize_summary.py -v`: Runs generator, registry, and checker unit tests. The site examples tests run in the Site workflow.
+- `python tools/generate_mcp_reference.py --check`: Fails if `docs/reference/mcp-commands.md` drifts from `src/core/commands/command_table.json`.
+- `python tools/generate_piece_reference.py --check`: Fails if `docs/reference/piece-format.md` drifts from piece headers, validator checks, or JSON Schema.
+- `python tools/registry.py --check`: Fails if generated registry files or listed literal copies drift from `registry/`.
+- `python tools/check_doc_references.py`: Fails on broken links or anchors, stale paths, unknown commands or Caliper CLI subcommands, or unknown Python symbols in `docs/`, `AGENTS.md`, `CONTRIBUTING.md`, and `README.md`.
+- `python -m unittest tests/commands/tools/test_doc_generators.py tests/commands/tools/test_check_doc_references.py tests/commands/tools/test_registry.py tests/commands/tools/test_registry_demos.py tests/commands/tools/test_ctest_summary.py tests/commands/tools/test_sanitizer_expectations.py tests/commands/tools/test_sanitize_summary.py -v`: Runs generator, registry, and checker unit tests. The site examples tests run in the Site workflow.
 - `mkdocs build --strict`: Checks a strict build of the docs site, and generates [Packages and Dependencies](../reference/packages-and-dependencies.md) through `mkdocs-gen-files`.
 
 ## Caliper JS Tests
@@ -198,7 +198,7 @@ The second step runs the `canvas2d` project with WebGPU off on two workers acros
 
 ## Caches
 
-**LibTorch.** `actions/cache` stores `~/.cache/caliper/libtorch` under a key with `LIBTORCH_VERSION` from `build.yml`. Both `LIBTORCH_VERSION` and `PYTORCH_VERSION` in `cmake/Dependencies.cmake` track the `libtorch` entry in `registry/versions.toml`, and `scripts/registry.py` checks both copies.
+**LibTorch.** `actions/cache` stores `~/.cache/caliper/libtorch` under a key with `LIBTORCH_VERSION` from `build.yml`. Both `LIBTORCH_VERSION` and `PYTORCH_VERSION` in `cmake/Dependencies.cmake` track the `libtorch` entry in `registry/versions.toml`, and `tools/registry.py` checks both copies.
 
 **Dependency archives.** `.github/actions/source-cache` stores the folder in `CALIPER_SOURCE_CACHE_DIR` under a key per job with the hash of the three files that pin the archives. See Run Failures for what a cold cache does.
 
@@ -242,10 +242,10 @@ Check two fields in the `sccache` summary:
 
 - Release archives of `zlib`, `curl`, Vulkan-Headers, `volk`, and `glslang` on Windows.
 - Archives of the tags of `tomlplusplus`, `doctest`, `nlohmann_json`, and `luau`.
-- The Apache Arrow release source archive from the Apache archive server (`src/host/instrument_process/arrow.cmake`), checked with the SHA-512 that Apache publishes. It is 17.8 MB, vendors flatbuffers, and has no other download.
+- The Apache Arrow release source archive from the Apache archive server (`src/runtime/instrument_process/arrow.cmake`), checked with the SHA-512 that Apache publishes. It is 17.8 MB, vendors flatbuffers, and has no other download.
 - The archive of the pinned commit of the Sternbild design token repository, for jobs that configure Caliper App, Caliper JS, the wheel, or the WGSL library.
 
-The build jobs keep these archives in one folder for the whole job. The local action `.github/actions/source-cache` sets `CALIPER_SOURCE_CACHE_DIR` to that folder, and `caliper_declare_archive` in `cmake/Dependencies.cmake` downloads each archive into it once and gives `FetchContent` the local file. Each workflow and job has its own cache, because jobs fetch different archives and a cache key is written once. The action restores the newest cache of the job with the same pins at the start of the job, else the newest cache of the job. The key holds the job, the hash of `cmake/Dependencies.cmake`, `cmake/SternbildTokens.cmake` and `src/host/instrument_process/arrow.cmake`, and the run number. The action saves the source cache near the end of the job only if prior steps succeeded and the job added an archive.
+The build jobs keep these archives in one folder for the whole job. The local action `.github/actions/source-cache` sets `CALIPER_SOURCE_CACHE_DIR` to that folder, and `caliper_declare_archive` in `cmake/Dependencies.cmake` downloads each archive into it once and gives `FetchContent` the local file. Each workflow and job has its own cache, because jobs fetch different archives and a cache key is written once. The action restores the newest cache of the job with the same pins at the start of the job, else the newest cache of the job. The key holds the job, the hash of `cmake/Dependencies.cmake`, `cmake/SternbildTokens.cmake` and `src/runtime/instrument_process/arrow.cmake`, and the run number. The action saves the source cache near the end of the job only if prior steps succeeded and the job added an archive.
 
 After one run has saved the cache, a job downloads no dependency source. Every configure in the job unpacks the same archives, including the second build folder, the Python extensions, the WebAssembly build, and the wheel. On a cold cache, the first configure downloads the archives. If GitHub fails at that time, the job fails once. The next run downloads again until a run saves the cache. A cache that no job read for seven days is deleted by GitHub, and the next run is cold again.
 
@@ -253,4 +253,4 @@ After one run has saved the cache, a job downloads no dependency source. Every c
 
 **Windows Test Hangs.** A missing DLL can open a loader dialog on the runner and block the test. Run the executable directly in Bash. Exit code `0xC0000135` indicates a missing DLL.
 
-**Windows stack overflow termination in `caliper_tests`.** The crash guard must re-arm the thread guard page after a contained overflow (`_resetstkoflw` in `src/host/crash_guard.cpp`), or a second overflow on the same thread ends the process.
+**Windows stack overflow termination in `caliper_tests`.** The crash guard must re-arm the thread guard page after a contained overflow (`_resetstkoflw` in `src/core/platform/crash_guard.cpp`), or a second overflow on the same thread ends the process.

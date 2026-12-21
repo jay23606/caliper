@@ -4,9 +4,9 @@
 #include "caliper/live.h"
 #include "caliper/live_net.h"
 #include "caliper/live_views.h"
-#include "live/live_views_scene.h"   // scene views (kind 6) and their messages
-#include "live/live_views_state.h"   // set_payload_map
-#include "net/wire.h"
+#include "runtime/live/live_views_scene.h"   // scene views (kind 6) and their messages
+#include "runtime/live/live_views_state.h"   // set_payload_map
+#include "protocol/net/wire.h"
 
 #include <algorithm>
 

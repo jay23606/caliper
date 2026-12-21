@@ -6,15 +6,15 @@ backends. Version v1_1 adds stream-ordered handoff, and v1_2 adds imported devic
 
 ## `caliper.tensor_bridge.v1` Calls
 
-<!-- c-api calls sdk/include/caliper/services/tensor_bridge_v1.h -->
+<!-- c-api calls sdk/instrument/include/caliper/services/tensor_bridge_v1.h -->
 
 ## Types
 
-<!-- c-api types sdk/include/caliper/services/tensor_bridge_v1.h level=3 -->
+<!-- c-api types sdk/instrument/include/caliper/services/tensor_bridge_v1.h level=3 -->
 
 ## Ids
 
-<!-- c-api ids sdk/include/caliper/services/tensor_bridge_v1.h -->
+<!-- c-api ids sdk/instrument/include/caliper/services/tensor_bridge_v1.h -->
 
 ## Semantics
 
@@ -112,19 +112,19 @@ previous contract, never a crash.
 
 v1_1 adds one query, `caps()`, to the six v1 operations. If Caliper App does not vend this id or leaves bit 0 unset, the v1 contract holds. The adapter drains, and `stream` stays `NULL`.
 
-<!-- c-api calls sdk/include/caliper/services/tensor_bridge_v1_1.h -->
+<!-- c-api calls sdk/instrument/include/caliper/services/tensor_bridge_v1_1.h -->
 
-<!-- c-api ids sdk/include/caliper/services/tensor_bridge_v1_1.h -->
+<!-- c-api ids sdk/instrument/include/caliper/services/tensor_bridge_v1_1.h -->
 
 ### `caliper.tensor_bridge.v1_2` Imported Allocations
 
 v1_2 adds three entry points to the seven v1_1 members. A host without bit 1 keeps the earlier contract.
 
-<!-- c-api calls sdk/include/caliper/services/tensor_bridge_v1_2.h -->
+<!-- c-api calls sdk/instrument/include/caliper/services/tensor_bridge_v1_2.h -->
 
-<!-- c-api types sdk/include/caliper/services/tensor_bridge_v1_2.h level=0 -->
+<!-- c-api types sdk/instrument/include/caliper/services/tensor_bridge_v1_2.h level=0 -->
 
-<!-- c-api ids sdk/include/caliper/services/tensor_bridge_v1_2.h -->
+<!-- c-api ids sdk/instrument/include/caliper/services/tensor_bridge_v1_2.h -->
 
 `CaliperAllocId` is the id that `import_allocation` returns. It reuses the caches, gates and lifecycle of v1_2. The instrument side of an import is [`ExportablePool`](../torch-per-platform.md#exportablepool-opt-in).
 

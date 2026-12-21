@@ -77,7 +77,7 @@ Translate your window toolkit's events into `CaliperInputEvent` structs with `st
 
 ## Built-In Tensor Views and Live Sessions
 
-A native program can draw tensors directly with `caliper_core_view_tensor()` (`include/caliper/embed.h`) and no loaded instrument. Pass a contiguous 2-D `float32` `(H, W)` tensor for a colormapped heatmap (`colormap` `0` to `15`). Or pass a 3-D `uint8` `(H, W, 4)` tensor for an RGBA image on `CALIPER_DEV_CPU` or `CALIPER_DEV_METAL`:
+A native program can draw tensors directly with `caliper_core_view_tensor()` (`sdk/c/include/caliper/embed.h`) and no loaded instrument. Pass a contiguous 2-D `float32` `(H, W)` tensor for a colormapped heatmap (`colormap` `0` to `15`). Or pass a 3-D `uint8` `(H, W, 4)` tensor for an RGBA image on `CALIPER_DEV_CPU` or `CALIPER_DEV_METAL`:
 
 ```c
 float data[4 * 4] = {
@@ -103,4 +103,4 @@ view.vmax     = 1.0f;
 caliper_core_view_tensor(core, &view);
 ```
 
-To attach a core to a live Caliper Py session or WebSocket stream (`include/caliper/live.h`), attach after canvas setup. Use `caliper_core_live_attach()`, `caliper_core_live_attach_pid()`, or `caliper_core_live_attach_url()`. Then call `caliper_core_live_poll(core)` before each `caliper_core_frame(core)` call. On macOS, keep your frame timer active when your window hides so heartbeats stay fresh. See [Live Session Attachment](embedding-api.md#live-session-attachment) for every live-session call.
+To attach a core to a live Caliper Py session or WebSocket stream (`sdk/c/include/caliper/live.h`), attach after canvas setup. Use `caliper_core_live_attach()`, `caliper_core_live_attach_pid()`, or `caliper_core_live_attach_url()`. Then call `caliper_core_live_poll(core)` before each `caliper_core_frame(core)` call. On macOS, keep your frame timer active when your window hides so heartbeats stay fresh. See [Live Session Attachment](embedding-api.md#live-session-attachment) for every live-session call.

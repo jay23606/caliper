@@ -2,10 +2,10 @@
 
 A page asks for a generated table with a placeholder line of its own:
 
-    <!-- c-api calls sdk/include/caliper/services/metrics_v1.h -->
-    <!-- c-api types include/caliper/embed.h CaliperViewDesc CaliperViewInfo -->
-    <!-- c-api types include/caliper/embed.h CaliperViewInfo level=0 -->
-    <!-- c-api ids include/caliper/embed.h CALIPER_EMBED_VERSION* -->
+    <!-- c-api calls sdk/instrument/include/caliper/services/metrics_v1.h -->
+    <!-- c-api types sdk/c/include/caliper/embed.h CaliperViewDesc CaliperViewInfo -->
+    <!-- c-api types sdk/c/include/caliper/embed.h CaliperViewInfo level=0 -->
+    <!-- c-api ids sdk/c/include/caliper/embed.h CALIPER_EMBED_VERSION* -->
 
 The first word picks the table, the second names the header from the repository root, and the words after it are
 optional fnmatch patterns that select symbols (all of that kind when there are none):
@@ -22,7 +22,7 @@ The descriptions are the /** ... */ comments right above each declaration, membe
 comments are not part of the reference. The parser knows the conventions of these headers and no more: C
 declarations ended by ';', include guards, '#ifdef __cplusplus' blocks (skipped) and object-like or function-like
 macros. A declaration it cannot read, a header that does not exist and a pattern that matches nothing stop the
-build, so the reference cannot silently fall out of step with the headers. scripts/check_api_reference.py imports
+build, so the reference cannot silently fall out of step with the headers. tools/check_api_reference.py imports
 this module to check that every service table entry and every embed, live and live_views function has a comment
 and appears in a generated table.
 """

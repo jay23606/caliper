@@ -1,9 +1,9 @@
 # web/wasm: Caliper's view layer compiled to WebAssembly and drawn by the
-# WebGPU HostRenderer (src/host/renderer/webgpu_renderer.*). It is its own
+# WebGPU HostRenderer (src/runtime/renderer/webgpu_renderer.*). It is its own
 # Emscripten project, not part of the native build, built with the Emscripten
 # release in emscripten-version.txt; web/wasm/README.md has the build command:
 #
-#   python scripts/build_wasm.py
+#   python tools/build_wasm.py
 #
 # The output is caliper-views.wasm and its JavaScript glue caliper-views.js,
 # an ES module whose default export is createCaliperViews(moduleArgs).
@@ -33,16 +33,16 @@ option(CALIPER_WEB_CLOSURE "Run the Closure compiler over the JavaScript glue (R
 # ImPlot. live_unsupported.cpp is the existing
 # stand-in for the shared-memory attach, which a browser does not have.
 add_library(caliper_view_layer STATIC
-    ${CALIPER_ROOT}/src/host/live/live_views.cpp
-    ${CALIPER_ROOT}/src/host/live/live_views_draw.cpp
-    ${CALIPER_ROOT}/src/host/live/live_unsupported.cpp
-    ${CALIPER_ROOT}/src/host/embed/embed_views.cpp
-    ${CALIPER_ROOT}/src/host/tensor_bridge.cpp
-    ${CALIPER_ROOT}/src/host/renderer/webgpu_renderer.cpp
-    ${CALIPER_ROOT}/src/host/renderer/webgpu_backend.cpp
-    ${CALIPER_ROOT}/src/host/gfx/core.cpp
-    ${CALIPER_ROOT}/src/host/ui/sternbild_fonts.cpp
-    ${CALIPER_ROOT}/src/host/ui/sternbild_theme.cpp
+    ${CALIPER_ROOT}/src/runtime/live/live_views.cpp
+    ${CALIPER_ROOT}/src/runtime/live/live_views_draw.cpp
+    ${CALIPER_ROOT}/src/runtime/live/live_unsupported.cpp
+    ${CALIPER_ROOT}/src/runtime/embed/embed_views.cpp
+    ${CALIPER_ROOT}/src/runtime/tensor_bridge/tensor_bridge.cpp
+    ${CALIPER_ROOT}/src/runtime/renderer/webgpu_renderer.cpp
+    ${CALIPER_ROOT}/src/compute/gfx/webgpu_backend.cpp
+    ${CALIPER_ROOT}/src/compute/gfx/core.cpp
+    ${CALIPER_ROOT}/src/runtime/ui/sternbild_fonts.cpp
+    ${CALIPER_ROOT}/src/runtime/ui/sternbild_theme.cpp
     ${TP}/imgui/imgui.cpp
     ${TP}/imgui/imgui_draw.cpp
     ${TP}/imgui/imgui_tables.cpp
@@ -54,33 +54,33 @@ add_library(caliper_view_layer STATIC
     ${TP}/implot3d/implot3d_items.cpp
 )
 target_include_directories(caliper_view_layer PUBLIC
-    ${CALIPER_ROOT}/src/host
     ${CALIPER_ROOT}/src
-    ${CALIPER_ROOT}/include
-    ${CALIPER_ROOT}/sdk/include
+    ${CALIPER_ROOT}/src
+    ${CALIPER_ROOT}/sdk/c/include
+    ${CALIPER_ROOT}/sdk/instrument/include
     ${TP}/imgui
     ${TP}/imgui/backends
     ${TP}/implot
     ${TP}/implot3d)
-# The scene view and the points view of the live views (src/host/live/live_scene.h, live_points.h)
+# The scene view and the points view of the live views (src/runtime/live/live_scene.h, live_points.h)
 # and what they draw through: the scene core over the graphics layer's WebGPU backend, which the
 # renderer owns.
 #
 target_sources(caliper_view_layer PRIVATE
-    ${CALIPER_ROOT}/src/host/live/live_views_scene.cpp
-    ${CALIPER_ROOT}/src/host/live/ui_scene_host.cpp
-    ${CALIPER_ROOT}/src/host/live/scene_overlays.cpp
-    ${CALIPER_ROOT}/src/host/scene/label_layout.cpp
-    ${CALIPER_ROOT}/src/host/live/live_scene.cpp ${CALIPER_ROOT}/src/host/live/scene_legacy.cpp
-    ${CALIPER_ROOT}/src/host/live/scene_piece_form.cpp
-    ${CALIPER_ROOT}/src/host/live/live_points.cpp
+    ${CALIPER_ROOT}/src/runtime/live/live_views_scene.cpp
+    ${CALIPER_ROOT}/src/runtime/live/ui_scene_host.cpp
+    ${CALIPER_ROOT}/src/runtime/live/scene_overlays.cpp
+    ${CALIPER_ROOT}/src/runtime/scene/label_layout.cpp
+    ${CALIPER_ROOT}/src/runtime/live/live_scene.cpp ${CALIPER_ROOT}/src/runtime/live/scene_legacy.cpp
+    ${CALIPER_ROOT}/src/runtime/live/scene_piece_form.cpp
+    ${CALIPER_ROOT}/src/runtime/live/live_points.cpp
 
-    ${CALIPER_ROOT}/src/host/scene/path.cpp
-    ${CALIPER_ROOT}/src/host/scene/scene_tree.cpp
-    ${CALIPER_ROOT}/src/host/scene/camera.cpp
-    ${CALIPER_ROOT}/src/host/scene/labels.cpp
-    ${CALIPER_ROOT}/src/host/scene/pick.cpp
-    ${CALIPER_ROOT}/src/host/scene/scale_bar.cpp)
+    ${CALIPER_ROOT}/src/runtime/scene/path.cpp
+    ${CALIPER_ROOT}/src/runtime/scene/scene_tree.cpp
+    ${CALIPER_ROOT}/src/runtime/scene/camera.cpp
+    ${CALIPER_ROOT}/src/runtime/scene/labels.cpp
+    ${CALIPER_ROOT}/src/runtime/scene/pick.cpp
+    ${CALIPER_ROOT}/src/runtime/scene/scale_bar.cpp)
 
 # The draw half of pieces (design/programmable-graphics.md): the same render
 # graph, composer, prelude and lib modules as the app, from one source each.
@@ -100,53 +100,53 @@ foreach(_luau_target Luau.Common Luau.Ast Luau.Bytecode Luau.Compiler Luau.VM Lu
 endforeach()
 target_link_libraries(caliper_view_layer PUBLIC nlohmann_json::nlohmann_json PRIVATE Luau.VM Luau.Compiler Luau.Analysis)
 target_sources(caliper_view_layer PRIVATE
-    ${CALIPER_ROOT}/src/host/ui_piece/ui_anim.cpp
-    ${CALIPER_ROOT}/src/host/ui_piece/ui_gestures.cpp
-    ${CALIPER_ROOT}/src/host/ui_piece/ui_host_modules.cpp
-    ${CALIPER_ROOT}/src/host/ui_piece/ui_lint.cpp
-    ${CALIPER_ROOT}/src/host/ui_piece/ui_vm.cpp
-    ${CALIPER_ROOT}/src/host/ui_piece/ui_audio_vm.cpp
-    ${CALIPER_ROOT}/src/host/ui_piece/ui_vm_widgets.cpp
-    ${CALIPER_ROOT}/src/host/ui_piece/ui_vm_graphics.cpp
-    ${CALIPER_ROOT}/src/host/ui_piece/ui_vector.cpp
-    ${CALIPER_ROOT}/src/host/ui_piece/ui_imgui.cpp
-    ${CALIPER_ROOT}/src/host/ui_piece/ui_imgui_widgets.cpp
-    ${CALIPER_ROOT}/src/host/ui_piece/ui_imgui_graphics.cpp
-    ${CALIPER_ROOT}/src/host/ui_piece/ui_piece_fonts.cpp
-    ${CALIPER_ROOT}/src/host/ui_piece/ui_piece_input.cpp
-    ${CALIPER_ROOT}/src/host/ui_piece/ui_piece_replay.cpp)
+    ${CALIPER_ROOT}/src/runtime/interface_engine/ui_anim.cpp
+    ${CALIPER_ROOT}/src/runtime/interface_engine/ui_gestures.cpp
+    ${CALIPER_ROOT}/src/runtime/interface_engine/ui_host_modules.cpp
+    ${CALIPER_ROOT}/src/runtime/interface_engine/ui_lint.cpp
+    ${CALIPER_ROOT}/src/runtime/interface_engine/ui_vm.cpp
+    ${CALIPER_ROOT}/src/runtime/interface_engine/ui_audio_vm.cpp
+    ${CALIPER_ROOT}/src/runtime/interface_engine/ui_vm_widgets.cpp
+    ${CALIPER_ROOT}/src/runtime/interface_engine/ui_vm_graphics.cpp
+    ${CALIPER_ROOT}/src/runtime/interface_engine/ui_vector.cpp
+    ${CALIPER_ROOT}/src/runtime/interface_engine/ui_imgui.cpp
+    ${CALIPER_ROOT}/src/runtime/interface_engine/ui_imgui_widgets.cpp
+    ${CALIPER_ROOT}/src/runtime/interface_engine/ui_imgui_graphics.cpp
+    ${CALIPER_ROOT}/src/runtime/interface_engine/ui_fonts.cpp
+    ${CALIPER_ROOT}/src/runtime/interface_engine/ui_input.cpp
+    ${CALIPER_ROOT}/src/runtime/interface_engine/ui_replay.cpp)
 # The theme and the fonts read the design tokens (generated header and font files) that the
 # native build uses, from the one declaration in cmake/SternbildTokens.cmake.
 include("${CALIPER_ROOT}/cmake/SternbildTokens.cmake")
 target_link_libraries(caliper_view_layer PUBLIC sternbild::tokens)
 get_target_property(_sternbild_fonts_dir sternbild::tokens STERNBILD_FONTS_DIR)
-include("${CALIPER_ROOT}/src/builder/programs/programs_text.cmake")
+include("${CALIPER_ROOT}/src/compute/programs/programs_text.cmake")
 caliper_programs_text_source(_caliper_programs_text_cpp)
 target_sources(caliper_view_layer PRIVATE
-    ${CALIPER_ROOT}/src/host/draw/draw_runtime.cpp
-    ${CALIPER_ROOT}/src/host/draw/key_mask.cpp
-    ${CALIPER_ROOT}/src/host/draw/draw_pick.cpp
-    ${CALIPER_ROOT}/src/host/draw/draw_text.cpp
-    ${CALIPER_ROOT}/src/builder/programs/pieces.cpp
-    ${CALIPER_ROOT}/src/builder/programs/piece_checks.cpp
-    ${CALIPER_ROOT}/src/builder/programs/compose_draw.cpp
+    ${CALIPER_ROOT}/src/runtime/draw/draw_runtime.cpp
+    ${CALIPER_ROOT}/src/runtime/draw/key_mask.cpp
+    ${CALIPER_ROOT}/src/runtime/draw/draw_pick.cpp
+    ${CALIPER_ROOT}/src/runtime/draw/draw_text.cpp
+    ${CALIPER_ROOT}/src/compute/programs/pieces.cpp
+    ${CALIPER_ROOT}/src/compute/programs/piece_checks.cpp
+    ${CALIPER_ROOT}/src/compute/programs/compose_draw.cpp
     ${_caliper_programs_text_cpp})
-target_include_directories(caliper_view_layer PUBLIC ${CALIPER_ROOT}/src/builder/include)
+target_include_directories(caliper_view_layer PUBLIC ${CALIPER_ROOT}/src)
 # The scene view draws the programs of its panel (live_scene.cpp with CALIPER_HAVE_DRAW), from the
 # feeds of the module's programs (src/web_programs.cpp), as the app's scene view does. The scene's
 # rectangle (live_views_scene.cpp) needs the same definition: without it, a click's frame pick gives
 # no item and the programs' text tables give no labels.
-set_property(SOURCE ${CALIPER_ROOT}/src/host/live/live_scene.cpp ${CALIPER_ROOT}/src/host/live/scene_legacy.cpp ${CALIPER_ROOT}/src/host/live/live_views_scene.cpp ${CALIPER_ROOT}/src/host/live/ui_scene_host.cpp
+set_property(SOURCE ${CALIPER_ROOT}/src/runtime/live/live_scene.cpp ${CALIPER_ROOT}/src/runtime/live/scene_legacy.cpp ${CALIPER_ROOT}/src/runtime/live/live_views_scene.cpp ${CALIPER_ROOT}/src/runtime/live/ui_scene_host.cpp
     APPEND PROPERTY COMPILE_DEFINITIONS CALIPER_HAVE_DRAW=1)
 # The scene view also draws every shape of its scene with the library pieces, through the app's
-# converter (src/host/draw/scene_pieces.cpp, CALIPER_HAVE_SCENE_PIECES as the app's caliper_draw_host
+# converter (src/runtime/draw/scene_pieces.cpp, CALIPER_HAVE_SCENE_PIECES as the app's caliper_draw_host
 # defines it). Unsupported input reports a scene error.
 #
 # The converter reads each library piece from its piece.toml with the blueprint library's reader
 # (piece_from_toml), thus the module compiles the sources of the blueprint library that the reader needs,
 # with toml++ at the native build's pin. The linker keeps only what the reader reaches.
 caliper_fetch_tomlplusplus()
-set(_blueprint "${CALIPER_ROOT}/src/builder/blueprint")
+set(_blueprint "${CALIPER_ROOT}/src/core/blueprint")
 add_library(caliper_blueprint_reader STATIC
     ${_blueprint}/annotation.cpp
     ${_blueprint}/colormaps.cpp
@@ -158,41 +158,41 @@ add_library(caliper_blueprint_reader STATIC
     ${_blueprint}/blueprint.cpp
     ${_blueprint}/state.cpp
     ${_blueprint}/toml_form.cpp)
-target_include_directories(caliper_blueprint_reader PUBLIC ${CALIPER_ROOT}/src/builder/include)
+target_include_directories(caliper_blueprint_reader PUBLIC ${CALIPER_ROOT}/src)
 target_compile_options(caliper_blueprint_reader PRIVATE -fwasm-exceptions)
 target_link_libraries(caliper_blueprint_reader PUBLIC nlohmann_json::nlohmann_json PRIVATE tomlplusplus::tomlplusplus)
-target_sources(caliper_view_layer PRIVATE ${CALIPER_ROOT}/src/host/draw/scene_pieces.cpp)
-set_property(SOURCE ${CALIPER_ROOT}/src/host/live/live_scene.cpp ${CALIPER_ROOT}/src/host/live/scene_legacy.cpp ${CALIPER_ROOT}/src/host/draw/scene_pieces.cpp
+target_sources(caliper_view_layer PRIVATE ${CALIPER_ROOT}/src/runtime/draw/scene_pieces.cpp)
+set_property(SOURCE ${CALIPER_ROOT}/src/runtime/live/live_scene.cpp ${CALIPER_ROOT}/src/runtime/live/scene_legacy.cpp ${CALIPER_ROOT}/src/runtime/draw/scene_pieces.cpp
     APPEND PROPERTY COMPILE_DEFINITIONS CALIPER_HAVE_SCENE_PIECES=1)
 target_link_libraries(caliper_view_layer PUBLIC caliper_blueprint_reader)
 target_compile_definitions(caliper_view_layer PUBLIC IMGUI_IMPL_WEBGPU_BACKEND_DAWN CALIPER_HAVE_UI_VM=1)
 # The scene core's arithmetic without contraction, as natively (the root CMakeLists.txt's caliper_scene),
 # so that both compute the same uniform bytes; WebAssembly has no fused multiply-add, so this only
 # states it.
-set_source_files_properties(${CALIPER_ROOT}/src/host/scene/scene_tree.cpp ${CALIPER_ROOT}/src/host/scene/camera.cpp
-    ${CALIPER_ROOT}/src/host/scene/labels.cpp ${CALIPER_ROOT}/src/host/scene/pick.cpp PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
+set_source_files_properties(${CALIPER_ROOT}/src/runtime/scene/scene_tree.cpp ${CALIPER_ROOT}/src/runtime/scene/camera.cpp
+    ${CALIPER_ROOT}/src/runtime/scene/labels.cpp ${CALIPER_ROOT}/src/runtime/scene/pick.cpp PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
 # The WebGPU port must be named when compiling too: it provides webgpu.h.
 target_compile_options(caliper_view_layer PUBLIC --use-port=emdawnwebgpu -fwasm-exceptions)
 # The points view draws its points with the library piece points@1 (live_points.cpp with
 # CALIPER_HAVE_DRAW and CALIPER_HAVE_LIBRARY_PIECES), as the app's points view does. The pieces come
-# from their piece.toml through src/host/draw/library_pieces.cpp and the blueprint library's reader above,
+# from their piece.toml through src/runtime/draw/library_pieces.cpp and the blueprint library's reader above,
 # which the scene view's converter also reads its pieces with.
-target_sources(caliper_view_layer PRIVATE ${CALIPER_ROOT}/src/host/draw/library_pieces.cpp)
-set_property(SOURCE ${CALIPER_ROOT}/src/host/live/live_points.cpp APPEND PROPERTY COMPILE_DEFINITIONS
+target_sources(caliper_view_layer PRIVATE ${CALIPER_ROOT}/src/runtime/draw/library_pieces.cpp)
+set_property(SOURCE ${CALIPER_ROOT}/src/runtime/live/live_points.cpp APPEND PROPERTY COMPILE_DEFINITIONS
     CALIPER_HAVE_DRAW=1 CALIPER_HAVE_LIBRARY_PIECES=1)
 
 # ---- the wire protocol v3 codec (shared with the native NetSource) ---------------
 add_library(caliper_wire STATIC
-    ${CALIPER_ROOT}/src/host/net/wire.cpp
-    ${CALIPER_ROOT}/src/host/net/wire_controls.cpp
-    ${CALIPER_ROOT}/src/host/net/wire_scene.cpp
-    ${CALIPER_ROOT}/src/host/net/wire_timelines.cpp
-    ${CALIPER_ROOT}/src/host/net/wire_programs.cpp
-    ${CALIPER_ROOT}/src/host/net/json.cpp)
-target_include_directories(caliper_wire PUBLIC ${CALIPER_ROOT}/src/host ${CALIPER_ROOT}/include)
+    ${CALIPER_ROOT}/src/protocol/net/wire.cpp
+    ${CALIPER_ROOT}/src/protocol/net/wire_controls.cpp
+    ${CALIPER_ROOT}/src/protocol/net/wire_scene.cpp
+    ${CALIPER_ROOT}/src/protocol/net/wire_timelines.cpp
+    ${CALIPER_ROOT}/src/protocol/net/wire_programs.cpp
+    ${CALIPER_ROOT}/src/protocol/net/json.cpp)
+target_include_directories(caliper_wire PUBLIC ${CALIPER_ROOT}/src ${CALIPER_ROOT}/sdk/c/include)
 
 # ---- the app's instrument page ---------------------------------------------------
-# The blueprint runtime of the app (src/host/blueprint_runtime), which draws an instrument page in
+# The blueprint runtime of the app (src/runtime/blueprint_runtime), which draws an instrument page in
 # the app, draws it in the module too (design: Browser Session Control, PR 1). It comes without its
 # offscreen canvas (Metal) and without blueprint_session_source.cpp, the runtime's only uses of the
 # builder session and of the workspace folder: the module gives its own panel source, step history
@@ -200,8 +200,8 @@ target_include_directories(caliper_wire PUBLIC ${CALIPER_ROOT}/src/host ${CALIPE
 # static library, so that the linker takes only what the runtime reaches, and
 # -sERROR_ON_UNDEFINED_SYMBOLS names anything that is still missing. The runtime is compiled with the
 # draw defines of the app's caliper_draw_host, as the app compiles it.
-set(_runtime "${CALIPER_ROOT}/src/host/blueprint_runtime")
-set(_builder "${CALIPER_ROOT}/src/builder")
+set(_runtime "${CALIPER_ROOT}/src/runtime/blueprint_runtime")
+set(_builder "${CALIPER_ROOT}/src/core")
 add_library(caliper_page_runtime STATIC
     ${_runtime}/blueprint_annotations.cpp
     ${_runtime}/blueprint_controls.cpp
@@ -220,9 +220,9 @@ add_library(caliper_page_runtime STATIC
     ${_builder}/commands/sha256.cpp
     ${_builder}/loaders/tensor.cpp
     ${_builder}/loaders/tensor_ops.cpp
-    ${_builder}/programs/compose_derive.cpp
-    ${_builder}/programs/piece_reflection.cpp
-    ${_builder}/programs/sandbox.cpp
+    ${_builder}/../compute/programs/compose_derive.cpp
+    ${_builder}/../compute/programs/piece_reflection.cpp
+    ${_builder}/../compute/programs/sandbox.cpp
     ${_builder}/session/evaluation_scope.cpp
     ${_builder}/session/event.cpp
     ${_builder}/session/history.cpp
@@ -233,8 +233,8 @@ add_library(caliper_page_runtime STATIC
     ${_builder}/session/run_control.cpp
     ${_builder}/session/values.cpp
     ${_builder}/text/bound_text.cpp
-    ${CALIPER_ROOT}/src/host/draw/draw_host.cpp
-    ${CALIPER_ROOT}/src/host/pages/project_loading_surfaces.cpp)
+    ${CALIPER_ROOT}/src/runtime/draw/draw_host.cpp
+    ${CALIPER_ROOT}/src/runtime/loading/workspace_loading_surfaces.cpp)
 target_include_directories(caliper_page_runtime PRIVATE ${_builder}/session ${CALIPER_ROOT}/src)
 target_compile_definitions(caliper_page_runtime PRIVATE
     CALIPER_HAVE_DRAW=1 CALIPER_HAVE_SCENE_PIECES=1 CALIPER_HAVE_LIBRARY_PIECES=1)
@@ -253,7 +253,7 @@ add_executable(caliper-views
     src/scene_selftest.cpp
     src/points_parity.cpp
     src/web_programs.cpp
-    src/web_ui_piece.cpp
+    src/web_interface_engine.cpp
     src/draw_parity.cpp
     src/scene_parity.cpp
     src/page_runtime.cpp

@@ -105,6 +105,6 @@ If the WebSocket drops, `<caliper-view>` retries with backoff from 0.5 seconds u
 
 ## Asset Hosting and CORS
 
-Both `caliper.serve()` and `caliper serve --assets <dir>` serve static files from `python/caliper/_web/` without a token. Those files hold code and no run data. Every HTTP request must pass the loopback `Host` check (`127.0.0.1:<port>` or `localhost:<port>`).
+Both `caliper.serve()` and `caliper serve --assets <dir>` serve static files from `sdk/python/caliper/_web/` without a token. Those files hold code and no run data. Every HTTP request must pass the loopback `Host` check (`127.0.0.1:<port>` or `localhost:<port>`).
 
 A page on another loopback origin (such as `http://127.0.0.1:8000` or JupyterLab) can import `caliper-view.js` or `caliper-views-loader.js`. The server echoes that accepted `Origin` in `Access-Control-Allow-Origin` with `Vary: Origin`. On your own static server, serve `.wasm` as `application/wasm` and `.js` as `text/javascript; charset=utf-8` with the same CORS header. See [Caliper Net](../reference/wire-protocol.md#upgrade-request) for the full origin allow-list.

@@ -2,28 +2,28 @@
 // draws the open instrument from the mirror of the app's session (blueprint_mirror.h), which the
 // snapshots of page.snapshot fill.
 #include "page_runtime.h"
-#include "web_ui_piece.h"
+#include "web_interface_engine.h"
 
-#include "audio/audio_gate.h"
-#include "blueprint_runtime/blueprint_annotations.h"
-#include "blueprint_runtime/blueprint_live_host.h"
-#include "blueprint_runtime/blueprint_mirror.h"
-#include "blueprint_runtime/blueprint_runtime.h"
-#include "caliper_codes.gen.h"
-#include "draw/draw_runtime_impl.h"   // the parameter bytes of the last encoded frame
-#include "live/live_scene.h"
-#include "live/live_views_scene.h"
-#include "pages/loading_run.h"
-#include "pages/project_loading.h"
-#include "ui/sternbild_theme.h"
-#include "ui/work_area.h"
-#include "ui_piece/ui_imgui.h"   // draw_ui_loading_state
+#include "compute/live/audio_gate.h"
+#include "runtime/blueprint_runtime/blueprint_annotations.h"
+#include "runtime/blueprint_runtime/blueprint_live_host.h"
+#include "runtime/blueprint_runtime/blueprint_mirror.h"
+#include "runtime/blueprint_runtime/blueprint_runtime.h"
+#include "protocol/caliper_codes.gen.h"
+#include "runtime/draw/draw_runtime_impl.h"   // the parameter bytes of the last encoded frame
+#include "runtime/live/live_scene.h"
+#include "runtime/live/live_views_scene.h"
+#include "runtime/loading/loading_run.h"
+#include "runtime/loading/workspace_loading.h"
+#include "runtime/ui/sternbild_theme.h"
+#include "runtime/ui/work_area.h"
+#include "runtime/interface_engine/ui_imgui.h"   // draw_ui_loading_state
 
-#include <caliper_builder/blueprint/layout.h>
-#include <caliper_builder/commands/command.h>
-#include <caliper_builder/session/page_snapshot.h>
-#include <caliper_builder/session/piece_library.h>
-#include <caliper_builder/session/program_host.h>   // ProgramStatus
+#include <core/blueprint/layout.h>
+#include <core/commands/command.h>
+#include <core/session/page_snapshot.h>
+#include <core/session/piece_library.h>
+#include <core/session/program_host.h>   // ProgramStatus
 
 #include <emscripten/emscripten.h>
 #include <imgui.h>

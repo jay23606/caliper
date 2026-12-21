@@ -4,15 +4,15 @@ Service id `caliper.device.v1` gives the compute device that Caliper App negotia
 
 ## Types
 
-<!-- c-api types sdk/include/caliper/services/device_v1.h CaliperDeviceKind level=0 -->
+<!-- c-api types sdk/instrument/include/caliper/services/device_v1.h CaliperDeviceKind level=0 -->
 
 ## Calls
 
-<!-- c-api calls sdk/include/caliper/services/device_v1.h -->
+<!-- c-api calls sdk/instrument/include/caliper/services/device_v1.h -->
 
 ## Ids
 
-<!-- c-api ids sdk/include/caliper/services/device_v1.h -->
+<!-- c-api ids sdk/instrument/include/caliper/services/device_v1.h -->
 
 ## Semantics
 

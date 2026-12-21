@@ -1,8 +1,8 @@
 // draw_parity.cpp: the browser's side of the pixel comparison (draw_parity.h).
 #include "draw_parity.h"
 
-#include "../../../src/caliper_codes.gen.h"
-#include "../../../tests/draw_parity/parity_draw.h"
+#include "protocol/caliper_codes.gen.h"
+#include "../../../tests/interface/draw_parity/parity_draw.h"
 #include "program_frames.h"
 #include "web_programs.h"
 

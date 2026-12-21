@@ -1,6 +1,6 @@
 # Caliper Net
 
-Caliper Net is the wire protocol (version 3) that carries live data from a training process to viewers over one WebSocket. The viewers are Caliper JS, a Jupyter widget, the hub, and Caliper App. From version 3.1, the stream also carries viewer controls back to the script. The [Header Listing](#header-listing) embeds `include/caliper/live_net.h`, which defines the constants and the frame header. The [golden frames](#golden-frames) give test data for every implementation.
+Caliper Net is the wire protocol (version 3) that carries live data from a training process to viewers over one WebSocket. The viewers are Caliper JS, a Jupyter widget, the hub, and Caliper App. From version 3.1, the stream also carries viewer controls back to the script. The [Header Listing](#header-listing) embeds `sdk/c/include/caliper/live_net.h`, which defines the constants and the frame header. The [golden frames](#golden-frames) give test data for every implementation.
 
 !!! note "Status"
     Version 3.1 adds [controls](run-control-messages.md#controls) and [linked selection](linked-selection-messages.md#linked-selection) to 3.0. [Caliper Net 3.2](wire-protocol-3-2.md) defines minor version 2 extensions: scenes, GPU programs, piece resources, `text_params`, `interpretation`, and all 16 shared colormaps. The stream works on loopback only with a session token. [Network Streaming](../python/network-streaming.md) explains the design behind it.
@@ -107,7 +107,7 @@ A peer sends PING every 20 seconds after the opening exchange. The other peer an
 
 The protocol uses application PING because browsers cannot send WebSocket control pings. Caliper App and Caliper Viewer use the same exchange to measure round-trip time. See [Session Timing](../python/viewer.md#session-timing).
 
-When a peer sends [BYE](session-messages.md#bye), it closes the WebSocket next. See [Close Codes](#close-codes) for the reason and the viewer response.
+When a peer sends [BYE](connection-messages.md#bye), it closes the WebSocket next. See [Close Codes](#close-codes) for the reason and the viewer response.
 
 ## Message Types
 
@@ -140,7 +140,7 @@ The types from `0x0050` are additions of 3.1. A sender sends CONTROLS, CONTROL a
 
 These pages define the messages:
 
-- [Session Messages](session-messages.md): `hello`, `welcome`, `bye`, `error`, `ping`, `pong`, `sessions` and `attach`.
+- [Session Messages](connection-messages.md): `hello`, `welcome`, `bye`, `error`, `ping`, `pong`, `sessions` and `attach`.
 - [Data Messages](data-messages.md): `views`, `snapshot`, `series` and `event`, and the rules for events.
 - [Data View Messages](data-view-messages.md): `subscribe`, `unsubscribe`, `view_request` and `view_reply`, and the rules for data views.
 - [Run Control Messages](run-control-messages.md): `controls`, `control` and `control_reply`, and the rules for controls.
@@ -236,7 +236,7 @@ Version 3.2 extends controls with three capabilities over `CONTROLS`, `CONTROL`,
 
 ## Wire Colormaps
 
-Snapshots and scene updates select colormaps by integer ID (`0` to `15`). All 16 live wire colormaps come from `scripts/shared_colors.json` and match the `CALIPER_NET_COLORMAP_*` constants in `include/caliper/live_net.h`:
+Snapshots and scene updates select colormaps by integer ID (`0` to `15`). All 16 live wire colormaps come from `tools/shared_colors.json` and match the `CALIPER_NET_COLORMAP_*` constants in `sdk/c/include/caliper/live_net.h`:
 
 | Id | Name | Constant | Id | Name | Constant |
 |---:|---|---|---:|---|---|
@@ -286,10 +286,10 @@ The stream carries data, viewer events and, from 3.1, control requests. It never
 
 ## Golden Frames
 
-The folder `tests/fixtures/wire_v3` holds test data that every codec implementation decodes in its own tests:
+The folder `tests/support/fixtures/wire_v3` holds test data that every codec implementation decodes in its own tests:
 
-- **C++ (`NetSource` and hub):** `src/host/net/wire.cpp`, `src/host/net/wire_controls.cpp`, `src/host/net/wire_programs.cpp`, `src/host/net/wire_scene.cpp`, and `src/host/net/wire_timelines.cpp`.
-- **Caliper Py (`caliper`):** `python/caliper/_wire.py`, `python/caliper/_wire_frame.py`, `python/caliper/_wire_messages.py`, `python/caliper/_wire_dataview.py`, `python/caliper/_wire_controls.py`, `python/caliper/_wire_scenes.py`, `python/caliper/_wire_programs.py`, and `python/caliper/_wire_recordings.py`.
+- **C++ (`NetSource` and hub):** `src/protocol/net/wire.cpp`, `src/protocol/net/wire_controls.cpp`, `src/protocol/net/wire_programs.cpp`, `src/protocol/net/wire_scene.cpp`, and `src/protocol/net/wire_timelines.cpp`.
+- **Caliper Py (`caliper`):** `sdk/python/caliper/_wire.py`, `sdk/python/caliper/_wire_frame.py`, `sdk/python/caliper/_wire_messages.py`, `sdk/python/caliper/_wire_dataview.py`, `sdk/python/caliper/_wire_controls.py`, `sdk/python/caliper/_wire_scenes.py`, `sdk/python/caliper/_wire_programs.py`, and `sdk/python/caliper/_wire_recordings.py`.
 - **Caliper JS (`web/`):** `web/src/protocol/codec.ts`, `web/src/protocol/frame.ts`, `web/src/protocol/messages.ts`, `web/src/protocol/controls.ts`, `web/src/protocol/param-text.ts`, `web/src/protocol/scenes.ts`, `web/src/protocol/programs.ts`, and `web/src/protocol/timelines.ts`.
 
 | File | Contents |
@@ -307,7 +307,7 @@ The folder has one frame per message type, a few more for sections and options, 
 ## Header Listing
 
 ```c
---8<-- "include/caliper/live_net.h"
+--8<-- "sdk/c/include/caliper/live_net.h"
 ```
 
 ## Close Codes

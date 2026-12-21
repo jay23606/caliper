@@ -3,9 +3,9 @@ name: Shaders
 on:
   push:
     branches: [main]
-    paths: ['src/host/gfx/shaders/**', 'src/host/gfx/gfx.h', 'tools/shaders/**', '.github/workflows/shaders.yml']
+    paths: ['src/gpu/shaders/**', 'src/compute/gfx/gfx.h', 'tools/shaders/**', '.github/workflows/shaders.yml']
   pull_request:
-    paths: ['src/host/gfx/shaders/**', 'src/host/gfx/gfx.h', 'tools/shaders/**', '.github/workflows/shaders.yml']
+    paths: ['src/gpu/shaders/**', 'src/compute/gfx/gfx.h', 'tools/shaders/**', '.github/workflows/shaders.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   # The shaders are written once in WGSL and translated by the pinned Naga at developer time;
-  # the outputs under src/host/gfx/shaders/generated/ are committed, so the Build workflow
+  # the outputs under src/gpu/shaders/generated/ are committed, so the Build workflow
   # needs no Rust and no shader tool. This job regenerates every output with the pinned Naga
   # (tools/shaders/naga-driver, Cargo.lock) and fails when one differs from the committed
   # file or when a WGSL source does not compile, then validates the SPIR-V for Vulkan 1.1.
@@ -36,7 +36,7 @@ jobs:
       - name: Regenerate and compare with the committed outputs
         run: python3 tools/shaders/generate.py --check --driver tools/shaders/naga-driver/target/release/caliper-naga-driver
       - name: Test the generator
-        run: python3 tools/shaders/test_generate.py --driver tools/shaders/naga-driver/target/release/caliper-naga-driver
+        run: python3 tests/commands/tools/test_generate.py --driver tools/shaders/naga-driver/target/release/caliper-naga-driver
       - name: Validate the SPIR-V
         run: |
           sudo apt-get update

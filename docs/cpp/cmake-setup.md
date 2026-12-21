@@ -134,4 +134,4 @@ if(WIN32)
 endif()
 ```
 
-For pure C programs and FFI hosts in Swift or Rust, see [Package Linking](linking.md) and [Program Embedding](program-embedding.md).
+For pure C programs and FFI hosts in Swift or Rust, see [Package Linking](linking.md) and [Program Embedding](embedding.md).

@@ -12,7 +12,7 @@ const MIN_NORM_VMAX = 5.0;
 const LR_LOG_MIN = -7;
 const LR_LOG_MAX = -3;
 
-// Sternbild theme and data colors (from Caliper scripts/shared_colors.json).
+// Sternbild theme and data colors (from Caliper tools/shared_colors.json).
 const COL_DEEP = '#12110f';
 const COL_RULE_FAINT = '#2c2b28';
 const COL_RULE = '#393836';
@@ -26,7 +26,7 @@ const COL_SMALT_SWATCH = '#4677ad';
 const COL_VERDIGRIS_RAW = 'rgba(60, 169, 156, 0.24)';
 const COL_VERDIGRIS_LINE = '#3ca99c';
 
-// Caliper viridis poly6 coefficients (from scripts/shared_colors.json).
+// Caliper viridis poly6 coefficients (from tools/shared_colors.json).
 const VIRIDIS_POLY6 = [
   [0.2777273272234177, 0.005407344544966578, 0.3340998053353061],
   [0.1050930431085774, 1.404613529898575, 1.384590162594685],
@@ -815,7 +815,7 @@ export function createFinetunePanels(containerEl, options = {}) {
     if (state.reviewCardOpen) {
       const decLr = formatDecimalLr(state.forkLrLog);
       // The exact sentence that the app's review card shows for run.fork (run_card_text in
-      // src/builder/session/runner_commands.cpp): a fork from the runs panel names no step.
+      // src/core/session/runner_commands.cpp): a fork from the runs panel names no step.
       const rvText = `Fork the run ${RUN_PARENT_ID} at its next checkpoint, with the parameters lr=${decLr}. The fork runs ${SCRIPT_NAME} as Python code beside its parent.`;
       memo('rvText', rvText, (t) => { reviewTextEl.textContent = t; });
       memo('appPress', state.approvePress > 0.35, (on) => {

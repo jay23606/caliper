@@ -31,10 +31,10 @@
 #
 # Narrowed from race:MTLDispatchListApply to the five -addCompletedHandler: block invocation
 # wrappers so only this uninstrumented Metal.framework hand-off is suppressed:
-#   - MetalBackend::track at src/host/gfx/metal_backend.mm:831
-#   - MetalBackend::~MetalBackend at src/host/gfx/metal_backend.mm:288
-#   - MetalRenderer::copy_for_capture at src/host/renderer/metal_renderer.mm:520
-#   - MetalRenderer::stats_gpu_time at src/host/renderer/metal_renderer.mm:782
+#   - MetalBackend::track at src/compute/gfx/metal_backend.mm:831
+#   - MetalBackend::~MetalBackend at src/compute/gfx/metal_backend.mm:288
+#   - MetalRenderer::copy_for_capture at src/runtime/renderer/metal_renderer.mm:520
+#   - MetalRenderer::stats_gpu_time at src/runtime/renderer/metal_renderer.mm:782
 #   - ImGui_ImplMetal_RenderDrawData at third_party/imgui/backends/imgui_impl_metal.mm:315
 race:invocation function for block in caliper_gfx::*MetalBackend::track*
 race:invocation function for block in caliper_gfx::*MetalBackend::~MetalBackend*

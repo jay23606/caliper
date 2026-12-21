@@ -5,12 +5,12 @@ on:
     branches: [main]
     # The docs, their theme, and the sources the docs embed as snippets.
     paths: ['site/**', 'docs/**', 'docs-theme/**', 'mkdocs.yml',
-            'sdk/include/**', 'include/caliper/**', 'python/caliper/**', 'examples/**',
+            'sdk/instrument/include/**', 'sdk/c/include/caliper/**', 'sdk/python/caliper/**', 'examples/**',
             'pyproject.toml', '.gitmodules', 'third_party/*',
             'cmake/Dependencies.cmake', 'web/package.json', 'web/docs-embed/**',
             'web/wasm/emscripten-version.txt', 'registry/**',
-            'scripts/registry.py', 'scripts/registry_examples.py', 'scripts/registry_offerings.py', 'scripts/registry_demos.py',
-            'scripts/generate_examples_docs.py', 'scripts/generate_packages_reference.py',
+            'tools/registry.py', 'tools/registry_examples.py', 'tools/registry_offerings.py', 'tools/registry_demos.py',
+            'tools/generate_examples_docs.py', 'tools/generate_packages_reference.py',
             '.github/workflows/pages.yml']
   workflow_dispatch:
 permissions:
@@ -39,7 +39,7 @@ jobs:
       - name: Fetch WebAssembly views for static replay
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: python scripts/fetch_wasm.py || true
+        run: python tools/fetch_wasm.py || true
       # The docs (MkDocs Material) are served under /docs/ on the same Pages
       # site; --strict keeps the snippet-embedded headers honest.
       # awesome-nav builds the navigation from the docs/ folders and their .nav.yml files.

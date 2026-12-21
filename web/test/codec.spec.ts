@@ -1,4 +1,4 @@
-// The codec against the wire v3 golden frames (tests/fixtures/wire_v3, and the
+// The codec against the wire v3 golden frames (tests/support/fixtures/wire_v3, and the
 // 3.1 frames in its v3_1 folder): every frame decodes to what its .json says,
 // every invalid frame is rejected with the stated reason and close code, and
 // every message encodes back, at the frame's own minor version, to the same
@@ -21,7 +21,7 @@ const names = [
 const typeName = (id: number) => Object.entries(MSG).find(([, v]) => v === id)?.[0] ?? null;
 
 test('the golden frames are there, with the 3.1 frames', () => {
-  // The fixture is fixed: tests/fixtures/wire_v3 holds 22 frames of 3.0 and its v3_1 folder 17 frames of 3.1.
+  // The fixture is fixed: tests/support/fixtures/wire_v3 holds 22 frames of 3.0 and its v3_1 folder 17 frames of 3.1.
   expect(names.length).toBe(39);
   expect(names.filter((n) => n.startsWith('v3_1/')).length).toBe(17);
 });

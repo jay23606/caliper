@@ -13,7 +13,7 @@ nav:
   - Caliper Net:
       - Overview: wire-protocol.md
       - Frames: wire-frames.md
-      - Session Messages: session-messages.md
+      - Session Messages: connection-messages.md
       - Data Messages: data-messages.md
       - Data View Messages: data-view-messages.md
       - Run Control Messages: run-control-messages.md

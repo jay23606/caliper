@@ -158,14 +158,14 @@ export async function recordParityMetrics(info: TestInfo, test: string, metrics:
 export function goldenFrames(): string {
   const inTree = path.join(REPO, 'tests', 'fixtures', 'wire_v3');
   if (fs.existsSync(path.join(inTree, 'snapshot.bin'))) return inTree;
-  return fromGit('tests/fixtures/wire_v3');
+  return fromGit('tests/support/fixtures/wire_v3');
 }
 
 /** The Python codec _wire.py: the checkout's own, or a copy from git. */
 export function wireModule(): string {
   const inTree = path.join(REPO, 'python', 'caliper', '_wire.py');
   if (fs.existsSync(inTree)) return inTree;
-  return path.join(fromGit('python/caliper/_wire.py'), '_wire.py');
+  return path.join(fromGit('sdk/python/caliper/_wire.py'), '_wire.py');
 }
 
 /**

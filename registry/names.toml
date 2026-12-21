@@ -1,5 +1,5 @@
 # Canonical registry of Caliper product names, identifier kinds, fixed strings,
-# and retired terms. scripts/registry.py validates every entry, checks listed
+# and retired terms. tools/registry.py validates every entry, checks listed
 # copies and retired-term usage, generates constants headers and modules, and
 # generates docs/reference/naming.md and the product table in
 # docs/reference/glossary.md.
@@ -30,7 +30,7 @@ title = "Caliper App"
 code_names = ["caliper"]
 summary = "Native desktop application (`caliper`) that opens instruments and displays live model runs."
 glossary = "Native desktop application and `caliper` executable that opens instruments and displays live model runs. See [Installation](../introduction/installation.md)."
-source = "CMakeLists.txt builds the `caliper` executable from `src/main.cpp` as the native desktop application."
+source = "CMakeLists.txt builds the `caliper` executable from `src/app/main.cpp` as the native desktop application."
 status = "active"
 site_order = 1
 site_id = "caliper-app"
@@ -46,7 +46,7 @@ title = "Caliper CLI"
 code_names = ["caliper <verb>"]
 summary = "Command-line subcommands of the `caliper` executable for instrument management, capture, and hub sessions."
 glossary = "Command-line subcommands of the `caliper` executable, such as `list`, `check`, `new`, `install`, `dev`, `serve`, and `shot`. See [Caliper CLI](cli.md)."
-source = "src/host/host_cli.h parses every Caliper CLI subcommand before Caliper App opens a window."
+source = "src/cli/cli.h parses every Caliper CLI subcommand before Caliper App opens a window."
 status = "active"
 site_order = 10
 site_id = "caliper-cli"
@@ -54,7 +54,7 @@ site_summary = "The `caliper` command-line commands."
 menu_summary = "Command-line commands"
 site_doc = "docs/reference/cli.md"
 copies = [
-    { file = "src/host/host_cli.h", pattern = "^// The caliper executable's command line\\." },
+    { file = "src/cli/cli.h", pattern = "^// The caliper executable's command line\\." },
 ]
 
 [products.python]
@@ -62,7 +62,7 @@ title = "Caliper Py"
 code_names = ["import caliper"]
 summary = "Python package (`caliper`) that publishes GPU and CPU tensors to Caliper App, Caliper Viewer, or Caliper Web."
 glossary = "Python package `caliper` that scripts import to publish GPU and CPU tensors to Caliper App, Caliper Viewer, or Caliper Web. See [Caliper Py Reference](../python/caliper-lib-api.md)."
-source = "pyproject.toml packages `python/caliper` as the `caliper` Python module."
+source = "pyproject.toml packages `sdk/python/caliper` as the `caliper` Python module."
 status = "active"
 site_order = 3
 site_id = "caliper-py"
@@ -70,7 +70,7 @@ site_summary = "Stream from Python scripts and notebooks, and show live views in
 menu_summary = "Stream from Python and Jupyter"
 site_doc = "docs/python/index.md"
 copies = [
-    { file = "python/caliper/__init__.py", pattern = '^    (?P<value>import caliper)$' },
+    { file = "sdk/python/caliper/__init__.py", pattern = '^    (?P<value>import caliper)$' },
     { file = "pyproject.toml", pattern = '^name = "caliper"$' },
 ]
 
@@ -79,7 +79,7 @@ title = "Caliper SDK"
 code_names = ["caliper-sdk"]
 summary = "C++ package (`caliper-sdk`) that provides Instrument ABI headers, C++ sugar, UI-stack sources, and CMake helpers."
 glossary = "C++ package (`caliper-sdk`) for library instruments. It holds Instrument ABI headers, service tables, interchange types, C++ sugar, adapters, pinned UI-stack sources, the fixture host, and `caliper_add_instrument()`. See [Caliper SDK Package](../instruments/sdk-package.md) and [Instrument ABI](../instruments/instrument-contract.md)."
-source = "CMakeLists.txt and `sdk/cmake/caliper-sdk-config.cmake` install and export the `caliper-sdk` CMake package."
+source = "CMakeLists.txt and `sdk/instrument/cmake/caliper-sdk-config.cmake` install and export the `caliper-sdk` CMake package."
 status = "active"
 site_order = 11
 site_id = "caliper-sdk"
@@ -87,7 +87,7 @@ site_summary = "Write instruments that run inside Caliper App."
 menu_summary = "Write instruments for Caliper App"
 site_doc = "docs/instruments/sdk-package.md"
 copies = [
-    { file = "sdk/cmake/caliper-sdk-config.cmake", pattern = '^# (?P<value>caliper-sdk) CMake package\.' },
+    { file = "sdk/instrument/cmake/caliper-sdk-config.cmake", pattern = '^# (?P<value>caliper-sdk) CMake package\.' },
     { file = "CMakeLists.txt", pattern = 'DESTINATION lib/cmake/(?P<value>caliper-sdk) COMPONENT sdk' },
 ]
 
@@ -95,12 +95,12 @@ copies = [
 title = "Instrument ABI"
 code_names = []
 summary = "Frozen C contract inside Caliper SDK that connects library instruments to Caliper App across compiler boundaries."
-glossary = "Frozen C contract (`sdk/include/caliper/abi.h`) inside Caliper SDK that connects library instruments to Caliper App across compiler boundaries. See [Instrument ABI](../instruments/instrument-contract.md)."
-source = "sdk/include/caliper/abi.h defines the frozen C contract and `caliper_instrument_descriptor` export symbol."
+glossary = "Frozen C contract (`sdk/instrument/include/caliper/abi.h`) inside Caliper SDK that connects library instruments to Caliper App across compiler boundaries. See [Instrument ABI](../instruments/instrument-contract.md)."
+source = "sdk/instrument/include/caliper/abi.h defines the frozen C contract and `caliper_instrument_descriptor` export symbol."
 status = "active"
 copies = [
-    { file = "sdk/include/caliper/abi.h", pattern = '^#define CALIPER_ABI_EPOCH \d+$' },
-    { file = "sdk/include/caliper/abi.h", pattern = '^#define CALIPER_DESCRIPTOR_SYMBOL "caliper_instrument_descriptor"$' },
+    { file = "sdk/instrument/include/caliper/abi.h", pattern = '^#define CALIPER_ABI_EPOCH \d+$' },
+    { file = "sdk/instrument/include/caliper/abi.h", pattern = '^#define CALIPER_DESCRIPTOR_SYMBOL "caliper_instrument_descriptor"$' },
 ]
 
 [products.cpp]
@@ -108,7 +108,7 @@ title = "Caliper C++"
 code_names = ["Caliper::Caliper", "Caliper::Embed", "caliper/embed.h"]
 summary = "C++ package (`Caliper` `0.1.0`, `--component cpp`, with `Caliper::Caliper` and `Caliper::Embed`) and C view library (`caliper-embed`, `caliper/embed.h`) for native programs."
 glossary = "C++ package (`Caliper` `0.1.0`, installed with `--component cpp`) with two CMake targets: `Caliper::Caliper` for headless local and network streaming, run control, scenes, and `caliper::watch`, and `Caliper::Embed` for in-window and offscreen views. The standalone `caliper-embed` package (`caliper/embed.h`) installs the torch-free shared C view library (`libcaliper_embed.dylib` or `caliper_embed.dll`), which owns the canvas, renderer, and host services. See [Caliper C++](../cpp/index.md) and [Caliper C++ View Part Reference](../cpp/embedding-api.md)."
-source = "cpp/CMakeLists.txt and `cmake/CaliperPackage.cmake` build and install the `Caliper` CMake package, `include/caliper/embed.h` declares the C interface of the view part, and `cmake/CaliperEmbed.cmake` packages `caliper-embed`."
+source = "sdk/cpp/CMakeLists.txt and `cmake/CaliperPackage.cmake` build and install the `Caliper` CMake package, `sdk/c/include/caliper/embed.h` declares the C interface of the view part, and `cmake/CaliperEmbed.cmake` packages `caliper-embed`."
 status = "active"
 site_order = 4
 site_id = "caliper-cpp"
@@ -116,7 +116,7 @@ site_summary = "Stream from C++ programs and show Caliper's views in them; its C
 menu_summary = "Stream and show views in C++ and C"
 site_doc = "docs/cpp/index.md"
 copies = [
-    { file = "include/caliper/embed.h", pattern = '^ \* caliper/embed\.h - the embed C ABI of libcaliper$' },
+    { file = "sdk/c/include/caliper/embed.h", pattern = '^ \* caliper/embed\.h - the embed C ABI of libcaliper$' },
     { file = "cmake/CaliperPackage.cmake", pattern = '^# ---- Sending library \((?P<value>Caliper::Caliper)\) ----$' },
     { file = "cmake/CaliperPackage.cmake", pattern = '^# ---- Optional Embed component \(Caliper::Embed on macOS and Windows\) ----$' },
 ]
@@ -126,7 +126,7 @@ title = "Caliper Web"
 code_names = []
 summary = "Caliper in the browser: the viewer that `caliper serve` opens, with nothing installed."
 glossary = "Caliper in the browser. It is the viewer page that `caliper serve` and `caliper.serve()` open, and the blueprint page that Caliper App serves, so nothing needs to be installed. It is built with Caliper JS. See [Caliper JS](../web/index.md) and [Hub Streams](../web/hub-streaming.md)."
-source = "python/caliper/_web/index.html is the viewer page that `caliper serve` serves, and `python/caliper/_web/blueprint.html` is the blueprint page."
+source = "sdk/python/caliper/_web/index.html is the viewer page that `caliper serve` serves, and `sdk/python/caliper/_web/blueprint.html` is the blueprint page."
 status = "active"
 site_order = 2
 site_id = "caliper-web"
@@ -157,7 +157,7 @@ title = "Caliper MCP"
 code_names = ["caliper-mcp"]
 summary = "Server (`caliper-mcp`) for the Model Context Protocol that exposes Caliper App commands to external agents."
 glossary = "Server (`caliper-mcp`) for the Model Context Protocol that exposes Caliper App commands to external agents. See [Caliper MCP](../agents/mcp-server.md)."
-source = "src/builder/mcp/CMakeLists.txt builds the `caliper-mcp` executable."
+source = "src/agent/mcp/CMakeLists.txt builds the `caliper-mcp` executable."
 status = "active"
 site_order = 7
 site_id = "caliper-mcp"
@@ -165,7 +165,7 @@ site_summary = "Lets external agents such as Claude Code and Codex drive Caliper
 menu_summary = "Drive Caliper App from external agents"
 site_doc = "docs/agents/mcp-server.md"
 copies = [
-    { file = "src/builder/mcp/CMakeLists.txt", pattern = '^add_executable\((?P<value>caliper-mcp) main\.cpp\)$' },
+    { file = "src/agent/mcp/CMakeLists.txt", pattern = '^add_executable\((?P<value>caliper-mcp) main\.cpp\)$' },
 ]
 
 [products.http_api]
@@ -173,7 +173,7 @@ title = "Caliper API"
 code_names = ["/v0/…"]
 summary = "Loopback HTTP interface (`/v0/...`) to Caliper App for instrument launch, data streams, and view inspection."
 glossary = "Local HTTP interface (`/v0/...`) to an active instance of Caliper App. A program in any language uses it to list and launch instruments, send data, and inspect views. See [Caliper API](../agents/http-api.md)."
-source = "src/host/api/api_server.cpp routes loopback endpoints under the `/v0/` prefix."
+source = "src/app/api/api_server.cpp routes loopback endpoints under the `/v0/` prefix."
 status = "active"
 site_order = 8
 site_id = "caliper-api"
@@ -181,7 +181,7 @@ site_summary = "Caliper App's local HTTP interface."
 menu_summary = "Local HTTP interface to Caliper App"
 site_doc = "docs/agents/http-api.md"
 copies = [
-    { file = "src/host/api/api_server.cpp", pattern = '^const char kPrefix\[\] = "/" CALIPER_VERSION_HTTP_API_PREFIX "/";$' },
+    { file = "src/app/api/api_server.cpp", pattern = '^const char kPrefix\[\] = "/" CALIPER_VERSION_HTTP_API_PREFIX "/";$' },
 ]
 
 [products.wire_protocol]
@@ -189,7 +189,7 @@ title = "Caliper Net"
 code_names = []
 summary = "WebSocket binary wire protocol (`version 3.2`, `/v3/stream`) that carries live views, selections, and run controls."
 glossary = "WebSocket binary wire protocol (`version 3.2`, `/v3/stream`) that carries live views, selections, and run controls between producers, hubs, and stream consumers. See [Caliper Net](wire-protocol.md)."
-source = "include/caliper/live_net.h defines the binary frame header, constants, and `/v3/stream` endpoint."
+source = "sdk/c/include/caliper/live_net.h defines the binary frame header, constants, and `/v3/stream` endpoint."
 status = "active"
 site_order = 9
 site_id = "caliper-net"
@@ -197,8 +197,8 @@ site_summary = "The WebSocket protocol that carries live views, selections, and 
 menu_summary = "Wire protocol for live views"
 site_doc = "docs/reference/wire-protocol.md"
 copies = [
-    { file = "include/caliper/live_net.h", pattern = '^ \* caliper/live_net\.h: wire protocol v3,' },
-    { file = "include/caliper/live_net.h", pattern = '^#define CALIPER_NET_PATH\s+"/v3/stream"$' },
+    { file = "sdk/c/include/caliper/live_net.h", pattern = '^ \* caliper/live_net\.h: wire protocol v3,' },
+    { file = "sdk/c/include/caliper/live_net.h", pattern = '^#define CALIPER_NET_PATH\s+"/v3/stream"$' },
 ]
 
 [products.viewer]
@@ -206,11 +206,11 @@ title = "Caliper Viewer"
 code_names = ["caliper-viewer"]
 summary = "Standalone viewer window (`caliper-viewer`) that attaches to a live session in a separate process."
 glossary = "Standalone viewer window (`caliper-viewer`) that attaches to a live session and draws data from a script. It runs separately from the script. See [Caliper Viewer](../python/viewer.md)."
-source = "CMakeLists.txt defines the `caliper-viewer` executable target, and `python/caliper/live.py` launches it."
+source = "CMakeLists.txt defines the `caliper-viewer` executable target, and `sdk/python/caliper/live.py` launches it."
 status = "active"
 copies = [
     { file = "CMakeLists.txt", pattern = '^\s*add_executable\((?P<value>caliper-viewer) ' },
-    { file = "python/caliper/live.py", pattern = 'str\(Path\(__file__\)\.parent / "bin" / "(?P<value>caliper-viewer)"\)' },
+    { file = "sdk/python/caliper/live.py", pattern = 'str\(Path\(__file__\)\.parent / "bin" / "(?P<value>caliper-viewer)"\)' },
 ]
 
 [products.agent]
@@ -218,16 +218,16 @@ title = "Caliper AI"
 code_names = ["caliper-agent", "caliper.agent"]
 summary = "Agent executable (`caliper-agent`) that powers inline widget sessions and runs in the side chat of Caliper App."
 glossary = "Agent executable (`caliper-agent`) that powers inline widget sessions and runs as a custom agent in the side chat of Caliper App. See [Caliper AI](../agents/widget-agent.md)."
-source = "pyproject.toml defines the `caliper-agent` script entry point for `python/caliper/agent`."
+source = "pyproject.toml defines the `caliper-agent` script entry point for `sdk/python/caliper/agent`."
 status = "active"
 site_order = 6
 site_id = "caliper-ai"
 site_summary = "The agent in Caliper App's side chat that builds instruments."
 menu_summary = "Side-chat agent that builds instruments"
-site_doc = "docs/agents/widget-agent.md"
+site_doc = "docs/agents/inline-chat.md"
 copies = [
     { file = "pyproject.toml", pattern = '^(?P<value>caliper-agent) = "caliper\.agent\.cli:main"$' },
-    { file = "python/caliper/agent/__init__.py", pattern = '^"""(?P<value>caliper-agent): the widget agent of Caliper\.$' },
+    { file = "sdk/python/caliper/agent/__init__.py", pattern = '^"""(?P<value>caliper-agent): the widget agent of Caliper\.$' },
 ]
 
 # ---------------------------------------------------------------------------
@@ -243,7 +243,7 @@ summary = "A dot marks one step in a module, reverse-domain, service, or command
 source = "Python subpackages, Instrument ABI service IDs, manifest IDs, and command names use dots to separate hierarchy levels."
 status = "active"
 copies = [
-    { file = "src/host/instrument_manifest.cpp", pattern = '^bool is_valid_instrument_id\(const std::string& id\) \{$' },
+    { file = "src/runtime/instrument_host/instrument_manifest.cpp", pattern = '^bool is_valid_instrument_id\(const std::string& id\) \{$' },
 ]
 
 [kinds.dash_words]
@@ -264,10 +264,10 @@ separator = "_"
 pattern = '^[a-z_][a-z0-9_]*$'
 examples = ["hello_world", "live_views", "command_table"]
 summary = "An underscore joins words in identifiers that code reads across Python, C, CMake, WGSL pieces, JSON keys, and instrument stems."
-source = "src/builder/programs/piece_checks.cpp checks WGSL piece names, and C, CMake, Python, and JSON schemas use `snake_case` identifiers."
+source = "src/compute/programs/piece_checks.cpp checks WGSL piece names, and C, CMake, Python, and JSON schemas use `snake_case` identifiers."
 status = "active"
 copies = [
-    { file = "src/builder/programs/piece_checks.cpp", pattern = 'is not an id: a lowercase letter, then at most 31 lowercase letters,' },
+    { file = "src/compute/programs/piece_checks.cpp", pattern = 'is not an id: a lowercase letter, then at most 31 lowercase letters,' },
 ]
 
 [kinds.case_roles]
@@ -279,7 +279,7 @@ summary = "Case marks types in `PascalCase`, constants in `UPPER_SNAKE`, and doc
 source = "C and C++ headers use `PascalCase` for types and `UPPER_SNAKE` for macros, and `sternbild-docs check-headings` checks Title Case."
 status = "active"
 copies = [
-    { file = "sdk/include/caliper/abi.h", pattern = '^#define CALIPER_ABI_EPOCH \d+$' },
+    { file = "sdk/instrument/include/caliper/abi.h", pattern = '^#define CALIPER_ABI_EPOCH \d+$' },
 ]
 
 [kinds.env_var]
@@ -302,10 +302,10 @@ allowed_exceptions = [
     "CALIPER_HIDDEN",
 ]
 summary = "Environment variables start with `CALIPER_` and join uppercase area and name words with underscores."
-source = "registry/env.toml registers every active environment variable, and `scripts/registry.py` rejects unregistered `CALIPER_` literals."
+source = "registry/env.toml registers every active environment variable, and `tools/registry.py` rejects unregistered `CALIPER_` literals."
 status = "active"
 copies = [
-    { file = "src/host/env_gen.h", pattern = 'kDataDir\[\] = "CALIPER_DATA_DIR";' },
+    { file = "src/protocol/env_gen.h", pattern = 'kDataDir\[\] = "CALIPER_DATA_DIR";' },
 ]
 
 [kinds.instrument_id]
@@ -314,10 +314,10 @@ separator = "., -"
 pattern = '^ai\.caliperapp\.(?:test\.[a-z0-9]+(?:-[a-z0-9]+)*|[a-z0-9]+(?:-[a-z0-9]+)*)$'
 examples = ["ai.caliperapp.mnist", "ai.caliperapp.hello-world", "ai.caliperapp.test.throwing"]
 summary = "Instrument identifiers use `ai.caliperapp.` with dash words, and test identifiers use `ai.caliperapp.test.` with a name."
-source = "src/host/instrument_manifest.cpp checks lowercase reverse-DNS characters because each instrument ID also names its data folder."
+source = "src/runtime/instrument_host/instrument_manifest.cpp checks lowercase reverse-DNS characters because each instrument ID also names its data folder."
 status = "active"
 copies = [
-    { file = "src/host/instrument_manifest.cpp", pattern = '^bool is_valid_instrument_id\(const std::string& id\) \{$' },
+    { file = "src/runtime/instrument_host/instrument_manifest.cpp", pattern = '^bool is_valid_instrument_id\(const std::string& id\) \{$' },
 ]
 
 [kinds.css_custom_property]
@@ -338,11 +338,11 @@ separator = "."
 pattern = '^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$'
 examples = ["instrument.save", "panel.create"]
 summary = "Command-layer and Caliper MCP commands use `group.verb` with a dot between group and verb."
-source = "src/builder/commands/command_table.json defines every command name in `group.verb` form for the builder and Caliper MCP."
+source = "src/core/commands/command_table.json defines every command name in `group.verb` form for the builder and Caliper MCP."
 status = "active"
 copies = [
-    { file = "src/builder/commands/command_table.json", pattern = '"name": "instrument\.save"' },
-    { file = "src/builder/commands/command_table.json", pattern = '"name": "panel\.create"' },
+    { file = "src/core/commands/command_table.json", pattern = '"name": "instrument\.save"' },
+    { file = "src/core/commands/command_table.json", pattern = '"name": "panel\.create"' },
 ]
 
 # ---------------------------------------------------------------------------
@@ -364,22 +364,22 @@ copies = [
 category = "prefix"
 value = "ai.caliperapp.test."
 summary = "Reverse-domain prefix for test instrument identifiers."
-source = "Test fixtures under `tests/fixtures/` and unit tests under `tests/` use `ai.caliperapp.test.` to stay separate from shipped instruments."
+source = "Test fixtures under `tests/support/fixtures/` and unit tests under `tests/` use `ai.caliperapp.test.` to stay separate from shipped instruments."
 status = "active"
 copies = [
-    { file = "tests/fixtures/throwing/throwing.caliper.toml", pattern = '^id\s*=\s*"(?P<value>ai\.caliperapp\.test\.)throwing"$' },
-    { file = "tests/test_manifest.cpp", pattern = '^id = "(?P<value>ai\.caliperapp\.test\.)circuitnet"$' },
+    { file = "tests/support/fixtures/throwing/throwing.caliper.toml", pattern = '^id\s*=\s*"(?P<value>ai\.caliperapp\.test\.)throwing"$' },
+    { file = "src/runtime/instrument_host/tests/test_manifest.cpp", pattern = '^id = "(?P<value>ai\.caliperapp\.test\.)circuitnet"$' },
 ]
 
 [fixed.env_prefix]
 category = "prefix"
 value = "CALIPER_"
 summary = "Common prefix for every Caliper environment variable and reserved WGSL prefix."
-source = "src/builder/programs/pieces.cpp reserves `CALIPER_` in WGSL pieces, and `src/app_paths.cpp` reads `CALIPER_` environment variables."
+source = "src/compute/programs/pieces.cpp reserves `CALIPER_` in WGSL pieces, and `src/protocol/base/app_paths.cpp` reads `CALIPER_` environment variables."
 status = "active"
 copies = [
-    { file = "src/builder/programs/pieces.cpp", pattern = 'starts_with\(name, "(?P<value>CALIPER_)"\)' },
-    { file = "src/host/env_gen.h", pattern = 'kDataDir\[\] = "(?P<value>CALIPER_)DATA_DIR";' },
+    { file = "src/compute/programs/pieces.cpp", pattern = 'starts_with\(name, "(?P<value>CALIPER_)"\)' },
+    { file = "src/protocol/env_gen.h", pattern = 'kDataDir\[\] = "(?P<value>CALIPER_)DATA_DIR";' },
 ]
 
 [fixed.element_view]
@@ -426,21 +426,21 @@ copies = [
 category = "program"
 value = "caliper-viewer"
 summary = "Executable name of Caliper Viewer."
-source = "CMakeLists.txt defines the `caliper-viewer` executable target, and `python/caliper/live.py` launches it."
+source = "CMakeLists.txt defines the `caliper-viewer` executable target, and `sdk/python/caliper/live.py` launches it."
 status = "active"
 copies = [
     { file = "CMakeLists.txt", pattern = '^\s*add_executable\((?P<value>caliper-viewer) ' },
-    { file = "python/caliper/live.py", pattern = 'str\(Path\(__file__\)\.parent / "bin" / "(?P<value>caliper-viewer)"\)' },
+    { file = "sdk/python/caliper/live.py", pattern = 'str\(Path\(__file__\)\.parent / "bin" / "(?P<value>caliper-viewer)"\)' },
 ]
 
 [fixed.program_mcp]
 category = "program"
 value = "caliper-mcp"
 summary = "Executable name of Caliper MCP."
-source = "src/builder/mcp/CMakeLists.txt defines the `caliper-mcp` executable target."
+source = "src/agent/mcp/CMakeLists.txt defines the `caliper-mcp` executable target."
 status = "active"
 copies = [
-    { file = "src/builder/mcp/CMakeLists.txt", pattern = '^add_executable\((?P<value>caliper-mcp) main\.cpp\)$' },
+    { file = "src/agent/mcp/CMakeLists.txt", pattern = '^add_executable\((?P<value>caliper-mcp) main\.cpp\)$' },
 ]
 
 [fixed.program_agent]
@@ -457,21 +457,21 @@ copies = [
 category = "extension"
 value = ".caliper.toml"
 summary = "File extension for instrument manifest files."
-source = "src/host/instrument_loader.cpp defines `kManifestSuffix` as `.caliper.toml` for instrument discovery."
+source = "src/runtime/instrument_host/instrument_loader.cpp defines `kManifestSuffix` as `.caliper.toml` for instrument discovery."
 status = "active"
 copies = [
-    { file = "src/host/instrument_loader.cpp", pattern = '^constexpr const char\* kManifestSuffix = "(?P<value>\.caliper\.toml)";$' },
+    { file = "src/runtime/instrument_host/instrument_loader.cpp", pattern = '^constexpr const char\* kManifestSuffix = "(?P<value>\.caliper\.toml)";$' },
 ]
 
 [fixed.blueprint_manifest_ext]
 category = "extension"
 value = ".blueprint.toml"
 summary = "File extension for blueprint source files."
-source = "src/builder/session/session_blueprint.cpp and `src/host/builder/side_chat_agents.cpp` use `.blueprint.toml` for blueprint files."
+source = "src/core/session/session_blueprint.cpp and `src/app/builder/side_chat_agents.cpp` use `.blueprint.toml` for blueprint files."
 status = "active"
 copies = [
-    { file = "src/builder/session/session_blueprint.cpp", pattern = 'const fs::path blueprint_file = folder / fs::u8path\(id \+ "(?P<value>\.blueprint\.toml)"\);' },
-    { file = "src/host/builder/side_chat_agents.cpp", pattern = 'const std::string suffix = "(?P<value>\.blueprint\.toml)";' },
+    { file = "src/core/session/session_blueprint.cpp", pattern = 'const fs::path blueprint_file = folder / fs::u8path\(id \+ "(?P<value>\.blueprint\.toml)"\);' },
+    { file = "src/app/builder/side_chat_agents.cpp", pattern = 'const std::string suffix = "(?P<value>\.blueprint\.toml)";' },
 ]
 
 [fixed.app_bundle_id]
@@ -503,16 +503,16 @@ term = "applet"
 retired_on = "2026-11-28"
 case_sensitive = false
 allowed_paths = [
-    "src/builder/blueprint/tests/test_codec.cpp",
-    "src/builder/blueprint/tests/test_schema.cpp",
+    "src/core/blueprint/tests/test_codec.cpp",
+    "src/core/blueprint/tests/test_schema.cpp",
 ]
 summary = "Former name for an instrument before the unified library and blueprint contract."
 source = "Caliper replaced this term with `instrument`, and blueprint tests verify refusal of legacy `[applet]` keys."
 status = "retired"
 replaced_by = "instrument"
 copies = [
-    { file = "src/builder/blueprint/tests/test_codec.cpp", pattern = 'parse\("caliper_blueprint = 4\\n\[applet\]\\ntitle = \\"a\\"\\n"\)' },
-    { file = "src/builder/blueprint/tests/test_schema.cpp", pattern = '\{"caliper_blueprint": 4, "applet": \{"title": "a"\}\}' },
+    { file = "src/core/blueprint/tests/test_codec.cpp", pattern = 'parse\("caliper_blueprint = 4\\n\[applet\]\\ntitle = \\"a\\"\\n"\)' },
+    { file = "src/core/blueprint/tests/test_schema.cpp", pattern = '\{"caliper_blueprint": 4, "applet": \{"title": "a"\}\}' },
 ]
 
 [retired.spec]
@@ -520,10 +520,10 @@ term = "spec"
 retired_on = "2026-11-28"
 case_sensitive = false
 allowed_paths = [
-    "python/caliper/_controls_interventions.py",
-    "python/caliper/interp/_hosted_service.py",
-    "src/builder/commands/command_table.cpp",
-    "src/builder/commands/command_table.json",
+    "sdk/python/caliper/_controls_interventions.py",
+    "sdk/python/caliper/interp/_hosted_service.py",
+    "src/core/commands/command_table.cpp",
+    "src/core/commands/command_table.json",
 ]
 summary = "Former name for a blueprint document."
 source = "Caliper replaced this term with `blueprint` across documents and builder commands, while four files keep internal variable names."
@@ -569,16 +569,16 @@ term = "dev.caliper."
 retired_on = "2026-11-28"
 case_sensitive = false
 allowed_paths = [
-    "tests/test_loader.cpp",
-    "tests/test_manifest.cpp",
+    "src/runtime/instrument_host/tests/test_loader.cpp",
+    "src/runtime/instrument_host/tests/test_manifest.cpp",
 ]
 summary = "Former reverse-domain prefix for instrument identifiers before `ai.caliperapp.`."
 source = "Loader and manifest tests keep `Dev.Caliper.*` fixtures only to verify refusal of uppercase IDs."
 status = "retired"
 replaced_by = "ai.caliperapp."
 copies = [
-    { file = "tests/test_loader.cpp", pattern = 'Dev\.Caliper\.Hello' },
-    { file = "tests/test_manifest.cpp", pattern = 'Dev\.Caliper\.X' },
+    { file = "src/runtime/instrument_host/tests/test_loader.cpp", pattern = 'Dev\.Caliper\.Hello' },
+    { file = "src/runtime/instrument_host/tests/test_manifest.cpp", pattern = 'Dev\.Caliper\.X' },
 ]
 
 [retired.caliper_instrument_sdk]

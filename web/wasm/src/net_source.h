@@ -12,7 +12,7 @@
 // (live/scene_queue.h). With the capability resources, the draw halves of
 // pieces arrive as PROGRAM and the versions of their resources as RESOURCE,
 // which go to the page host's callbacks. Frames go through the shared C++
-// codec (src/host/net/wire.h).
+// codec (src/protocol/net/wire.h).
 //
 // Everything runs on the browser's main thread: the socket callbacks run
 // between frames, and the frame loop polls the Source exactly as live_core.cpp
@@ -25,12 +25,12 @@
 // and a series ring of fixed capacity indexed by absolute value index.
 #pragma once
 
-#include "live/live_clock.h"
-#include "live/live_source.h"
-#include "live/scene_piece_form.h"
-#include "live/scene_queue.h"
-#include "net/json.h"
-#include "net/wire.h"
+#include "runtime/live/live_clock.h"
+#include "compute/live/live_source.h"
+#include "runtime/live/scene_piece_form.h"
+#include "runtime/live/scene_queue.h"
+#include "protocol/net/json.h"
+#include "protocol/net/wire.h"
 
 #include <cstdint>
 #include <deque>

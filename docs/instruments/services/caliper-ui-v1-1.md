@@ -4,15 +4,15 @@ Service id `caliper.ui.v1_1` is an additive revision of [`caliper.ui.v1`](calipe
 
 ## Calls
 
-<!-- c-api calls sdk/include/caliper/services/ui_v1_1.h -->
+<!-- c-api calls sdk/instrument/include/caliper/services/ui_v1_1.h -->
 
 ## Types
 
-<!-- c-api types sdk/include/caliper/services/ui_v1_1.h level=3 -->
+<!-- c-api types sdk/instrument/include/caliper/services/ui_v1_1.h level=3 -->
 
 ## Ids
 
-<!-- c-api ids sdk/include/caliper/services/ui_v1_1.h -->
+<!-- c-api ids sdk/instrument/include/caliper/services/ui_v1_1.h -->
 
 ## Semantics
 

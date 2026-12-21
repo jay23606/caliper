@@ -29,6 +29,6 @@ flowchart TB
 
 The side chat needs no setup beyond an agent on your `PATH`. The app finds the four built-in agents by their commands, and you can add a custom agent by its command line. [Side Chat](side-chat.md) lists the agents and settings.
 
-Caliper AI needs a model provider. You choose Claude, OpenAI, Gemini, OpenRouter, a local server, or any server with an OpenAI-compatible endpoint. [Caliper AI Setup](widget-agent-setup.md) shows the steps. After setup, ⌘K on a panel opens the inline prompt.
+Caliper AI needs a model provider. You choose Claude, OpenAI, Gemini, OpenRouter, a local server, or any server with an OpenAI-compatible endpoint. [Caliper AI Setup](inline-chat-setup.md) shows the steps. After setup, ⌘K on a panel opens the inline prompt.
 
 An outside agent starts `caliper-mcp` as a stdio server and connects through Caliper API. Start the app with `--api` or `CALIPER_API=1` to enable Caliper API. Pass `--api-token-file <file>` with `--api` to supply your session token from a file. Caliper App also starts the local HTTP interface automatically when you use the side chat or choose Open in browser. [Caliper MCP](mcp-server.md) describes the tools and options, and [Caliper API](http-api.md#startup) covers startup and tokens.

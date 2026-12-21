@@ -23,7 +23,7 @@ The app detects four agents by checks for their commands on `PATH`. It runs no p
 
 A custom agent has a name and one command line. The app splits the line into words as a POSIX shell does, with single quotes, double quotes, and backslashes only. It supports no variables, globbing, or redirection, and it executes the program without a shell. The chosen agent and the custom command belong to app settings, never to a workspace.
 
-Caliper AI (`caliper-agent`), which powers ⌘K ([Caliper AI](widget-agent.md#side-chat-use)), can also run in the side chat. When no provider is set up and local Ollama answers on its default loopback address, the side chat offers **Use Ollama** in the NO AGENT view and in the agent picker. That action runs Caliper AI on the Ollama preset and an installed model with no settings-file edit. The same offer appears when settings already select the Ollama preset with a model.
+Caliper AI (`caliper-agent`), which powers ⌘K ([Caliper AI](inline-chat.md#side-chat-use)), can also run in the side chat. When no provider is set up and local Ollama answers on its default loopback address, the side chat offers **Use Ollama** in the NO AGENT view and in the agent picker. That action runs Caliper AI on the Ollama preset and an installed model with no settings-file edit. The same offer appears when settings already select the Ollama preset with a model.
 
 You can also configure Caliper AI manually as a custom agent. It needs a Python interpreter with its dependencies and an Ollama model that supports tool calls. The command line is:
 
@@ -209,7 +209,7 @@ The app reads one rules file, the file in the app-data folder. A workspace, a pr
 
 Your chat agent may run its model on your own machine, such as opencode with a model from Ollama. The app cannot detect where an external chat agent runs its model, thus you mark it yourself. Choose Local model in the agent picker to set or clear the mark for the chosen agent. The mark attaches to the agent id, thus it returns when you choose the same agent again. When you choose **Use Ollama** on a loopback address, the app sets the local mark automatically.
 
-While a training run streams into the app (the app attaches to a live session) and the chosen agent carries the mark, the chat header shows **Shared GPU** after the agent name, framed in bronze. The model and the run then share the same GPU and memory. [GPU Sharing](widget-agent-setup.md#gpu-sharing) gives advice for that case.
+While a training run streams into the app (the app attaches to a live session) and the chosen agent carries the mark, the chat header shows **Shared GPU** after the agent name, framed in bronze. The model and the run then share the same GPU and memory. [GPU Sharing](inline-chat-setup.md#gpu-sharing) gives advice for that case.
 
 ## Ask in Chat Action
 

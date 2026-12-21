@@ -2,9 +2,9 @@
 
 # MCP Command Reference
 
-The `caliper-mcp` server exposes every agent-enabled command in `src/builder/commands/command_table.json` as one Model Context Protocol tool.
-The script `scripts/generate_mcp_reference.py` generates this page directly from `src/builder/commands/command_table.json`.
-Continuous integration runs `python scripts/generate_mcp_reference.py --check` and fails when this page drifts from the command table.
+The `caliper-mcp` server exposes every agent-enabled command in `src/core/commands/command_table.json` as one Model Context Protocol tool.
+The script `tools/generate_mcp_reference.py` generates this page directly from `src/core/commands/command_table.json`.
+Continuous integration runs `python tools/generate_mcp_reference.py --check` and fails when this page drifts from the command table.
 [Generated Files and Manual Mirrors](../development/code-conventions.md#generated-files-and-manual-mirrors) gives the commands that regenerate this page.
 
 ## Tool Mapping and Execution

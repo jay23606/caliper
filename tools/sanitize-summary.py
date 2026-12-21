@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Summarize sanitizer reports: one line per distinct report, with its kind and the first frame in
-Caliper code (src/, tests/, cpp/, examples/, python/), or the third-party frame when none is ours.
+Caliper code (src/, tests/, sdk/cpp/, examples/, sdk/python/), or the third-party frame when none is ours.
 Paths are normalized before matching against repository files, excluding cmake-build-*, _deps/, and
 third_party/. A symbolizer such as atos prints a frame's file without its folder. Such a frame
 resolves to Caliper code when that basename exists under those repository roots.

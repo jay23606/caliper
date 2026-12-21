@@ -1,4 +1,4 @@
-# Desktop miniaudio playback engine (src/host/audio/audio_engine.cpp).
+# Desktop miniaudio playback engine (src/runtime/audio/audio_engine.cpp).
 # Linked only into desktop playback targets (caliper, caliper_blueprint_runtime,
 # and test_audio_engine). Headless libraries (caliper_host_lib, caliper_sdk,
 # caliper_ui_vm, caliper_view_layer) stay free of OS audio link dependencies.

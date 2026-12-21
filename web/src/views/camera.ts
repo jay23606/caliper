@@ -56,7 +56,7 @@ export const FOV = (45 * Math.PI) / 180;
 
 /**
  * The default camera, the same in every renderer (the native points view's
- * kCamAz, kCamEl and kCamFit in src/host/live/live_views_state.h): a
+ * kCamAz, kCamEl and kCamFit in src/runtime/live/live_views_state.h): a
  * three-quarter view from azimuth AZ and elevation EL, at the distance that
  * fits the data's bounding sphere into the narrower field of view with FIT to
  * spare for the box's labels. The rotate toggle turns at ROTATE_RATE radians a

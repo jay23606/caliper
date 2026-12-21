@@ -1,6 +1,6 @@
 // The native colormap index of float32 values, for web/test/fixtures/lut_index.json:
 // for each input line "<v> <vmin> <vmax>" (float32 bit patterns in hex) it prints
-// the index map_f32_to_rgba8 (src/host/tensor_bridge.cpp) gives v for the range,
+// the index map_f32_to_rgba8 (src/runtime/tensor_bridge/tensor_bridge.cpp) gives v for the range,
 // through an identity table. make_lut_index.py compiles it against the native
 // build's libcaliper.a and runs it.
 #include <cstdint>

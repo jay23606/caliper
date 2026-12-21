@@ -4,13 +4,13 @@
 
 A piece defines a portable unit of programmable graphics or interactive UI with `piece.toml` and up to four source files (`common.wgsl`, `derive.wgsl`, `draw.wgsl`, `ui.luau`).
 Library pieces, workspace pieces, and inline `[[piece]]` entries in a blueprint share one schema, one manifest validator, and one SHA-256 content hash.
-The script `scripts/generate_piece_reference.py` generates this page from `piece.h`, `pieces.h`, `piece_checks.cpp`, and `caliper-blueprint-v4.schema.json`.
-Continuous integration runs `python scripts/generate_piece_reference.py --check` and fails when this page drifts from those sources.
+The script `tools/generate_piece_reference.py` generates this page from `piece.h`, `pieces.h`, `piece_checks.cpp`, and `caliper-blueprint-v4.schema.json`.
+Continuous integration runs `python tools/generate_piece_reference.py --check` and fails when this page drifts from those sources.
 [Generated Files and Manual Mirrors](../development/code-conventions.md#generated-files-and-manual-mirrors) gives the commands that regenerate this page.
 
 ## Schema Definitions
 
-The canonical JSON Schema in `src/builder/blueprint/schema/caliper-blueprint-v4.schema.json` validates piece keys, types, patterns, and array bounds.
+The canonical JSON Schema in `src/core/blueprint/schema/caliper-blueprint-v4.schema.json` validates piece keys, types, patterns, and array bounds.
 Tensor inputs accept element types `f32`, `i32`, `u32`, `u8`, `u16`, or distinct combinations joined by `|`.
 Texture resources accept formats `rgba8unorm`, `r8unorm`, `r32uint`.
 See [Pieces](../agents/pieces.md) for authoring workflows and [MCP Command Reference](mcp-commands.md#piece-library-commands) for `piece.*` tools.
@@ -145,15 +145,15 @@ Keys of the `[ui]` table that runs a sandboxed Luau script in a `ui` panel every
 
 ## Manifest Enumerations
 
-The value types in `src/builder/include/caliper_builder/blueprint/piece.h` define fixed string enumerations for piece manifests and program pins.
+The value types in `src/compute/programs/piece.h` define fixed string enumerations for piece manifests and program pins.
 
 | Enumeration | Allowed Values |
 |---|---|
 
 ## Quantitative Limits
 
-Every limit in `caliper_builder::blueprint::piece_limits` (`src/builder/include/caliper_builder/blueprint/piece.h`) bounds memory, pass counts, and WebGPU bindings.
-The manifest validator in `src/builder/programs/piece_checks.cpp` checks every product in 64-bit arithmetic before buffer allocation.
+Every limit in `caliper_builder::blueprint::piece_limits` (`src/compute/programs/piece.h`) bounds memory, pass counts, and WebGPU bindings.
+The manifest validator in `src/compute/programs/piece_checks.cpp` checks every product in 64-bit arithmetic before buffer allocation.
 
 | Constant | Limit | Purpose |
 |---|---:|---|
@@ -172,7 +172,7 @@ The manifest validator in `src/builder/programs/piece_checks.cpp` checks every p
 | `kResourceBytesMax` | `67,108,864 (64 MiB)` | bytes of one private resource or draw buffer |
 | `kPublishedResourceBytesMax` | `134,217,728 (128 MiB)` | Published buffers retain WebGPU's 128 MiB storage binding limit. Textures can hold every texel of an 8,192 by 8,192 RGBA8 or R32 image, 256 MiB. |
 | `kPublishedTextureBytesMax` | `268,435,456 (256 MiB)` | Piece limit |
-| `kPublishedBytesMax` | `536,870,912 (512 MiB)` | Bytes of all published resources of a piece together, 512 MiB: one version of each fits the step history's resource budget. A version above 8 MiB goes to a viewer in parts of 8 MiB, each while the viewer's queue holds at most 8 MiB and 64 KiB, half of the 16 MiB control queue of either sender (python/caliper/_programs.py, PUBLISHED_BYTES_MAX, PART_BYTES and RESOURCE_BACKLOG_BYTES). |
+| `kPublishedBytesMax` | `536,870,912 (512 MiB)` | Bytes of all published resources of a piece together, 512 MiB: one version of each fits the step history's resource budget. A version above 8 MiB goes to a viewer in parts of 8 MiB, each while the viewer's queue holds at most 8 MiB and 64 KiB, half of the 16 MiB control queue of either sender (sdk/python/caliper/_programs.py, PUBLISHED_BYTES_MAX, PART_BYTES and RESOURCE_BACKLOG_BYTES). |
 | `kKeepDefault` | `256` | kept versions of a resource in the step history |
 | `kKeepMax` | `4,096` | Piece limit |
 | `kDerivePasses` | `8` | Piece limit |
@@ -198,7 +198,7 @@ The manifest validator in `src/builder/programs/piece_checks.cpp` checks every p
 ## Composed Module Bindings
 
 Piece WGSL files never declare `@group` or `@binding` attributes because the composer generates all bindings from `piece.toml`.
-The constants in `src/builder/include/caliper_builder/programs/pieces.h` fix the bind group and prelude layout across Metal, Vulkan, and WebGPU.
+The constants in `src/compute/programs/pieces.h` fix the bind group and prelude layout across Metal, Vulkan, and WebGPU.
 
 | Constant | Value | Binding Role |
 |---|---:|---|

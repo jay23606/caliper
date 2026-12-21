@@ -1,7 +1,7 @@
 // The start of Caliper Web's instrument page on a display of device scale 2, as a Retina display shows it: the
 // module page opens, takes one answer of page.snapshot right after its first frame, and must keep drawing.
 //
-// The answer, tests/draw_parity/session/grand_tour.json, is the Grand Tour of the MNIST example as the app gave it
+// The answer, tests/interface/draw_parity/session/grand_tour.json, is the Grand Tour of the MNIST example as the app gave it
 // to the page, captured with page.snapshot from the app on examples/mnist/mnist.py --seed 1, paused at step 5352.
 // Its two UI pieces draw text and images. While the page draws its first text at scale 2 the font atlas grows,
 // and Dear ImGui destroys the texture that it replaced. A UI piece that then replayed a frame kept from before

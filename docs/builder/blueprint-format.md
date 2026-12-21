@@ -1,6 +1,6 @@
 # Blueprint Format
 
-Blueprint format version 4 (`caliper_blueprint = 4`) is the unified format for instruments written as blueprints. Every blueprint begins with `caliper_blueprint = 4` and an optional `[instrument]` table (`"instrument"` in JSON) with no `id` key. The manifest `<stem>.caliper.toml` is the sole source of a saved blueprint instrument's ID. Earlier format versions (`0`, `1`, `2`, and `3`) are retired, and the reader refuses any version other than `4` with `blueprint.unsupported_version`. The JSON Schema is `src/builder/blueprint/schema/caliper-blueprint-v4.schema.json` (`$id = "urn:caliper:schema:blueprint:v4"`), and Caliper MCP (`caliper-mcp`) serves it at `caliper://schema/caliper-blueprint-v4.schema.json`.
+Blueprint format version 4 (`caliper_blueprint = 4`) is the unified format for instruments written as blueprints. Every blueprint begins with `caliper_blueprint = 4` and an optional `[instrument]` table (`"instrument"` in JSON) with no `id` key. The manifest `<stem>.caliper.toml` is the sole source of a saved blueprint instrument's ID. Earlier format versions (`0`, `1`, `2`, and `3`) are retired, and the reader refuses any version other than `4` with `blueprint.unsupported_version`. The JSON Schema is `src/core/blueprint/schema/caliper-blueprint-v4.schema.json` (`$id = "urn:caliper:schema:blueprint:v4"`), and Caliper MCP (`caliper-mcp`) serves it at `caliper://schema/caliper-blueprint-v4.schema.json`.
 
 Whether a blueprint reads static workspace tables or connects to live tensors, step history, scenes, controls, state and GPU programs is a property of what the blueprint declares, not a separate blueprint subtype.
 
@@ -39,7 +39,7 @@ A saved blueprint-based instrument in a workspace loads when its blueprint state
 
 ## Frozen Panel Primitives
 
-The eight declarative panel primitives (`series`, `heatmap`, `points`, `histogram`, `table`, `image`, `text`, and `scene`) are frozen in `blueprint::kFrozenPanelPrimitives`, and Caliper adds no new declarative primitive. At runtime, each frozen primitive lowers to its built-in stock Luau UI piece (`panel_<primitive>@1`), while `primitive = "ui"` hosts custom scripted panels ([UI Pieces](../development/ui-pieces.md#panel-and-control-library-mapping)).
+The eight declarative panel primitives (`series`, `heatmap`, `points`, `histogram`, `table`, `image`, `text`, and `scene`) are frozen in `blueprint::kFrozenPanelPrimitives`, and Caliper adds no new declarative primitive. At runtime, each frozen primitive lowers to its built-in stock Luau UI piece (`panel_<primitive>@1`), while `primitive = "ui"` hosts custom scripted panels ([UI Pieces](../development/piece-interfaces.md#panel-and-control-library-mapping)).
 
 ## Scene Panel
 

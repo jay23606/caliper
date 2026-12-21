@@ -24,7 +24,7 @@ PANELS = ("draw_pad", "conv_layers", "pool_inspector", "dense_layers", "evidence
 # The class_bars module uses Sternbild. Dense Layer Response uses the
 # UiThemeTokens defaults in ui_vm.h for deep, accent and line.
 # Load the data file directly. The trace fixtures need no installed Caliper.
-_colors = runpy.run_path(str(Path(__file__).resolve().parents[2] / "python/caliper/_colors_gen.py"))
+_colors = runpy.run_path(str(Path(__file__).resolve().parents[2] / "sdk/python/caliper/_colors_gen.py"))
 THEME = _colors["THEME_TOKENS"]
 DENSE_DEEP, DENSE_ACCENT, DENSE_LINE = (14, 15, 16), (200, 148, 82), (204, 215, 220)
 SERIES = _colors["HOUSE_PIGMENTS"] + _colors["CATEGORICAL_PALETTE"]

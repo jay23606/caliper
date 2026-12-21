@@ -118,7 +118,7 @@ def main() -> int:
     assert len(idx) == len(cs), (len(idx), len(cs))
     table = [[f"{v:08x}", f"{lo:08x}", f"{hi:08x}", i] for (v, lo, hi), i in zip(cs, idx)]
     path = HERE / "lut_index.json"
-    path.write_text(json.dumps({"source": "map_f32_to_rgba8 (src/host/tensor_bridge.cpp)", "cases": table},
+    path.write_text(json.dumps({"source": "map_f32_to_rgba8 (src/runtime/tensor_bridge/tensor_bridge.cpp)", "cases": table},
                                separators=(",", ":")) + "\n")
     print(f"make_lut_index: {len(table)} cases into {path.relative_to(ROOT)}")
     return 0

@@ -15,7 +15,7 @@ flowchart LR
     app -->|view_tensor and show_*| core
 ```
 
-Your application owns its event loop and native window while `Core` manages the GPU renderer, ImGui context, crash guard, and view state. `Core` wraps a stable C ABI (`caliper/embed.h`, `caliper/live.h`, and `caliper/live_views.h`) with no C++ types in its signatures. As a result, the same shared library also works from Swift, Rust, or any language that can call C. See [Program Embedding](program-embedding.md), [Core Frame Loop](frame-loop.md), [Windowless Mode](windowless-mode.md), [Host Services](host-services.md), and [Caliper C++ View Part Reference](embedding-api.md) for the C interface directly.
+Your application owns its event loop and native window while `Core` manages the GPU renderer, ImGui context, crash guard, and view state. `Core` wraps a stable C ABI (`caliper/embed.h`, `caliper/live.h`, and `caliper/live_views.h`) with no C++ types in its signatures. As a result, the same shared library also works from Swift, Rust, or any language that can call C. See [Program Embedding](embedding.md), [Core Frame Loop](frame-loop.md), [Windowless Mode](windowless-mode.md), [Host Services](host-services.md), and [Caliper C++ View Part Reference](embedding-api.md) for the C interface directly.
 
 ## Core Lifecycle and Threads
 

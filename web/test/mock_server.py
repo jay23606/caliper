@@ -102,7 +102,7 @@ def encode_scene3(msg, *, minor: int):
 def scene(name: str) -> tuple[np.ndarray, np.ndarray]:
     """Fixed 3-D points for the embedding, and their labels. "clusters": eight
     classes in clusters at different depths, placed by golden-ratio sequences
-    (tests/test_live_views.cpp, cluster_scene, makes the same points). "depth":
+    (tests/interface/test_live_views.cpp, cluster_scene, makes the same points). "depth":
     eight anchors at the corners of [-1, 1]^3 (label 2), one point in front of
     the centre as the default camera sees it (label 1) and one behind it
     (label 3)."""
@@ -740,7 +740,7 @@ async def main():
     global W
     here = Path(__file__).resolve().parent
     ap = argparse.ArgumentParser()
-    ap.add_argument("--wire", required=True, help="path of python/caliper/_wire.py")
+    ap.add_argument("--wire", required=True, help="path of sdk/python/caliper/_wire.py")
     ap.add_argument("--port", type=int, default=0)
     ap.add_argument("--dist", default=str(here.parent / "dist"))
     ap.add_argument("--wasm", default=None, help="folder of the WebAssembly views' three files")

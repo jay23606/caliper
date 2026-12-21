@@ -113,5 +113,5 @@ TEST_CASE("instrument: initialize logs and frame is exception-safe") {
 ## Full Source
 
 ```cpp
---8<-- "sdk/include/caliper/caliper.hpp"
+--8<-- "sdk/instrument/include/caliper/caliper.hpp"
 ```

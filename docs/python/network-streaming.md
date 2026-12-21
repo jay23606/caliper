@@ -43,7 +43,7 @@ In a browser, each `<caliper-view>` element selects its renderer per view ([Rend
 
 ## Device-Side Reduction
 
-Training tensors can exceed what a viewer needs to draw. Under the default budget, a heatmap pools to at most 512 by 512 values, or 1 MiB ([Data Views](data-views.md)). For MPS, the network route reduces tensors on the device before it copies each snapshot into pinned host memory. For CUDA, `python/caliper/_convert.py` detaches tensors and copies them to the CPU before data views and wire encoding. It also copies same-device point labels to the CPU before wire encoding.
+Training tensors can exceed what a viewer needs to draw. Under the default budget, a heatmap pools to at most 512 by 512 values, or 1 MiB ([Data Views](data-views.md)). For MPS, the network route reduces tensors on the device before it copies each snapshot into pinned host memory. For CUDA, `sdk/python/caliper/_convert.py` detaches tensors and copies them to the CPU before data views and wire encoding. It also copies same-device point labels to the CPU before wire encoding.
 
 The producer computes tensor reductions. See the MPS measurements in [Platform and Memory](../development/platform-and-memory.md#live-streaming).
 

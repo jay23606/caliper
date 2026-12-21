@@ -7,8 +7,8 @@
 // (tensor_bridge.cpp) on the WebGPU renderer, as host_services.cpp does
 // natively; the embed v1.2 views (embed_views.cpp) reach it through
 // services_bridge().
-#include "host_services.h"
-#include "tensor_bridge.h"
+#include "runtime/instrument_host/host_services.h"
+#include "runtime/tensor_bridge/tensor_bridge.h"
 
 #include <memory>
 

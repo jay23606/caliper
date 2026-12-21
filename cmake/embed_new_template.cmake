@@ -1,4 +1,4 @@
-# Writes OUT, a C++ source that defines the four accessors in src/host/new_template.h
+# Writes OUT, a C++ source that defines the four accessors in src/cli/new_template.h
 # from examples/hello_world/: CMakeLists.txt, hello_world.caliper.toml, hello_world.cpp,
 # and tests/test_hello_world.cpp. Each file has its Hello World identifiers replaced
 # with template placeholders and is encoded as a hex unsigned char array so the host

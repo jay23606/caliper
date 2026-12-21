@@ -572,7 +572,7 @@ fn msl_of(m: &Module, name: *const c_char, stage: i32) -> Result<Vec<u8>, Failur
     Ok(sizes_layout(text, &m.resources)?.into_bytes())
 }
 
-// The struct _mslBufferSizes laid out as the host binds the sizes buffer (src/host/gfx/gfx.h,
+// The struct _mslBufferSizes laid out as the host binds the sizes buffer (src/compute/gfx/gfx.h,
 // decision 5): one uint for each storage buffer binding, in (group, binding) order. Naga gives
 // a member, size<global>, only to the globals that end in a runtime-sized array, in the order of
 // their declaration, thus a fixed-size storage binding before one of them, or a declaration out

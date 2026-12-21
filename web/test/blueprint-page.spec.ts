@@ -532,7 +532,7 @@ test.describe('WebGPU Instrument Page', () => {
   });
 
   test('the Grand Tour opens without app data on the shared canvas', async ({ page }) => {
-    const recorded = JSON.parse(fs.readFileSync(path.join(REPO, 'tests/draw_parity/session/grand_tour.json'), 'utf8')).result;
+    const recorded = JSON.parse(fs.readFileSync(path.join(REPO, 'tests/interface/draw_parity/session/grand_tour.json'), 'utf8')).result;
     const panels = recorded.frame.panels.map((p: Json) => panelData(p.panel, p.primitive, [], {
       sources: p.sources.map(({ step, ...source }: Json) => ({ ...source, state: 'unavailable' })),
     }));

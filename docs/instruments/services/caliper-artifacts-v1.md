@@ -4,11 +4,11 @@ Service id `caliper.artifacts.v1` is a content-addressed artifact store. It keep
 
 ## Calls
 
-<!-- c-api calls sdk/include/caliper/services/artifacts_v1.h -->
+<!-- c-api calls sdk/instrument/include/caliper/services/artifacts_v1.h -->
 
 ## Ids
 
-<!-- c-api ids sdk/include/caliper/services/artifacts_v1.h -->
+<!-- c-api ids sdk/instrument/include/caliper/services/artifacts_v1.h -->
 
 ## Semantics
 

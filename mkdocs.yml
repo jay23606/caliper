@@ -41,9 +41,9 @@ hooks:
 # A local `mkdocs serve` rebuilds when the registry, Caliper Py, C headers, or dependency manifests change.
 watch:
   - registry
-  - python/caliper
-  - sdk/include/caliper
-  - include/caliper
+  - sdk/python/caliper
+  - sdk/instrument/include/caliper
+  - sdk/c/include/caliper
   - pyproject.toml
   - .gitmodules
   - cmake/Dependencies.cmake

@@ -1,8 +1,8 @@
 # ImTerm wrapper — lives OUTSIDE the submodule to keep it pristine.
 # Upstream's CMakeLists only exposes the install-time include path
-# ($<INSTALL_INTERFACE:include/>), which doesn't help consumers using
+# ($<INSTALL_INTERFACE:sdk/c/include/>), which doesn't help consumers using
 # add_subdirectory. We declare a minimal INTERFACE target here that
-# points at the submodule's include/ at build time.
+# points at the submodule's sdk/c/include/ at build time.
 #
 # Parent build sets IMTERM_SRC_DIR to the submodule path.
 cmake_minimum_required(VERSION 3.18)

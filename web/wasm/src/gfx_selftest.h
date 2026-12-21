@@ -3,7 +3,7 @@
 // layer's asynchronous readback and compares each texel exactly with what the CPU expects.
 #pragma once
 
-#include "gfx/gfx.h"
+#include "compute/gfx/gfx.h"
 
 #include <cstdint>
 #include <string>

@@ -31,8 +31,8 @@
 // errors, the device errors other than the expected refusal.
 #include "gfx_selftest.h"
 
-#include "gfx/shaders/generated/programs_webgpu.h"
-#include "renderer/webgpu_backend.h"
+#include "gpu/shaders/generated/programs_webgpu.h"
+#include "compute/gfx/webgpu_backend.h"
 
 #include <cstdio>
 #include <cstring>

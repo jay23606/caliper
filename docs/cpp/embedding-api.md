@@ -2,9 +2,9 @@
 
 The Caliper C++ view part is the framework core. It holds the instrument loader, the service registry, the host-neutral services, `HostRenderer` (Metal or Vulkan), and the tensor bridge. Its code is the static library `libcaliper`. The `caliper-embed` package installs it as one shared library, `libcaliper_embed.dylib` on macOS and `caliper_embed.dll` on Windows. A small C interface (`caliper/embed.h`, `caliper/live.h`, and `caliper/live_views.h`) sits in front of the library with a stable C ABI and no C++ types in its signatures. Thus a host binary runs the instrument canvas inside a view it owns without linking ImGui, torch, or any renderer type. The same C interface also works from Swift, Rust, or any language that can call C.
 
-The `caliper` executable is the first embedder. The second is `examples/embed_host/`, an AppKit host with a Win32 counterpart and an offscreen mode, and this page mirrors it. A program outside this repository builds against the installed [`caliper-embed` package](#caliper-embed-package). Start with [Program Embedding](program-embedding.md), then see [Package Linking](linking.md), [Core Frame Loop](frame-loop.md), [Windowless Mode](windowless-mode.md), and [Host Services](host-services.md). For the C++17 RAII wrapper over this C interface (`Caliper::Embed`, `<caliper/embed.hpp>`), see [Embedded Views](embedded-views.md) and [Embed Component Calls](embed-calls.md).
+The `caliper` executable is the first embedder. The second is `examples/embed_host/`, an AppKit host with a Win32 counterpart and an offscreen mode, and this page mirrors it. A program outside this repository builds against the installed [`caliper-embed` package](#caliper-embed-package). Start with [Program Embedding](embedding.md), then see [Package Linking](linking.md), [Core Frame Loop](frame-loop.md), [Windowless Mode](windowless-mode.md), and [Host Services](host-services.md). For the C++17 RAII wrapper over this C interface (`Caliper::Embed`, `<caliper/embed.hpp>`), see [Embedded Views](embedded-views.md) and [Embed Component Calls](embed-calls.md).
 
-This page describes the Caliper C++ view part interface, not Instrument ABI. Instruments link Caliper SDK (`caliper::sdk`) and use [Instrument ABI](../instruments/instrument-contract.md) (`caliper/abi.h`) and [C++ Sugar](../instruments/cpp-sugar.md). The header `caliper/embed.h` sits on a separate include root, so an instrument cannot `#include <caliper/embed.h>`. If both packages share one prefix, the header remains reachable as `<caliper-embed/caliper/embed.h>` through the `include/` root of Caliper SDK. Install the two packages into separate prefixes for full separation.
+This page describes the Caliper C++ view part interface, not Instrument ABI. Instruments link Caliper SDK (`caliper::sdk`) and use [Instrument ABI](../instruments/instrument-contract.md) (`caliper/abi.h`) and [C++ Sugar](../instruments/cpp-sugar.md). The header `caliper/embed.h` sits on a separate include root, so an instrument cannot `#include <caliper/embed.h>`. If both packages share one prefix, the header remains reachable as `<caliper-embed/caliper/embed.h>` through the `sdk/c/include/` root of Caliper SDK. Install the two packages into separate prefixes for full separation.
 
 The Caliper C++ view part runs with Metal on Apple Silicon and with Vulkan and an `HWND` on Windows. `CALIPER_EMBED_API_VERSION` is 2, and the interface version is `2.0.0` (`CALIPER_EMBED_VERSION_MAJOR = 2`, `MINOR = 0`, `PATCH = 0`, as [Versions](#versions) explains).
 
@@ -42,17 +42,17 @@ caliper_core_shutdown(core);
 
 The lifecycle, instrument control and readback calls:
 
-<!-- c-api calls include/caliper/embed.h caliper_core_create caliper_core_shutdown caliper_core_attach_canvas caliper_core_frame caliper_core_event caliper_core_load_instrument caliper_core_unload_instrument caliper_core_read_pixels caliper_core_last_error -->
+<!-- c-api calls sdk/c/include/caliper/embed.h caliper_core_create caliper_core_shutdown caliper_core_attach_canvas caliper_core_frame caliper_core_event caliper_core_load_instrument caliper_core_unload_instrument caliper_core_read_pixels caliper_core_last_error -->
 
 The service call is in [Host Service Access](#host-service-access), the view calls are in [Built-In Tensor Views](#built-in-tensor-views) and the version call is in [Versions](#versions). The header `caliper/live_views.h` declares the typed live-view calls (`caliper_core_live_*`), described in [Typed Live Views](#typed-live-views).
 
 ### `embed.h` Types
 
-<!-- c-api types include/caliper/embed.h CaliperCore CaliperRenderer CaliperLogFn CaliperCrashFn CaliperCoreDesc CaliperCanvasMode CaliperCanvasDesc CaliperEventType CaliperInputEvent level=4 -->
+<!-- c-api types sdk/c/include/caliper/embed.h CaliperCore CaliperRenderer CaliperLogFn CaliperCrashFn CaliperCoreDesc CaliperCanvasMode CaliperCanvasDesc CaliperEventType CaliperInputEvent level=4 -->
 
 The modifier flags of `CaliperInputEvent.mods` are constants:
 
-<!-- c-api ids include/caliper/embed.h CALIPER_MOD_* -->
+<!-- c-api ids sdk/c/include/caliper/embed.h CALIPER_MOD_* -->
 
 ## Ownership
 
@@ -91,11 +91,11 @@ All calls except the any-thread services below belong to one thread, the one tha
 
 `embed.h` versions the interface in one encoding, `(major << 16) | (minor << 8) | patch`, which `CALIPER_EMBED_MAKE_VERSION` builds:
 
-<!-- c-api ids include/caliper/embed.h CALIPER_EMBED_API_VERSION CALIPER_EMBED_MAKE_VERSION CALIPER_EMBED_VERSION* -->
+<!-- c-api ids sdk/c/include/caliper/embed.h CALIPER_EMBED_API_VERSION CALIPER_EMBED_MAKE_VERSION CALIPER_EMBED_VERSION* -->
 
 The call `caliper_embed_api_version` returns the version of the loaded library:
 
-<!-- c-api calls include/caliper/embed.h caliper_embed_api_version -->
+<!-- c-api calls sdk/c/include/caliper/embed.h caliper_embed_api_version -->
 
 `CALIPER_EMBED_VERSION` is the version of the header that an embedder compiled against. `caliper_embed_api_version()` returns the version of the library that the process loaded, which is the `CALIPER_EMBED_VERSION` of the header the library was built from. An embedder runs on a library of the same major whose minor is at least the minor of the header:
 
@@ -111,7 +111,7 @@ The macros are integer constant expressions, so `#if` can test them. The call ne
 
 ## Host Service Access
 
-<!-- c-api calls include/caliper/embed.h caliper_core_get_service -->
+<!-- c-api calls sdk/c/include/caliper/embed.h caliper_core_get_service -->
 
 `caliper_core_get_service(core, id)` returns the same service table that an instrument receives from `CaliperHost.get_service` for that id. Examples are `"caliper.metrics.v1"`, `"caliper.jobs.v1"`, `"caliper.artifacts.v1"`, and `"caliper.data.v1"`. Cast the result to the matching struct from the `caliper/services` headers and call its function pointers as an instrument does. No renderer, torch, or ImGui type crosses the seam. The interchange uses Instrument ABI, `CaliperTensor`, and Arrow C streams. A C++ host can use the `caliper.hpp` sugar. The call returns `NULL` for an unknown id or a `NULL` core. The pointer is a process-static table, valid from create until shutdown.
 
@@ -136,11 +136,11 @@ The view section of `caliper/embed.h` lets a host hand the core a `CaliperTensor
 
 `CALIPER_EMBED_HAVE_VIEWS` is defined as 1, so a host can test for views at compile time.
 
-<!-- c-api calls include/caliper/embed.h caliper_core_view_* caliper_core_colormap_lut -->
+<!-- c-api calls sdk/c/include/caliper/embed.h caliper_core_view_* caliper_core_colormap_lut -->
 
-<!-- c-api types include/caliper/embed.h CaliperViewDesc -->
+<!-- c-api types sdk/c/include/caliper/embed.h CaliperViewDesc -->
 
-<!-- c-api ids include/caliper/embed.h CALIPER_VIEW_FLAG_* CALIPER_EMBED_HAVE_VIEWS -->
+<!-- c-api ids sdk/c/include/caliper/embed.h CALIPER_VIEW_FLAG_* CALIPER_EMBED_HAVE_VIEWS -->
 
 Windowed views are drawn in creation order and tiled left to right. The views of a live session take the cells of a grid instead (see [Caliper Viewer Attachment](../python/script-attachment.md)). A small tensor is magnified by a whole-number factor and sampled nearest, so cells stay cells. With `CALIPER_VIEWS_DEBUG=1`, or `views_debug` set on the core of a host, each window carries an info line (`WxH dtype device path updates=N last=ms`). `CALIPER_VIEW_FLAG_RAW` draws the texture 1:1 at canvas (0,0) with no window chrome. The byte-exact `read_pixels` tests compare this surface.
 
@@ -176,7 +176,7 @@ The texture is the own copy of the pixels in the view, and the core reads the so
 
 A different `vmin`, `vmax` or `colormap` on an existing f32 view re-pins the mapping of the bridge entry. The core then maps the new tensor into the **same** texture, and `creates` does not change. A different shape or dtype recreates the texture (`creates += 1`). The core builds the new texture before it releases the old one, so a failed recreate leaves the old view intact.
 
-<!-- c-api types include/caliper/embed.h CaliperViewInfo level=0 -->
+<!-- c-api types sdk/c/include/caliper/embed.h CaliperViewInfo level=0 -->
 
 ### Threading
 
@@ -188,11 +188,11 @@ The header `caliper/live_views.h` builds on this section. `caliper_core_live_app
 
 All typed live-view calls run on the frame thread, between frames and after `attach_canvas`. `caliper_core_shutdown` destroys the views.
 
-<!-- c-api calls include/caliper/live_views.h -->
+<!-- c-api calls sdk/c/include/caliper/live_views.h -->
 
-<!-- c-api types include/caliper/live_views.h level=4 -->
+<!-- c-api types sdk/c/include/caliper/live_views.h level=4 -->
 
-<!-- c-api ids include/caliper/live_views.h -->
+<!-- c-api ids sdk/c/include/caliper/live_views.h -->
 
 ## Live Session Attachment
 
@@ -227,21 +227,21 @@ A host whose window can be hidden must keep its frame timer running. macOS slows
 
 The listing calls work from any thread. The viewer calls run on the frame thread of a core with an attached canvas.
 
-<!-- c-api calls include/caliper/live.h caliper_live_data_root caliper_live_list_sessions* -->
+<!-- c-api calls sdk/c/include/caliper/live.h caliper_live_data_root caliper_live_list_sessions* -->
 
-<!-- c-api calls include/caliper/live.h caliper_core_live_* -->
+<!-- c-api calls sdk/c/include/caliper/live.h caliper_core_live_* -->
 
 The embedding library also exports the client and segment calls that a producer uses.
 
-<!-- c-api calls include/caliper/live.h caliper_live_last_error caliper_live_now_ns caliper_live_client_* caliper_live_segment_* -->
+<!-- c-api calls sdk/c/include/caliper/live.h caliper_live_last_error caliper_live_now_ns caliper_live_client_* caliper_live_segment_* -->
 
 ### Live Session Types
 
-<!-- c-api types include/caliper/live.h CaliperLiveSessionInfo CaliperLiveStatus CaliperLiveViewStatus CaliperLiveClientDesc CaliperLiveViewDesc CaliperLiveSegmentInfo CaliperLivePublish level=4 -->
+<!-- c-api types sdk/c/include/caliper/live.h CaliperLiveSessionInfo CaliperLiveStatus CaliperLiveViewStatus CaliperLiveClientDesc CaliperLiveViewDesc CaliperLiveSegmentInfo CaliperLivePublish level=4 -->
 
 The header defines these feature macros and client flags:
 
-<!-- c-api ids include/caliper/live.h CALIPER_EMBED_HAVE_* CALIPER_LIVE_CLIENT_* -->
+<!-- c-api ids sdk/c/include/caliper/live.h CALIPER_EMBED_HAVE_* CALIPER_LIVE_CLIENT_* -->
 
 ## `caliper-embed` Package
 

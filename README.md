@@ -116,7 +116,7 @@ uv pip install --python .venv/bin/python ".[examples]"
 
 Start `./cmake-build-release/caliper` in a second terminal. On Home, press `F4`, select `quickstart.py`, and press Enter to attach.
 
-The script allows two minutes to attach, the same wait as the [MNIST script in app mode](python/caliper/examples/mnist.py#L452). Training starts when you attach or when the wait ends. On Linux with CUDA or on a CPU-only machine, replace `"mps"` with `"cuda"` or `"cpu"` and call `caliper.serve()`. The views update when Caliper Py publishes new snapshots. See [Script Attachment](docs/python/script-attachment.md) and [Network Streaming](docs/python/network-streaming.md).
+The script allows two minutes to attach, the same wait as the [MNIST script in app mode](sdk/python/caliper/examples/mnist.py#L452). Training starts when you attach or when the wait ends. On Linux with CUDA or on a CPU-only machine, replace `"mps"` with `"cuda"` or `"cpu"` and call `caliper.serve()`. The views update when Caliper Py publishes new snapshots. See [Script Attachment](docs/python/script-attachment.md) and [Network Streaming](docs/python/network-streaming.md).
 
 ## Examples
 
@@ -225,7 +225,7 @@ Caliper has one interface for each way to use it. Each name links to its documen
 | [Caliper Py](docs/python/index.md) | Stream from Python scripts and notebooks, and show live views in Jupyter |
 | [Caliper C++](docs/cpp/index.md) | Stream from C++ programs and show Caliper's views in them. Its C interface also works from other languages. |
 | [Caliper JS](docs/web/index.md) | Caliper's live views in your web page |
-| [Caliper AI](docs/agents/widget-agent.md) | The agent in Caliper App's side chat that builds instruments |
+| [Caliper AI](docs/agents/inline-chat.md) | The agent in Caliper App's side chat that builds instruments |
 | [Caliper MCP](docs/agents/mcp-server.md) | Lets external agents such as Claude Code and Codex drive Caliper App |
 | [Caliper API](docs/agents/http-api.md) | Caliper App's local HTTP interface |
 | [Caliper Net](docs/reference/wire-protocol.md) | The WebSocket protocol that carries live views, selections and run controls |

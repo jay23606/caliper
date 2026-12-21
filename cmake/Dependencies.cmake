@@ -10,7 +10,7 @@
 #   3. CMake-based libraries (add_subdirectory)
 #   4. Instrument-only LibTorch (CALIPER_TORCH_DIR override or shared cache)
 #
-# Standalone sub-builds (src/builder, python/netio, web/wasm) and
+# Standalone sub-builds (src/core, sdk/python/netio, web/wasm) and
 # cmake/SternbildTokens.cmake include this file with
 # CALIPER_DEPENDENCIES_DECLARATIONS_ONLY=ON and call the caliper_fetch_*()
 # functions they need.
@@ -469,10 +469,10 @@ set(IGFD_INSTALL OFF CACHE BOOL "" FORCE)
 add_subdirectory(${THIRD_PARTY_DIR}/ImGuiFileDialog EXCLUDE_FROM_ALL)
 target_link_libraries(ImGuiFileDialog PUBLIC imgui)
 set_target_properties(ImGuiFileDialog PROPERTIES POSITION_INDEPENDENT_CODE ON)
-# Caliper's words for the dialog (src/host/ui/file_dialog_config.h) in place of
+# Caliper's words for the dialog (src/runtime/ui/file_dialog_config.h) in place of
 # the library's ImGuiFileDialogConfig.h; labels only, so the library's types and
 # the UI-stack hash stay as they are.
-target_include_directories(ImGuiFileDialog PUBLIC ${CMAKE_SOURCE_DIR}/src/host/ui)
+target_include_directories(ImGuiFileDialog PUBLIC ${CMAKE_SOURCE_DIR}/src/runtime/ui)
 target_compile_definitions(ImGuiFileDialog PUBLIC CUSTOM_IMGUIFILEDIALOG_CONFIG="file_dialog_config.h")
 list(APPEND CALIPER_DEPENDENCY_LIBS ImGuiFileDialog)
 message(STATUS "    ✓ ImGuiFileDialog configured")
@@ -577,7 +577,7 @@ endif()
 # CALIPER_WITH_TORCH=OFF the whole category is skipped (no download, no
 # find_package(Torch)) and TORCH_LIBRARIES stays empty.
 #
-# Single version pin (checked against registry/versions.toml by scripts/registry.py).
+# Single version pin (checked against registry/versions.toml by tools/registry.py).
 set(PYTORCH_VERSION "2.5.1")
 
 # Cache variables for LibTorch resolution (each also reads its environment

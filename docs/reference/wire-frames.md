@@ -35,7 +35,7 @@ The metadata is one JSON object (RFC 8259) in UTF-8. It is at least 2 bytes long
 
 Integers are exact in every implementation up to 2<sup>53</sup>. The only field that can exceed that is `stamp_ns`, a monotonic clock in nanoseconds. A JavaScript reader then loses a few nanoseconds of it, which only affects the display of latency.
 
-A receiver accepts keys in any order and any whitespace. The Python frame encoder (`python/caliper/_wire_frame.py`, re-exported by `python/caliper/_wire.py`) and golden frames write canonical JSON: no whitespace, sorted keys, and raw UTF-8. The C++ codec (`src/host/net/wire.cpp` and companion `wire_*.cpp` files) and TypeScript codec (`web/src/protocol/frame.ts`, re-exported by `web/src/protocol/codec.ts`) need not match byte for byte on key order.
+A receiver accepts keys in any order and any whitespace. The Python frame encoder (`sdk/python/caliper/_wire_frame.py`, re-exported by `sdk/python/caliper/_wire.py`) and golden frames write canonical JSON: no whitespace, sorted keys, and raw UTF-8. The C++ codec (`src/protocol/net/wire.cpp` and companion `wire_*.cpp` files) and TypeScript codec (`web/src/protocol/frame.ts`, re-exported by `web/src/protocol/codec.ts`) need not match byte for byte on key order.
 
 ### Sections
 
@@ -82,7 +82,7 @@ A receiver applies these checks in this order, so every implementation rejects a
 
 ## Worked Example
 
-This is the golden frame `tests/fixtures/wire_v3/series.bin`. It holds three values of the series `loss` for subscription 3: 2.5, 1.25 and 0.75. They are the first three values ever appended. The frame comes from a 3.0 sender, so its minor version is 0. A 3.1 sender writes 1 there, and 3.2 golden frames in `tests/fixtures/wire_v3/v3_2` write 2 ([Caliper Net 3.2](wire-protocol-3-2.md#golden-frames)).
+This is the golden frame `tests/support/fixtures/wire_v3/series.bin`. It holds three values of the series `loss` for subscription 3: 2.5, 1.25 and 0.75. They are the first three values ever appended. The frame comes from a 3.0 sender, so its minor version is 0. A 3.1 sender writes 1 there, and 3.2 golden frames in `tests/support/fixtures/wire_v3/v3_2` write 2 ([Caliper Net 3.2](wire-protocol-3-2.md#golden-frames)).
 
 ```text
 0000  43 41 4c 57 03 00 00 00 31 00 00 00 a4 00 00 00

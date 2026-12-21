@@ -25,7 +25,7 @@ concurrency:
 
 # libtorch is resolved by cmake/Dependencies.cmake at configure time into the
 # shared cache (~/.cache/caliper/libtorch) when TorchConfig.cmake is absent.
-# LIBTORCH_VERSION matches registry/versions.toml (checked by scripts/registry.py)
+# LIBTORCH_VERSION matches registry/versions.toml (checked by tools/registry.py)
 # so a version bump misses stale archives instead of reusing them.
 #
 # Each build restores one local sccache archive from main. The compiler, flags and
@@ -77,7 +77,7 @@ jobs:
   #   - agent group:        builder_agent_py (merge lane), then the browser fixtures and the browser module
   #                         build and the browser layout checks in the merge lane. The nightly lane
   #                         runs the app-versus-browser pixel comparisons.
-  #   - Python group:       Python extension build, parallel pytest over python/tests, MNIST example,
+  #   - Python group:       Python extension build, parallel pytest over sdk/python/tests, MNIST example,
   #                         interpretation checks, and the acceptance suites (merge lane only).
   # After the build step, every group runs also when a check of another group failed, as the three jobs
   # did. A group that depends on an earlier step of its own (the Python modules, the browser fixtures)
@@ -127,7 +127,7 @@ jobs:
       # (CALIPER_WGSL_FROM_SOURCE=ON below), so the programs of the GPU programs tests compile and run.
       # The hosted macOS image carries a Rust toolchain; nothing is installed or pinned here. Cargo's
       # registry and the crate's target folder are cached by the hash of the crate's lock file.
-      # Agent sidecar tests and tests/draw_parity/serve_fixture.py need no torch or
+      # Agent sidecar tests and tests/support/draw_parity/serve_fixture.py need no torch or
       # interpretability stack, so this lightweight environment installs in seconds. It is a second environment beside the full one:
       # builder_agent_py and the nightly parity checks run on it, as they did in the job macos-agent-parity,
       # which proves that the agent needs no heavy packages.
@@ -203,7 +203,7 @@ jobs:
       # Every binary must say macOS 14.0 as its minimum (cmake/CaliperMacOSTarget.cmake).
       - if: ${{ !cancelled() && steps.build.outcome == 'success' && (!inputs.nightly) }}
         run: >-
-          python3 scripts/check_macos_min.py 14.0
+          python3 tools/check_macos_min.py 14.0
           cmake-build-release/caliper cmake-build-release/caliper-viewer
           cmake-build-release/libcaliper_embed.dylib
           cmake-build-release/cpp/libcaliper_cpp.dylib
@@ -235,7 +235,7 @@ jobs:
       # Install the SDK and build hello_world and the MNIST instrument against it
       # in their own build folders, as a developer outside this repository would.
       - if: ${{ !cancelled() && steps.build.outcome == 'success' && (!inputs.nightly) }}
-        run: scripts/build_instruments_against_sdk.sh cmake-build-release "$RUNNER_TEMP/instruments"
+        run: tools/build_instruments_against_sdk.sh cmake-build-release "$RUNNER_TEMP/instruments"
         env:
           CMAKE_GENERATOR: Ninja
           CMAKE_C_COMPILER_LAUNCHER: sccache
@@ -261,7 +261,7 @@ jobs:
       # examples/embed_host that the install tests built.
       - if: ${{ !cancelled() && steps.build.outcome == 'success' && (!inputs.nightly) }}
         run: >-
-          python3 scripts/check_macos_min.py 14.0
+          python3 tools/check_macos_min.py 14.0
           "$RUNNER_TEMP"/instruments/build/*/instruments/*.dylib
           "$RUNNER_TEMP/starter-check-build/instruments/libstarter_check.dylib"
           "$RUNNER_TEMP/sdk-probe/hello_world-build/instruments/libhello_world.dylib"
@@ -286,7 +286,7 @@ jobs:
         run: >-
           "$RUNNER_TEMP/agent-py/bin/python" -I -c
           "import numpy, pydantic_ai, anthropic, openai, pytest, acp.schema, xdist"
-      # The caliper-agent pytest suite (src/builder/agent/tests/), including conformance and ACP
+      # The caliper-agent pytest suite (src/agent/sidecar/tests/), including conformance and ACP
       # schema validation. A skip here means CI did not select the agent Python.
       # With pytest-xdist installed above, CMake wires -n auto --dist worksteal into builder_agent_py.
       - name: Builder agent Python tests
@@ -305,7 +305,7 @@ jobs:
           name: macos-agent-ctest-log
           path: cmake-build-release/Testing/Temporary/LastTest.log
           if-no-files-found: ignore
-      # The Python group. The native sender and the three extension modules go into python/caliper here,
+      # The Python group. The native sender and the three extension modules go into sdk/python/caliper here,
       # after the C++ tests and builder_agent_py ran without them, as they did in separate jobs.
       - if: ${{ !cancelled() && steps.build.outcome == 'success' && !inputs.nightly }}
         name: Build the native sender
@@ -313,14 +313,14 @@ jobs:
         env:
           CMAKE_CXX_COMPILER_LAUNCHER: sccache
         run: |
-          "$RUNNER_TEMP/acceptance-py/bin/python" scripts/build_netio.py
+          "$RUNNER_TEMP/acceptance-py/bin/python" tools/build_netio.py
           sccache --show-stats || true
           PYTHONPATH=python "$RUNNER_TEMP/acceptance-py/bin/python" -c "import torch, torchvision, circuit_tracer, transformer_lens, sae_lens, pydantic_ai, anthropic, openai, acp.schema, pyarrow.parquet, anywidget, yaml, xdist, caliper, caliper._netio, caliper.agent; print('Test Python ready, torch', torch.__version__)"
       # Build the Python extension modules (_producer, _native and _live) in a second folder with
       # CALIPER_WITH_TORCH=OFF so they carry no LibTorch alongside Python's own torch. That folder
       # reuses the WGSL compiler library from cmake-build-release, keeps CALIPER_WITH_BUILDER=ON for
-      # the producer sandbox, and copies all three extensions into python/caliper beside caliper._netio.
-      # _native and _live allow test_import.py, test_live_session.py (CPU tests) and test_routing.py
+      # the producer sandbox, and copies all three extensions into sdk/python/caliper beside caliper._netio.
+      # _native and _live allow test_import.py, test_live_run.py (CPU tests) and test_routing.py
       # to run in CI alongside the GPU programs acceptance tests.
       - if: ${{ !cancelled() && steps.build.outcome == 'success' && !inputs.nightly && steps.netio.outcome == 'success' }}
         name: Build and place the Python modules
@@ -340,7 +340,7 @@ jobs:
               echo "::error::The build made no caliper.${mod} module"
               exit 1
             fi
-            cp "$built" python/caliper/
+            cp "$built" sdk/python/caliper/
           done
           PYTHONPATH=python "$RUNNER_TEMP/acceptance-py/bin/python" -c "import caliper._producer, caliper._native, caliper._live; print('Python modules ready')"
       # Both presets write to this archive, so a failed build of either leaves it incomplete.
@@ -371,8 +371,8 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: '26'
-      # Run all python/tests/ suites (rather than an allowlist, so newly added suites run automatically).
-      # Every marker excluded below names the suites/cases in python/tests/conftest.py that cannot run
+      # Run all sdk/python/tests/ suites (rather than an allowlist, so newly added suites run automatically).
+      # Every marker excluded below names the suites/cases in sdk/python/tests/conftest.py that cannot run
       # on a GPU-less hosted macos-15 runner:
       #   - gpu: offscreen Metal canvas suites (test_image_rgba.py, test_kinds_offscreen.py,
       #     test_ramp_reference.py, test_show_cpu.py, test_show_mps.py, test_window_transport.py),
@@ -384,7 +384,7 @@ jobs:
       #     (requires JupyterLab, ipykernel, Python Playwright Chromium, and WebGPU Metal mode; browser
       #     views and WebAssembly rendering are covered on SwiftShader and Canvas 2D in web.yml).
       # Within the remaining 35 suites, individual MPS device cases, the 2 Metal viewer cases of
-      # test_live_session.py, test_assets.py::test_the_package_ships_the_wasm_views (enforced in web.yml),
+      # test_live_run.py, test_assets.py::test_the_package_ships_the_wasm_views (enforced in web.yml),
       # and the CALIPER_WATCH_TIMING benchmark in test_watch.py skip with explicit reasons on a GPU-less runner.
       - if: ${{ !cancelled() && steps.build.outcome == 'success' && !inputs.nightly && steps.pymods.outcome == 'success' }}
         name: Python tests of Caliper Py
@@ -400,9 +400,9 @@ jobs:
           set -euo pipefail
           "$RUNNER_TEMP/acceptance-py/bin/python" -m pytest -q -rs -p no:cacheprovider \
             -n auto --dist worksteal \
-            python/tests -m "not gpu and not window and not notebook and not timing and not serial" --strict-markers
+            sdk/python/tests -m "not gpu and not window and not notebook and not timing and not serial" --strict-markers
           "$RUNNER_TEMP/acceptance-py/bin/python" -m pytest -q -rs -p no:cacheprovider \
-            python/tests -m "serial and not gpu and not window and not notebook and not timing" --strict-markers
+            sdk/python/tests -m "serial and not gpu and not window and not notebook and not timing" --strict-markers
       # Canonical MNIST example check: run --mode none for 20 steps (fewer than the published 14 epochs
       # for CI speed on a GPU-less hosted runner) and check that the printed result is finite and
       # improves over 10-class uniform random chance (loss < ln(10), accuracy > 10%).
@@ -448,7 +448,7 @@ jobs:
           PYTHONPATH: python
         run: |
           "$RUNNER_TEMP/acceptance-py/bin/python" -c "import caliper._netio"
-          "$RUNNER_TEMP/acceptance-py/bin/python" -m pytest -q -p no:cacheprovider tests/interp/test_native_capability.py
+          "$RUNNER_TEMP/acceptance-py/bin/python" -m pytest -q -p no:cacheprovider tests/commands/interp/test_native_capability.py
       - if: ${{ !cancelled() && steps.build.outcome == 'success' && !inputs.nightly && steps.pymods.outcome == 'success' }}
         name: Interpretation Command Sidecar
         env:
@@ -468,7 +468,7 @@ jobs:
           mkdir -p "$TMPDIR" "$CALIPER_DATA_DIR"
           test -x "$CALIPER_INTERPRET_HOST"
           test -x "$CALIPER_MCP_EXE"
-          "$RUNNER_TEMP/acceptance-py/bin/python" -m pytest -q -p no:cacheprovider tests/interp/test_command_sidecar.py
+          "$RUNNER_TEMP/acceptance-py/bin/python" -m pytest -q -p no:cacheprovider tests/commands/interp/test_command_sidecar.py
       # The instrument acceptance test on its own, so that its result is visible. A skip because the runner has
       # no Metal or MPS device is accepted and logged as a notice. A skip because torch or the native network
       # sender is missing is a setup error, and so is any other outcome that is neither a pass nor a GPU skip.
@@ -536,7 +536,7 @@ jobs:
           fi
       # The instrument building acceptance test on its own. It uses both build folders of this job: the app
       # and caliper-mcp of cmake-build-release, and caliper._producer, which cmake-build-python builds with
-      # the compiler library of cmake-build-release and the step above copies into python/caliper beside
+      # the compiler library of cmake-build-release and the step above copies into sdk/python/caliper beside
       # caliper._netio, because the surface operator runs as a program in the training script. A skip
       # because the runner has no Metal or MPS device is accepted and logged as a notice. Any other skip
       # (a program that is not built, or a missing torch, sender or producer module) is a setup error, and
@@ -757,7 +757,7 @@ jobs:
         with:
           node-version: '26'
       # The pixel comparison of programmable graphics: the app's draw runtime on Metal and the browser
-      # module's on WebGPU draw the same fixture of pieces (tests/draw_parity/), and
+      # module's on WebGPU draw the same fixture of pieces (tests/interface/draw_parity/), and
       # web/test/draw_parity.spec.ts compares the color and ID targets under the color rule of
       # web/test/color.ts.
       # The app's side writes the fixture and, with a Metal device, its pictures. Then
@@ -767,7 +767,7 @@ jobs:
       # This runner draws on Metal, so an exit 77 of any tool (no Metal device) is an error, as is
       # any other failure. With CALIPER_REQUIRE_PARITY_APP=1 a browser test fails where it would skip
       # its comparison for a missing app side, fixture or module. The browser also draws the fixture
-      # over a live connection from tests/draw_parity/serve_fixture.py, with the Python above. Use the
+      # over a live connection from tests/support/draw_parity/serve_fixture.py, with the Python above. Use the
       # exact PR module if it is ready and valid. Otherwise build it with the pinned Emscripten.
       # Both paths put the module outside the checkout before any browser runs.
       - if: ${{ !cancelled() && steps.build.outcome == 'success' }}
@@ -853,7 +853,7 @@ jobs:
             "$HOME/emsdk/emsdk" install "$EMSCRIPTEN_VERSION"
             "$HOME/emsdk/emsdk" activate "$EMSCRIPTEN_VERSION"
             rm -rf "$RUNNER_TEMP/draw-parity-views"
-            EMSDK="$HOME/emsdk" python3 scripts/build_wasm.py --build-dir "$RUNNER_TEMP/draw-parity-wasm" \
+            EMSDK="$HOME/emsdk" python3 tools/build_wasm.py --build-dir "$RUNNER_TEMP/draw-parity-wasm" \
               --out "$RUNNER_TEMP/draw-parity-views"
           fi
           cd web
@@ -877,7 +877,7 @@ jobs:
           cp "$RUNNER_TEMP/draw-parity-views"/caliper-views-loader.js \
              "$RUNNER_TEMP/draw-parity-views"/caliper-views.js \
              "$RUNNER_TEMP/draw-parity-views"/caliper-views.wasm \
-             python/caliper/_web/
+             sdk/python/caliper/_web/
           for suite in caliper_dashboard_viewer_acceptance caliper_browser_session_acceptance; do
             log="$RUNNER_TEMP/$suite.log"
             CALIPER_MNIST_DATA_DIR="$HOME/.cache/caliper/mnist" \
@@ -1051,7 +1051,7 @@ jobs:
       # never as passed. The job's result does not change.
       - if: always()
         name: CTest summary
-        run: python3 scripts/ctest_summary.py "$RUNNER_TEMP/ctest-junit"
+        run: python3 tools/ctest_summary.py "$RUNNER_TEMP/ctest-junit"
       - if: ${{ always() && steps.sccache.outcome == 'success' }}
         run: sccache --show-stats
       - if: ${{ success() }}
@@ -1128,7 +1128,7 @@ jobs:
       - uses: ./.github/actions/main-cache
         with:
           path: ~/.cache/uv
-          key: uv-package-macos-arm64-torch${{ env.ACCEPTANCE_TORCH_VERSION }}-${{ hashFiles('pyproject.toml', 'src/builder/agent/requirements.lock') }}
+          key: uv-package-macos-arm64-torch${{ env.ACCEPTANCE_TORCH_VERSION }}-${{ hashFiles('pyproject.toml', 'src/agent/sidecar/requirements.lock') }}
           restore-keys: |
             uv-package-macos-arm64-torch${{ env.ACCEPTANCE_TORCH_VERSION }}-
             uv-acceptance-macos-arm64-interp-agent-torch${{ env.ACCEPTANCE_TORCH_VERSION }}-
@@ -1142,7 +1142,7 @@ jobs:
         with:
           node-version: '26'
       - name: Build WebAssembly views
-        run: python3 scripts/build_wasm.py
+        run: python3 tools/build_wasm.py
       - name: Package macOS release artifacts
         id: build
         env:
@@ -1154,7 +1154,7 @@ jobs:
             -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
             -DCMAKE_OBJC_COMPILER_LAUNCHER=sccache -DCMAKE_OBJCXX_COMPILER_LAUNCHER=sccache
         run: |
-          python3 scripts/package_macos.py \
+          python3 tools/package_macos.py \
             --out-dir "$RUNNER_TEMP/dist" \
             --work-dir "$RUNNER_TEMP/pkg-build"
       # The package build produces the objects. The install check only tests the package.
@@ -1167,7 +1167,7 @@ jobs:
         with: *compiler-archive
       - name: Clean-prefix packaged acceptance check
         run: |
-          python3 scripts/acceptance_packaged_install.py \
+          python3 tests/install/acceptance_packaged_install.py \
             --dist-dir "$RUNNER_TEMP/dist" \
             --work-dir "$RUNNER_TEMP/accept" \
             --mnist-data-dir "$HOME/.cache/caliper/mnist"
@@ -1278,7 +1278,7 @@ jobs:
       # Build hello_world and the MNIST instrument against the installed SDK, as on macOS.
       - if: ${{ !inputs.nightly && runner.os == 'Windows' }}
         run: >-
-          scripts/build_instruments_against_sdk.sh cmake-build-release
+          tools/build_instruments_against_sdk.sh cmake-build-release
           "$(cygpath -m "$RUNNER_TEMP")/instruments"
         env:
           CMAKE_GENERATOR: Ninja
@@ -1316,7 +1316,7 @@ jobs:
         with: *compiler-archive
       - if: ${{ always() && runner.os == 'Windows' }}
         name: CTest summary
-        run: python scripts/ctest_summary.py "$(cygpath -m "$RUNNER_TEMP")/ctest-junit"
+        run: python tools/ctest_summary.py "$(cygpath -m "$RUNNER_TEMP")/ctest-junit"
       - if: ${{ always() && runner.os == 'Windows' }}
         run: sccache --show-stats
       - if: ${{ success() && runner.os == 'Windows' }}

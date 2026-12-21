@@ -83,7 +83,7 @@ from caliper._env_gen import (  # noqa: E402
 # Named bounds from existing acceptance suites and demo manifests (examples/mnist/demo.toml --steps 400).
 SKIP_CODE = 77                  # tests/CMakeLists.txt SKIP_RETURN_CODE 77
 SUITE_LIMIT_S = 240.0           # tests/acceptance/class_separation_instrument.py --limit-s 240
-APP_SHUTDOWN_WAIT_S = 20.0      # tests/test_api.cpp p.wait(20000) and tests/acceptance/m17_demo.py
+APP_SHUTDOWN_WAIT_S = 20.0      # src/app/api/tests/test_api.cpp p.wait(20000) and tests/acceptance/m17_demo.py
 CHILD_EXIT_WAIT_S = 10.0        # tests/acceptance/class_separation_instrument.py post-shutdown child reap
 DEMO_STEPS = 400                # examples/mnist/demo.toml --steps 400
 
@@ -231,7 +231,7 @@ def drive(args: argparse.Namespace) -> dict:
     if args.browser:
         if not shutil.which("node") or not (ROOT / "web/node_modules/@playwright/test").exists():
             raise Skip("the browser session requires Node and the web Playwright dependencies")
-        sys.path.insert(0, str(ROOT / "tests/programmable_graphics"))
+        sys.path.insert(0, str(ROOT / "tests/acceptance/programmable_graphics"))
         import viewer_driver as viewer
 
     for rel in (

@@ -1,12 +1,12 @@
 // net_source.cpp: the browser's Source over wire protocol v3 (net_source.h).
 #include "net_source.h"
 
-#include "live/live_series_ring.h"
-#include "live/scene_queue.h"
+#include "runtime/live/live_series_ring.h"
+#include "runtime/live/scene_queue.h"
 
 #include "caliper/live.h"       // CALIPER_LIVE_KIND_*, CALIPER_LIVE_SNAP_*
 #include "caliper/live_net.h"
-#include "net/wire.h"
+#include "protocol/net/wire.h"
 
 #include <emscripten/emscripten.h>
 #include <emscripten/websocket.h>

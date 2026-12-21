@@ -58,16 +58,16 @@ With the side chat, you pay for your external agent as you already do. Caliper a
 
 Caliper AI bills each hosted request to your provider account by token usage. Each widget request stays small because the app supplies the target context up front, and the agent finishes in one or two rounds.
 
-For Claude, create a key in the Claude Console. The app stores the key in the macOS Keychain, shows only whether a key is set, and provides a control to remove it. The app passes the key only in the agent environment at startup. The key never appears in a file, log, journal, or command line. [Caliper AI Setup](widget-agent-setup.md) lists the steps.
+For Claude, create a key in the Claude Console. The app stores the key in the macOS Keychain, shows only whether a key is set, and provides a control to remove it. The app passes the key only in the agent environment at startup. The key never appears in a file, log, journal, or command line. [Caliper AI Setup](inline-chat-setup.md) lists the steps.
 
 ## Local Operation
 
 Both roles can use a local model on your own machine. Local operation costs nothing per request, but your computer performs the inference.
 
 - **Side chat:** Runs any ACP agent with any model that the agent supports, local models included. The app needs no extra setup. One example is opencode with a model from Ollama.
-- **Caliper AI:** Offers presets for Ollama and LM Studio without a key in its settings. A model must support tool calls to drive the app, and **Probe** checks both tool calls and image input. [Caliper AI Conformance](widget-agent-conformance.md) lists model results on the test tasks.
+- **Caliper AI:** Offers presets for Ollama and LM Studio without a key in its settings. A model must support tool calls to drive the app, and **Probe** checks both tool calls and image input. [Caliper AI Conformance](inline-chat-conformance.md) lists model results on the test tasks.
 
-A local model shares hardware with everything else on your computer. On a Mac, it shares the GPU and memory with a training run that streams into the app, and both slow down. The Caliper AI settings and the ⌘K prompt show Shared GPU while a live run attaches. The side chat header shows the same tag after you mark the chat agent with **Local model** in the agent picker. Because the app cannot detect where an external agent's model runs, [GPU Sharing](widget-agent-setup.md#gpu-sharing) gives advice for that case.
+A local model shares hardware with everything else on your computer. On a Mac, it shares the GPU and memory with a training run that streams into the app, and both slow down. The Caliper AI settings and the ⌘K prompt show Shared GPU while a live run attaches. The side chat header shows the same tag after you mark the chat agent with **Local model** in the agent picker. Because the app cannot detect where an external agent's model runs, [GPU Sharing](inline-chat-setup.md#gpu-sharing) gives advice for that case.
 
 ## Privacy
 

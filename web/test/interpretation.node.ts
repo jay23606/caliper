@@ -6,7 +6,7 @@ import test from 'node:test';
 import { canonicalJson, decode, decodeFrame, encode, encodeFrame, HEADER_BYTES, MessageError } from '../src/protocol/codec.js';
 import { CAP, INTERPRET_LIMITS, MSG, type InterpretationRequest, type Message } from '../src/protocol/messages.js';
 
-const fixtures = process.env.CALIPER_WIRE_FIXTURES ?? fileURLToPath(new URL('../../tests/fixtures/wire_v3/', import.meta.url));
+const fixtures = process.env.CALIPER_WIRE_FIXTURES ?? fileURLToPath(new URL('../../tests/support/fixtures/wire_v3/', import.meta.url));
 const plain = (value: unknown) => JSON.parse(JSON.stringify(value));
 const request = (method: string, params: unknown = {}, extra = {}) => ({
   request_id: 1, op: 'interpret', interpretation: { version: 1, method, params, ...extra },

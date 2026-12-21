@@ -7,8 +7,8 @@ This folder builds the Caliper view layer and blueprint runtime for the browser.
 | Path | What it is |
 |---|---|
 | `CMakeLists.txt` | The Emscripten project: the view-layer library `caliper_view_layer` and the module `caliper-views` |
-| `emscripten-version.txt` | The Emscripten release the module is built with, in CI and by `scripts/build_wasm.py` |
-| `src/main.cpp` | The canvas, ImGui and ImPlot contexts, renderer, and hosted core |
+| `emscripten-version.txt` | The Emscripten release the module is built with, in CI and by `tools/build_wasm.py` |
+| `src/app/main.cpp` | The canvas, ImGui and ImPlot contexts, renderer, and hosted core |
 | `src/page_runtime.*` | The instrument page runtime and its session mirror |
 | `src/net_source.*` | The viewer side of Caliper Net wire protocol v3 on the browser's WebSocket, as a `caliper_live::Source` |
 | `src/source_poll.*` | The per-frame poll of a `Source` into the live views, in the order `live_core.cpp` uses for shared memory |
@@ -20,7 +20,7 @@ This folder builds the Caliper view layer and blueprint runtime for the browser.
 | `src/scene_parity.*` | The browser's side of the scene comparison with the app: the scene fixtures drawn by the scene view with the library pieces ([Checking](#checking)) |
 | `caliper-views-loader.js` | The loader: `mountCaliperViews(container, options)`, an ES module with no dependencies |
 | `demo.html` | A page that loads the module onto one canvas and connects it to a stream named in its URL |
-| `test/stream_server.py` | A synthetic producer: one session with a heatmap, a series, a histogram and an image, served over Caliper Net wire protocol v3 with `python/caliper/_wire.py` |
+| `test/stream_server.py` | A synthetic producer: one session with a heatmap, a series, a histogram and an image, served over Caliper Net wire protocol v3 with `sdk/python/caliper/_wire.py` |
 | `test/scene.mjs`, `test/scene_server.py` | The headless check of a scene (the Caliper Net wire protocol 3.2 draft): a script logs demo 0's kind of scene through `caliper.serve()`, and the viewer page draws it in headless Chromium |
 | `test/check.mjs` | The headless check of one page (Playwright, headless Chromium only) |
 | `test/multi.mjs`, `test/pages/multi.html` | The headless check of several mounts on one page through the loader |
@@ -32,21 +32,21 @@ The module compiles the native app's view code unchanged, so the views in the br
 
 | Native files | In the module |
 |---|---|
-| `src/host/live/live_views.cpp`, `live_views_draw.cpp` | Compiled unchanged. The non-Apple block of `live_views.cpp` stands in for `live_views_metal.mm` |
-| `src/host/live/live_scene.cpp`, `live_views_scene.cpp`, `src/host/scene/*.cpp` | Compiled unchanged: the scene view and the scene core it draws through |
-| `src/host/draw/scene_pieces.cpp` | Compiled unchanged: the converter of each scene batch into a program of a library piece, with which the scene view draws its shapes, as in the app |
-| `src/builder/blueprint/toml_form.cpp` and the blueprint sources it needs | Compiled unchanged, with toml++: the reader of the library pieces' manifests, which the converter calls |
-| `src/host/live/live_unsupported.cpp` | Compiled: the stand-in for the shared-memory attach of `live_core.cpp` and `live_attach.cpp` |
-| `src/host/embed/embed_views.cpp` | Compiled unchanged: the embed v1.2 views and the hosted core (`caliper_core_create_hosted`, `caliper_core_hosted_frame`), split out of `embed_core.cpp` |
-| `src/host/tensor_bridge.cpp` | Compiled unchanged. The heatmap and image views keep the bridge, which colormaps through the renderer's `tex_update_mapped_from_host` when the renderer offers it, as the WebGPU renderer does; native renderers keep the default `false` |
-| `src/host/net/wire.cpp`, `json.cpp` | Compiled unchanged into `caliper_wire`, the codec of Caliper Net wire protocol v3 that the native source and the hub use too |
-| `src/host/ui/sternbild_fonts.cpp`, `sternbild_theme.cpp` | Compiled unchanged: the app's faces and style |
-| `src/host/host_services.cpp` | Replaced by `src/web_services.cpp`, which provides the three functions the views use (`services_set_renderer`, `services_renderer`, `services_bridge`); the real file pulls in DuckDB, the stores and the job system |
+| `src/runtime/live/live_views.cpp`, `live_views_draw.cpp` | Compiled unchanged. The non-Apple block of `live_views.cpp` stands in for `live_views_metal.mm` |
+| `src/runtime/live/live_scene.cpp`, `live_views_scene.cpp`, `src/runtime/scene/*.cpp` | Compiled unchanged: the scene view and the scene core it draws through |
+| `src/runtime/draw/scene_pieces.cpp` | Compiled unchanged: the converter of each scene batch into a program of a library piece, with which the scene view draws its shapes, as in the app |
+| `src/core/blueprint/toml_form.cpp` and the blueprint sources it needs | Compiled unchanged, with toml++: the reader of the library pieces' manifests, which the converter calls |
+| `src/runtime/live/live_unsupported.cpp` | Compiled: the stand-in for the shared-memory attach of `live_core.cpp` and `live_attach.cpp` |
+| `src/runtime/embed/embed_views.cpp` | Compiled unchanged: the embed v1.2 views and the hosted core (`caliper_core_create_hosted`, `caliper_core_hosted_frame`), split out of `embed_core.cpp` |
+| `src/runtime/tensor_bridge/tensor_bridge.cpp` | Compiled unchanged. The heatmap and image views keep the bridge, which colormaps through the renderer's `tex_update_mapped_from_host` when the renderer offers it, as the WebGPU renderer does; native renderers keep the default `false` |
+| `src/protocol/net/wire.cpp`, `json.cpp` | Compiled unchanged into `caliper_wire`, the codec of Caliper Net wire protocol v3 that the native source and the hub use too |
+| `src/runtime/ui/sternbild_fonts.cpp`, `sternbild_theme.cpp` | Compiled unchanged: the app's faces and style |
+| `src/runtime/instrument_host/host_services.cpp` | Replaced by `src/web_services.cpp`, which provides the three functions the views use (`services_set_renderer`, `services_renderer`, `services_bridge`); the real file pulls in DuckDB, the stores and the job system |
 | `embed_core.cpp`, `live_core.cpp`, `live_attach.cpp`, `live_net_source.mm`, `live_session.mm`, `live_client.mm`, `live_views_metal.mm`, `viewer_main.mm` | Not compiled: the instrument loader, the services, the jobs and the app paths, the native transports and the macOS viewer shell |
-| `src/host/gfx/core.cpp`, `src/host/renderer/webgpu_backend.cpp` | Compiled: the graphics layer's core (validation, the uniform arena, frames, serials and readback) and its WebGPU backend on the standard `webgpu.h` |
-| `metal_renderer.mm`, `vulkan_renderer.cpp` | Not compiled. `src/host/renderer/webgpu_renderer.cpp` draws instead |
+| `src/compute/gfx/core.cpp`, `src/compute/gfx/webgpu_backend.cpp` | Compiled: the graphics layer's core (validation, the uniform arena, frames, serials and readback) and its WebGPU backend on the standard `webgpu.h` |
+| `metal_renderer.mm`, `vulkan_renderer.cpp` | Not compiled. `src/runtime/renderer/webgpu_renderer.cpp` draws instead |
 | Dear ImGui, ImPlot, `imgui_impl_wgpu` | Compiled unchanged with ImPlot3D. The text editor is not compiled |
-| `src/host/blueprint_runtime/*.cpp` but `blueprint_session_source.cpp` and `blueprint_offscreen.cpp` | Compiled unchanged into `caliper_page_runtime`: the app's blueprint runtime, which draws the instrument page of `src/page_runtime.cpp` (feed `session`), with its layout, controls, transport, annotations and the mirror of the session (`blueprint_mirror.cpp`) |
+| `src/runtime/blueprint_runtime/*.cpp` but `blueprint_session_source.cpp` and `blueprint_offscreen.cpp` | Compiled unchanged into `caliper_page_runtime`: the app's blueprint runtime, which draws the instrument page of `src/page_runtime.cpp` (feed `session`), with its layout, controls, transport, annotations and the mirror of the session (`blueprint_mirror.cpp`) |
 | The builder sources that the runtime calls (`values.cpp`, `history.cpp`, `resolve_served.cpp`, `panel_snapshot.cpp`, `page_snapshot.cpp`, `piece_library.cpp` and others) | Compiled unchanged into the same static library, so that the linker takes only what the runtime reaches |
 | `blueprint_session_source.cpp`, `blueprint_offscreen.cpp` | Not compiled: the runtime's only uses of the builder session and of the workspace folder, and the Metal canvas. `src/page_runtime.cpp` gives the module's own workspace pieces, which the page's snapshots carry |
 
@@ -57,26 +57,26 @@ The module has no GLFW: the renderer draws on the canvas's WebGPU surface, and `
 The module builds with Emscripten at the version in `emscripten-version.txt`, 6.0.13 at present, with CMake and Ninja on the path. From the repository root:
 
 ```sh
-python scripts/build_wasm.py                    # emcc on PATH, as a sourced emsdk_env.sh puts it there
-EMSDK=<emsdk> python scripts/build_wasm.py      # or from an emsdk checkout with that version activated
+python tools/build_wasm.py                    # emcc on PATH, as a sourced emsdk_env.sh puts it there
+EMSDK=<emsdk> python tools/build_wasm.py      # or from an emsdk checkout with that version activated
 ```
 
-The script refuses another Emscripten version unless it is given `--any-version`, because the sizes and frame times below, and the WebGPU binding, belong to the pinned one. It builds into `web/wasm/build` (`--build-dir`; `--config Debug` for a debug build) and copies the three files a page loads, `caliper-views-loader.js`, `caliper-views.js` and `caliper-views.wasm`, into `python/caliper/_web/` and into the caliper package that the running Python has installed, if any. `--out <dir>` copies them elsewhere instead, and `--no-copy` only builds. The first build downloads Emscripten's `emdawnwebgpu` port into the emsdk cache.
+The script refuses another Emscripten version unless it is given `--any-version`, because the sizes and frame times below, and the WebGPU binding, belong to the pinned one. It builds into `web/wasm/build` (`--build-dir`; `--config Debug` for a debug build) and copies the three files a page loads, `caliper-views-loader.js`, `caliper-views.js` and `caliper-views.wasm`, into `sdk/python/caliper/_web/` and into the caliper package that the running Python has installed, if any. `--out <dir>` copies them elsewhere instead, and `--no-copy` only builds. The first build downloads Emscripten's `emdawnwebgpu` port into the emsdk cache.
 
 The output is `caliper-views.wasm` and its JavaScript glue `caliper-views.js`, an ES module whose default export is `createCaliperViews(moduleArgs)`, and beside them a copy of the loader and of `demo.html`. `moduleArgs.canvas` is the canvas the instance draws on; every instance looks up only its own canvas, so several instances can share a page.
 
-The WebGPU binding is that port (`--use-port=emdawnwebgpu`), whose Dawn package each Emscripten release pins; this SDK no longer has the older `-sUSE_WEBGPU` binding. The port provides the standard `webgpu.h`, which Dawn also offers natively, so the same renderer can later serve the native Dawn fallback that the roadmap plans. A browser hands out a WebGPU device only through promises, so `src/main.cpp` requests the adapter and the device with callbacks and starts the frame loop from the device's callback; the module needs neither Asyncify nor JSPI. The Release link runs Closure over the glue, has no file system (`-sFILESYSTEM=0`; the views never open a file) and caps the heap, as [Memory](#memory) describes.
+The WebGPU binding is that port (`--use-port=emdawnwebgpu`), whose Dawn package each Emscripten release pins; this SDK no longer has the older `-sUSE_WEBGPU` binding. The port provides the standard `webgpu.h`, which Dawn also offers natively, so the same renderer can later serve the native Dawn fallback that the roadmap plans. A browser hands out a WebGPU device only through promises, so `src/app/main.cpp` requests the adapter and the device with callbacks and starts the frame loop from the device's callback; the module needs neither Asyncify nor JSPI. The Release link runs Closure over the glue, has no file system (`-sFILESYSTEM=0`; the views never open a file) and caps the heap, as [Memory](#memory) describes.
 
 ## Where the files come from
 
-The three files are build outputs and are not checked in; git ignores them in `python/caliper/_web/`. CI builds them for every change to their sources and uploads them as the artifact `caliper-views` ([In CI](#in-ci)), and a wheel built in CI ships them. In a checkout, either command puts them into `python/caliper/_web/` and into the caliper package that the running Python has installed, if any:
+The three files are build outputs and are not checked in; git ignores them in `sdk/python/caliper/_web/`. CI builds them for every change to their sources and uploads them as the artifact `caliper-views` ([In CI](#in-ci)), and a wheel built in CI ships them. In a checkout, either command puts them into `sdk/python/caliper/_web/` and into the caliper package that the running Python has installed, if any:
 
 ```sh
-python scripts/build_wasm.py      # builds them; needs the pinned Emscripten, CMake and Ninja
-python scripts/fetch_wasm.py      # downloads CI's build; needs only the standard library
+python tools/build_wasm.py      # builds them; needs the pinned Emscripten, CMake and Ninja
+python tools/fetch_wasm.py      # downloads CI's build; needs only the standard library
 ```
 
-`fetch_wasm.py` takes CI's build of the checkout's commit, or of the newest earlier commit whose sources of the module are the same, and otherwise the asset `caliper-views.zip` of the latest release. GitHub hands out CI's builds only to signed-in clients, so the first source needs a token in `GITHUB_TOKEN` or `GH_TOKEN`, which the script sends only to the GitHub API; a release needs none. It checks the files before it copies them, and it says plainly when it is offline or when no build exists yet. A wheel built locally without the files warns, and one built in CI fails (`python/check_web_views.cmake`).
+`fetch_wasm.py` takes CI's build of the checkout's commit, or of the newest earlier commit whose sources of the module are the same, and otherwise the asset `caliper-views.zip` of the latest release. GitHub hands out CI's builds only to signed-in clients, so the first source needs a token in `GITHUB_TOKEN` or `GH_TOKEN`, which the script sends only to the GitHub API; a release needs none. It checks the files before it copies them, and it says plainly when it is offline or when no build exists yet. A wheel built locally without the files warns, and one built in CI fails (`sdk/python/check_web_views.cmake`).
 
 Without these files, `<caliper-view>`, notebook widgets, and the stream viewer can use the TypeScript views. `caliper.serve()` prints one line with the two commands. The instrument page requires the WebAssembly files and WebGPU.
 
@@ -111,7 +111,7 @@ With `feed: 'session'`, supply `instrument` for a pinned viewer. Omit it to foll
 For this feed, `onPageDraw(covered)` runs after the module renders a frame. The argument reports whether the frame shows a cover. Call `setPageInputEnabled(false)` to disable input and cancel captured pointer input.
 
 The loader exports `CALIPER_VIEWS_KINDS`, which lists `heatmap`, `image`, `points`, `series`, `histogram` and `scene`.
-The module's scene view uses library pieces through `src/host/draw/scene_pieces.h` and the draw runtime on WebGPU.
+The module's scene view uses library pieces through `src/runtime/draw/scene_pieces.h` and the draw runtime on WebGPU.
 Its facts include entity counts, item counts, copied bytes and GPU time.
 The `<caliper-view>` element uses the kind list to select a renderer and uses `onInfo` facts for the header.
 [Renderer Selection](../../docs/web/browser-elements.md#renderer-selection) describes this choice.
@@ -126,7 +126,7 @@ The views select, pick and hover with the gestures of the element's TypeScript v
 
 The details are in source indices: each snapshot's payload axes (`axes`, `tile`) go with it into the view layer, which maps a payload index to the source positions it stands for. Each event goes to the producer as an EVENT on the module's own connection, with the subscription, the `seq` and the data view of the snapshot the view shows, and to the page through `onEvent`, and `onSelect` for selections. The element passes a selection on as its `caliper-select` event, so a widget's `selection` and the server's `events()` receive the same detail whichever renderer drew the view.
 
-The seam is the view layer's, so the native app can use it too: a host sets an event sink on the core (`caliper_live_views::set_event_sink`), and a `caliper_live::Source` sends what it hears with `send_event` and asks for data views with `request_data_view` (`src/host/live/live_source.h`). Without a sink, as in the native app today, a selection stays in its view and nothing is reported. A host that draws [linked selections](../../docs/reference/wire-protocol.md#linked-selection) gives the views the selected items of a space with `caliper_live_views::set_link`: points draw over the dimmed rest, the rows or columns of a heatmap or image that stand for a selected item are outlined, and a series gets markers at the selected steps.
+The seam is the view layer's, so the native app can use it too: a host sets an event sink on the core (`caliper_live_views::set_event_sink`), and a `caliper_live::Source` sends what it hears with `send_event` and asks for data views with `request_data_view` (`src/compute/live/live_source.h`). Without a sink, as in the native app today, a selection stays in its view and nothing is reported. A host that draws [linked selections](../../docs/reference/wire-protocol.md#linked-selection) gives the views the selected items of a space with `caliper_live_views::set_link`: points draw over the dimmed rest, the rows or columns of a heatmap or image that stand for a selected item are outlined, and a series gets markers at the selected steps.
 
 The loader creates the canvas inside `container` and hands that element to the module, so a container inside a shadow root works and nothing is looked up in the document. `preloadCaliperViews(assetBase)` starts the download and compilation early.
 
@@ -150,7 +150,7 @@ Every listener sits on the instance's own canvas: pointer events with pointer ca
 
 ## Shaders
 
-The renderer's textures are colormapped by a program written by hand in WGSL, `kColormap` in `src/host/renderer/webgpu_programs.h`, a `ProgramDesc` of the graphics layer with its bind group layout, which is to be replaced by the shader generator's table; the points and scene views draw with the generated programs of the scene core. The hand-written programs were not translated from the native shaders, because three limits of WebGPU change their design rather than their syntax:
+The renderer's textures are colormapped by a program written by hand in WGSL, `kColormap` in `src/gpu/shaders/webgpu_programs.h`, a `ProgramDesc` of the graphics layer with its bind group layout, which is to be replaced by the shader generator's table; the points and scene views draw with the generated programs of the scene core. The hand-written programs were not translated from the native shaders, because three limits of WebGPU change their design rather than their syntax:
 
 - WebGPU has no push constants, so the parameters that the Vulkan shaders take as push constants are uniform blocks here, written into the layer's uniform arena and bound at a dynamic offset.
 - WebGPU draws a point as one pixel, so points are instanced quads ([Points](#points)).
@@ -160,13 +160,13 @@ WGSL also has no `isnan`, lets an implementation assume that no NaN or infinity 
 
 ## The colormap
 
-A heatmap is colormapped on the GPU by a compute shader written in WGSL (`kColormap` in `src/host/renderer/webgpu_programs.h`), one dispatch of the graphics layer per update, and it gives exactly the bytes of the CPU reference `map_f32_to_rgba8` on every adapter. Recomputing the reference's formula on the GPU did not: WGSL allows a division 2.5 ULP of error and lets an implementation assume that no NaN or infinity reaches float arithmetic, and on Metal a few texels of a large heatmap came out one level away from the reference. The shader therefore does no arithmetic on the value. For each index k from 1 to 255 the CPU finds, by a binary search over the floats that runs the reference itself, the threshold at which the reference first gives index k or more (the last such float for a decreasing range). The reference is monotone in the value, because each IEEE operation in it is, so a value's index is the number of thresholds it has passed, and the shader finds that number with eight exact float comparisons. NaN takes index 0, tested on the bits, and a flat range gives index 0 everywhere, as in the reference. The thresholds change only with the range, and computing them takes about 8,000 evaluations of the reference, well under a millisecond.
+A heatmap is colormapped on the GPU by a compute shader written in WGSL (`kColormap` in `src/gpu/shaders/webgpu_programs.h`), one dispatch of the graphics layer per update, and it gives exactly the bytes of the CPU reference `map_f32_to_rgba8` on every adapter. Recomputing the reference's formula on the GPU did not: WGSL allows a division 2.5 ULP of error and lets an implementation assume that no NaN or infinity reaches float arithmetic, and on Metal a few texels of a large heatmap came out one level away from the reference. The shader therefore does no arithmetic on the value. For each index k from 1 to 255 the CPU finds, by a binary search over the floats that runs the reference itself, the threshold at which the reference first gives index k or more (the last such float for a decreasing range). The reference is monotone in the value, because each IEEE operation in it is, so a value's index is the number of thresholds it has passed, and the shader finds that number with eight exact float comparisons. NaN takes index 0, tested on the bits, and a flat range gives index 0 everywhere, as in the reference. The thresholds change only with the range, and computing them takes about 8,000 evaluations of the reference, well under a millisecond.
 
 The module's check compares each heatmap texture with the reference over the same snapshot. It found no differing texel on SwiftShader and on Metal at 256 × 192, 1024 × 1024, 1536 × 1536 and 2048 × 2048, nor for the synthetic producer's `edges` view, whose values lie on both sides of every index boundary of an increasing and a decreasing range, with NaN and both infinities among them. The native Metal and Vulkan shaders keep their own formulas and their own byte-exact tests.
 
 ## Points
 
-A points view draws through the scene core over the renderer's backend of the graphics layer, as the native view does (`src/host/live/live_points.h`): instances of `points@1`, each point an instanced quad, because WebGPU draws a point as one pixel, with the view's sizes, colours and depth test. A points payload arrives as bytes, so the view imports each buffer with the layer's `import_buffer`; a browser cannot wrap host memory, so the layer copies it into a GPU buffer and reports the route `copied-from-host`, and the view's path label reads `points-cpu-staged`. The layer keeps released buffers and reuses one of the same capacity, a power of two, for the next snapshot, because creating and destroying a buffer per snapshot backed the GPU queue up by seconds. Hover is the native one, over a copy of the positions. Measured headless on the Mac's GPU before the view moved onto the scene core, 100,000 points streamed at 60 snapshots per second orbited at 56 to 60 frames per second. The module's checks compare the render target with the palette colour of each sampled point that no other point covers, on both adapters; in 3-D they compare only the points in front of the camera's target, which the depth fade leaves at full strength, and size each neighbour by its depth.
+A points view draws through the scene core over the renderer's backend of the graphics layer, as the native view does (`src/runtime/live/live_points.h`): instances of `points@1`, each point an instanced quad, because WebGPU draws a point as one pixel, with the view's sizes, colours and depth test. A points payload arrives as bytes, so the view imports each buffer with the layer's `import_buffer`; a browser cannot wrap host memory, so the layer copies it into a GPU buffer and reports the route `copied-from-host`, and the view's path label reads `points-cpu-staged`. The layer keeps released buffers and reuses one of the same capacity, a power of two, for the next snapshot, because creating and destroying a buffer per snapshot backed the GPU queue up by seconds. Hover is the native one, over a copy of the positions. Measured headless on the Mac's GPU before the view moved onto the scene core, 100,000 points streamed at 60 snapshots per second orbited at 56 to 60 frames per second. The module's checks compare the render target with the palette colour of each sampled point that no other point covers, on both adapters; in 3-D they compare only the points in front of the camera's target, which the depth fade leaves at full strength, and size each neighbour by its depth.
 
 In 3-D the shared view code draws a box around the data with ImGui, its back edges and floor grid before the points' image and its other edges and tick labels after it, and the render target's ground is transparent so that the back layer shows through. The points draw the view's depth cues through `points@1` (the parameter block's `att_ref`, `fade_w0` and `fade_w1`, which `PointsScene` sets from the orbit's distance and the fitted bounding sphere): a point is larger the nearer it is, and the points behind the camera's target are dimmed with their hue kept, natively and here alike. The rotate tool and `set_toggle(view, "rotate", on)` turn the view; `set_toggle(view, "depth", false)` turns the cues off.
 
@@ -180,7 +180,7 @@ A data view change that changes the payload's shape makes the heatmap a new text
 
 ## Size
 
-The Spark measured the release files on 16 December 2026. Emscripten 6.0.13 built the module for `python/caliper/_web`.
+The Spark measured the release files on 16 December 2026. Emscripten 6.0.13 built the module for `sdk/python/caliper/_web`.
 
 | File | Raw | gzip -9 | Brotli 11 |
 |---|---|---|---|
@@ -231,7 +231,7 @@ The Metal row is the median of three rounds with the views drawing through the g
 
 ## The stream
 
-An instance reads its settings from `Module.caliperConfig`: `src` is the stream's URL, `ws://127.0.0.1:<port>/v3/stream?token=<token>`, `view` names the one view to show (every view of the session when empty) and `kind` the kind that view must have. The instance connects as a viewer: HELLO, WELCOME, the server's default attach, SUBSCRIBE for its views at 60 snapshots per second, then SNAPSHOT and SERIES messages, which the live views draw. It answers PING, pings after 10 seconds without input and closes after 30. `Module._caliper_views_set_data_view(json)` sends a VIEW_REQUEST for the shown view, and `Module.onDataView(view, dataView)` hears every data view the producer resolved. The frames go through the C++ codec in `src/host/net/wire.h`, which the native viewer uses too. Each snapshot's stamp is mapped into the page's clock (`src/host/live/live_clock.h`) before the live views see it, so their latency figure is the delay above the fastest recent message, which each view labels "rel lat"; the protocol has no clock exchange, so a constant transit time is not included.
+An instance reads its settings from `Module.caliperConfig`: `src` is the stream's URL, `ws://127.0.0.1:<port>/v3/stream?token=<token>`, `view` names the one view to show (every view of the session when empty) and `kind` the kind that view must have. The instance connects as a viewer: HELLO, WELCOME, the server's default attach, SUBSCRIBE for its views at 60 snapshots per second, then SNAPSHOT and SERIES messages, which the live views draw. It answers PING, pings after 10 seconds without input and closes after 30. `Module._caliper_views_set_data_view(json)` sends a VIEW_REQUEST for the shown view, and `Module.onDataView(view, dataView)` hears every data view the producer resolved. The frames go through the C++ codec in `src/protocol/net/wire.h`, which the native viewer uses too. Each snapshot's stamp is mapped into the page's clock (`src/runtime/live/live_clock.h`) before the live views see it, so their latency figure is the delay above the fastest recent message, which each view labels "rel lat"; the protocol has no clock exchange, so a constant transit time is not included.
 
 ## Checking
 
@@ -261,7 +261,7 @@ WebGPU copies the complete depth texture before it extracts a pick window.
 
 ## In CI
 
-The Caliper JS workflow (`.github/workflows/web.yml`) runs on a pull request or a push to `main` that changes a source of the module or the web package. Its first job, on a macOS runner, installs the pinned Emscripten from the emsdk tag of the same name, caching the emsdk folder, whose `upstream/emscripten/cache` holds the downloaded `emdawnwebgpu` port. It builds the module with `scripts/build_wasm.py`, runs the checks above and the web package's tests, and checks that the checked-in TypeScript bundle matches a fresh build. The tests run in two steps. On SwiftShader, which needs no GPU, one test at a time runs the specs that draw with WebGPU: the WebAssembly views, the renderer choice and its fallback, the 3-D points, the colormap's shaders, linked selection and the specs that read pixels. On Canvas 2D every spec runs, among them the protocol and round-trip specs (codec, controls and e2e) and the frame-rate measurement, which in CI run there only (`web/playwright.config.ts`). It then uploads the three files as the artifact `caliper-views`. Its second job, on pushes to `main` and on request, puts that artifact into `python/caliper/_web/` and builds the wheel, which fails without it. The `webgpu` project of the web package's tests and the 100,000-point measurement need a GPU and are left out.
+The Caliper JS workflow (`.github/workflows/web.yml`) runs on a pull request or a push to `main` that changes a source of the module or the web package. Its first job, on a macOS runner, installs the pinned Emscripten from the emsdk tag of the same name, caching the emsdk folder, whose `upstream/emscripten/cache` holds the downloaded `emdawnwebgpu` port. It builds the module with `tools/build_wasm.py`, runs the checks above and the web package's tests, and checks that the checked-in TypeScript bundle matches a fresh build. The tests run in two steps. On SwiftShader, which needs no GPU, one test at a time runs the specs that draw with WebGPU: the WebAssembly views, the renderer choice and its fallback, the 3-D points, the colormap's shaders, linked selection and the specs that read pixels. On Canvas 2D every spec runs, among them the protocol and round-trip specs (codec, controls and e2e) and the frame-rate measurement, which in CI run there only (`web/playwright.config.ts`). It then uploads the three files as the artifact `caliper-views`. Its second job, on pushes to `main` and on request, puts that artifact into `sdk/python/caliper/_web/` and builds the wheel, which fails without it. The `webgpu` project of the web package's tests and the 100,000-point measurement need a GPU and are left out.
 
 The job's commands, which also run on a Mac with Node and Python 3.12 or later:
 
@@ -271,8 +271,8 @@ v=$(cat web/wasm/emscripten-version.txt)
 git clone --depth 1 --branch "$v" https://github.com/emscripten-core/emsdk.git ~/emsdk
 ~/emsdk/emsdk install "$v" && ~/emsdk/emsdk activate "$v"
 
-# The module, built and copied into python/caliper/_web/
-EMSDK=~/emsdk python3 scripts/build_wasm.py
+# The module, built and copied into sdk/python/caliper/_web/
+EMSDK=~/emsdk python3 tools/build_wasm.py
 
 # The checks of the module (Playwright's Chromium headless shell, SwiftShader)
 python3 -m venv /tmp/py && /tmp/py/bin/pip install numpy websockets pytest pyyaml
@@ -287,9 +287,9 @@ export CALIPER_PYTHON=/tmp/py/bin/python
 # The element with these views and without them, the TypeScript bundle, and the packaged files
 (cd web && npm ci && npx playwright install chromium-headless-shell && node build.mjs --test &&
   npx playwright test --project=swiftshader --project=canvas2d)
-"$CALIPER_PYTHON" scripts/build_web.py --check --no-install
+"$CALIPER_PYTHON" tools/build_web.py --check --no-install
 CALIPER_REQUIRE_WEB_VIEWS=1 PYTHONPATH=python "$CALIPER_PYTHON" -m pytest --noconftest \
-  python/tests/test_assets.py python/tests/test_wasm_scripts.py
+  sdk/python/tests/test_assets.py sdk/python/tests/test_wasm_scripts.py
 ```
 
 Each `check.mjs` run exits with 1 when the module reports an error or a check finds a differing texel or point.
