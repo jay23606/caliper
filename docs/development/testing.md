@@ -45,10 +45,13 @@ In the design, the unit and command-level suites run under ASan, UBSan and TSan 
 
 ### Design Checks
 
-The checks in the table hold the design in CI. None of them runs in CI, and the last column links to the Plan entry of each check:
+[Layout Checks](ci.md#layout-checks) gives the CI commands for layer folders and test locations. The test check reads case declarations, suite file names and CTest registrations. A shared runner can supply `main` without a case. A header that declares a doctest case is a test file.
+
+The table gives the Plan entry for each check.
 
 | Check | Fails When | Plan Entry |
 |---|---|---|
+| Test locations | A test file sits outside the folders in [Test Structure](#test-structure) | [Ordered Layers](../roadmap/plan.md#ordered-layers) |
 | Time scan | Test code calls a sleep or sets a numeric time limit. Ruff's banned-API rule checks Python, the Playwright lint rule `no-wait-for-timeout` checks web tests, and a repository check script checks C++. | [One Command Path](../roadmap/plan.md#one-command-path) |
 | Boundary checks | A test target includes, imports or links code against the layer order | [Enforced Boundaries](../roadmap/plan.md#enforced-boundaries) |
 | Line count | A test file has more than 2,000 lines | [Enforced Boundaries](../roadmap/plan.md#enforced-boundaries) |

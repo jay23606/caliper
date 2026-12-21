@@ -1,0 +1,132 @@
+"""Layer and test placement in small, isolated source trees."""
+
+import sys
+import tempfile
+import unittest
+from contextlib import chdir
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "tools"))
+
+import check_layout as layout
+
+TABLE = """## Layers
+
+| Layer | Holds | Can Use |
+|---|---|---|
+| `one` | Base | Nothing |
+| `two` | App | Base |
+
+| Folder | Holds | Can Use |
+|---|---|---|
+| `tools/` | Checks | Nothing |
+"""
+
+
+class Layers(unittest.TestCase):
+    def test_only_the_layer_table_names_layers(self):
+        self.assertEqual(layout.layers(TABLE), {"one", "two"})
+
+    def test_missing_table_fails(self):
+        with self.assertRaisesRegex(ValueError, "Layers table"):
+            layout.layers("## Layers\n")
+
+    def test_malformed_row_fails(self):
+        with self.assertRaisesRegex(ValueError, "Layers row"):
+            layout.layers(TABLE.replace("`one`", "one"))
+
+    def test_missing_layer_fails(self):
+        errors = list(layout.check_layers([Path("src/one/file.h")], layout.layers(TABLE)))
+        self.assertIn("src/two/", errors.pop())
+
+    def test_extra_layer_fails(self):
+        files = [Path("src", name, "file.h") for name in ("one", "two", "other")]
+        errors = list(layout.check_layers(files, layout.layers(TABLE)))
+        self.assertIn("src/other/", errors.pop())
+
+
+class TestLocations(unittest.TestCase):
+    def check(self, files):
+        with tempfile.TemporaryDirectory() as folder, chdir(folder):
+            for name, text in files.items():
+                path = Path(name)
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(text, encoding="utf-8")
+            return list(layout.check_tests(set(map(Path, files)), {"core", "cli"}))
+
+    def test_cases_beside_their_modules_pass(self):
+        for name in ("src/core/jobs/tests/a.cpp", "src/cli/tests/a.cpp",
+                     "sdk/cpp/tests/a.cpp", "sdk/instrument/tests/a.cpp"):
+            with self.subTest(name=name):
+                self.assertEqual(self.check({name: 'TEST_CASE("a") {}'}), [])
+
+    def test_sdk_suites_pass(self):
+        for name, code in [("sdk/python/tests/a.py", "def test_a(): pass"),
+                           ("web/test/a.spec.ts", "test('a', f)"),
+                           ("web/test/a.node.ts", "import test from 'node:test'"),
+                           ("web/wasm/test/a.mjs", "await chromium.launch()")]:
+            with self.subTest(name=name):
+                self.assertEqual(self.check({name: code}), [])
+
+    def test_cross_module_cases_pass(self):
+        for name in ("tests/commands/a.cpp", "tests/interface/a.mm", "tests/acceptance/a.py",
+                     "tests/install/probe/run.cmake"):
+            with self.subTest(name=name):
+                code = {".py": "def test_a(): pass", ".cmake": "message(FATAL_ERROR bad)"}
+                self.assertEqual(self.check({
+                    name: code.get(Path(name).suffix, 'TEST_CASE("a") {}'),
+                    "CMakeLists.txt": f'add_test(NAME probe COMMAND cmake -P "{name}")' if name.endswith(".cmake") else "",
+                }), [])
+
+    def test_example_module_passes(self):
+        files = {"examples/demo/CMakeLists.txt": "",
+                 "examples/demo/tests/a.cpp": 'TEST_CASE("demo") {}'}
+        self.assertEqual(self.check(files), [])
+
+    def test_shared_fixtures_and_runner_pass(self):
+        files = {name: (ROOT / name).read_text() for name in (
+            "tests/support/test_main.cpp", "tests/support/test_run_marker.cpp",
+            "tests/support/test_wait.h", "tests/support/headless/browser.py",
+        )}
+        files["web/src/layers.js"] = "class Layers { test(value) { return this.mask & value.mask } }"
+        files["tests/commands/test_a.py"] = "def test_a(): pass"
+        self.assertEqual(self.check(files), [])
+
+    def test_case_beside_production_code_fails(self):
+        for name, code in [("src/core/jobs/job.cpp", 'TEST_CASE("a") {}'),
+                           ("sdk/python/caliper/a.py", "async def test_a(): pass"),
+                           ("web/src/a.ts", "test('a', f)"),
+                           ("tools/a.rs", "#[test]\nfn a() {}")]:
+            with self.subTest(name=name):
+                self.assertIn(name, self.check({name: code}).pop())
+
+    def test_loose_test_fails(self):
+        self.assertIn("tests/test_a.py", self.check({"tests/test_a.py": ""}).pop())
+
+    def test_unknown_test_folder_fails(self):
+        name = "tests/misc/a.node.ts"
+        self.assertIn(name, self.check({name: "import test from 'node:test'"}).pop())
+
+    def test_case_in_a_shared_header_fails(self):
+        name = "tests/support/helper.h"
+        self.assertIn(name, self.check({name: 'DOCTEST_TEST_CASE("a") {}'}).pop())
+
+    def test_registered_driver_outside_tests_fails(self):
+        name = "src/core/jobs/probe.cmake"
+        files = {name: "", "src/core/jobs/CMakeLists.txt":
+                 'add_test(NAME probe COMMAND cmake -P "${CMAKE_CURRENT_SOURCE_DIR}/probe.cmake")'}
+        self.assertIn(name, self.check(files).pop())
+
+    def test_standalone_native_case_fails_outside_a_module(self):
+        files = {"tools/probe.cpp": "int main() { return 0; }",
+                 "CMakeLists.txt": "add_executable(probe tools/probe.cpp)\nadd_test(NAME probe COMMAND probe)"}
+        self.assertIn("tools/probe.cpp", self.check(files).pop())
+
+    def test_python_driver_in_support_fails(self):
+        files = {"tests/support/example.py": "main()",
+                 "tests/CMakeLists.txt": "add_test(NAME probe COMMAND python support/example.py)"}
+        self.assertIn("tests/support/example.py", self.check(files).pop())
+
+    def test_empty_test_inventory_fails(self):
+        self.assertIn("No tracked test", self.check({}).pop())
