@@ -14,6 +14,7 @@
 #pragma once
 
 #include "caliper/live_views.h"
+#include "compute/live/live_clock.h"
 #include "runtime/embed/embed_core.h"
 #include "compute/gfx/gfx.h"
 #include "compute/live/live_source.h"   // PayloadMap
@@ -48,7 +49,7 @@ struct SceneSettings {
     bool scale_bar = true;
 };
 
-uint64_t now_ns();   // CLOCK_UPTIME_RAW ns on Apple (== Python time.monotonic_ns)
+using caliper_live::now_ns;
 
 // ---- the look of a view window's header ---------------------------------------
 // A host sets it (set_look) to draw the headers in its own type and colours;

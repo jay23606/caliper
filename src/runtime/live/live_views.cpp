@@ -32,7 +32,6 @@
 #include "runtime/live/live_points.h"
 #include "runtime/live/live_scene.h"
 #include "runtime/live/live_views_scene.h"
-#include "compute/devices_gen.h"
 #include "runtime/live/live_views_state.h"
 #include "runtime/renderer/host_renderer.h"
 #include "runtime/tensor_bridge/tensor_bridge.h"   // colormap_lut
@@ -52,12 +51,6 @@ using caliper_embed_views::TensorView;
 using caliper_host::HostRenderer;
 
 namespace caliper_live_views {
-uint64_t now_ns() {
-    return (uint64_t)std::chrono::duration_cast<std::chrono::nanoseconds>(
-               std::chrono::steady_clock::now().time_since_epoch()).count();
-}
-
-
 PointsHolder::~PointsHolder() {
     scene.reset();   // its targets and resources go back to the layer before the layer goes
     gfx.reset();
