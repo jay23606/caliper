@@ -17,7 +17,9 @@
 #include "runtime/instrument_host/instrument_loader.h"
 #include "runtime/live/live_ui_driver.h"
 #include "runtime/renderer/host_renderer.h"
+#include "runtime/ui/sternbild_theme.h"
 #include <GLFW/glfw3.h>
+#include <algorithm>
 #include <backends/imgui_impl_glfw.h>
 #include <caliper/abi.h>
 #include <cstdint>
@@ -41,7 +43,6 @@
 #include "core/session/session.h"
 #include "runtime/blueprint_runtime/blueprint_runtime.h"
 #include "runtime/loading/loading_run.h"
-#include <algorithm>
 #include <caliper/embed.h>
 #include <cstddef>
 #include <filesystem>
@@ -60,6 +61,21 @@
 #include <cstring>
 #include <nlohmann/json.hpp>
 #endif
+
+namespace caliper_app {
+
+static void zoom_shortcuts(sternbild::DesktopZoom& zoom) {
+    // ImGui maps Command to Ctrl on macOS. The main keyboard's plus
+    // sign is Shift+Equal. Exact chords leave unmodified text and tabs alone.
+    auto pressed = [](ImGuiKey key) { return ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | key); };
+    if (pressed(ImGuiKey_0) || pressed(ImGuiKey_Keypad0))
+        zoom.half_steps = zoom.default_steps;
+    else if (pressed(ImGuiKey_Equal) || ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_Equal) ||
+             pressed(ImGuiKey_KeypadAdd) || pressed(ImGuiKey_KeypadEqual))
+        zoom.half_steps = std::min(zoom.maximum, zoom.half_steps + 1);
+    else if (pressed(ImGuiKey_Minus) || pressed(ImGuiKey_KeypadSubtract))
+        zoom.half_steps = std::max(zoom.minimum, zoom.half_steps - 1);
+}
 
 void CaliperApp::run() {
 #ifdef __APPLE__
@@ -1036,3 +1052,5 @@ void CaliperApp::feed_ui_driver() {
         ui_driver_.reset();
     }
 }
+
+} // namespace caliper_app

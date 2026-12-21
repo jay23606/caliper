@@ -795,7 +795,6 @@ add_executable(caliper
     src/app/application/instruments.cpp
     src/app/application/live.cpp
     src/app/application/window_input.h
-    src/app/application/window_title.h
     src/app/application/workspace.cpp
     src/app/api/process_start.cpp
     # The landing screen, drawn with ImGui on every renderer backend, with its

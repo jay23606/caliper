@@ -28,6 +28,9 @@
 #endif
 #endif
 
+using caliper_app::CaliperApp;
+using caliper_app::g_app_stop;
+
 extern "C" void caliper_app_on_signal(int) { g_app_stop = 1; }
 
 int main(int argc, char** argv) {

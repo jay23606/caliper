@@ -25,6 +25,8 @@
 #include <utility>
 #endif
 
+namespace caliper_app {
+
 // Caliper API (--api): listens until cleanup(). A failure to start is
 // said on stderr and in Activity, and the app runs without it.
 void CaliperApp::start_api(const caliper_host::CommandLine& cl) {
@@ -253,3 +255,5 @@ void CaliperApp::take_back_from_browser() {
     landing_.log("browser", "session ended", "the page came back to the app");
     std::cerr << "[browser] the browser session ended: the page came back to the app" << std::endl;
 }
+
+} // namespace caliper_app

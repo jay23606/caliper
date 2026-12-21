@@ -2,11 +2,10 @@
 // WindowPointer preserves the ImGui sentinel for an absent pointer.
 #pragma once
 
-#include "runtime/ui/sternbild_theme.h"
 #include <cfloat>
 #include <imgui.h>
 
-void zoom_shortcuts(sternbild::DesktopZoom& zoom);
+namespace caliper_app {
 
 // GLFW reports window points. ImGui uses logical positions for all hit
 // tests. Keep the original point between polls, even if the pointer stays
@@ -19,3 +18,5 @@ struct WindowPointer {
     void before_frame(ImGuiContext& ctx, ImVec2 next);
     void after_frame(ImGuiContext& ctx);
 };
+
+} // namespace caliper_app

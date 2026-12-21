@@ -40,6 +40,8 @@
 #include "runtime/live/live_views_state.h"
 #endif
 
+namespace caliper_app {
+
 #if CALIPER_WITH_BUILDER
 static bool paths_refer_same(const std::string& a, const std::string& b) {
     if (a.empty() || b.empty()) return false;
@@ -508,3 +510,5 @@ void CaliperApp::launch_builtin_demo_now(const std::string& demo_id, const std::
 #else
 void CaliperApp::launch_builtin_demo_now(const std::string&, const std::string&, const std::string&, bool) {}
 #endif
+
+} // namespace caliper_app

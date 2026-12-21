@@ -11,6 +11,8 @@
 #include <thread>
 #include <vector>
 
+namespace caliper_app {
+
 // Lightweight non-blocking probe of optional Python features (e.g. "examples")
 // against an active runner Python interpreter when it is not the managed
 // environment already probed by AgentSettings. All worker threads are joinable
@@ -46,4 +48,6 @@ struct DemoFeatureProbe {
     bool busy() const;
     void frame();
 };
+
+} // namespace caliper_app
 #endif

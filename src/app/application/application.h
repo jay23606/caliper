@@ -60,6 +60,11 @@
 #include "app/platform/desktop_menu.h"
 #endif
 
+namespace caliper_app {
+
+// An empty detail gives the product name. The caller owns the title.
+std::string app_window_title(const std::string& detail = {});
+
 // SIGTERM requests normal teardown and a checkpoint flush. The hidden app also handles SIGINT.
 inline volatile std::sig_atomic_t g_app_stop = 0;
 
@@ -170,8 +175,6 @@ private:
     void queue_recent_update(const std::string& folder, int64_t opened, bool remove);
     void poll_recent_updates();
     bool recent_updates_pending() const;
-    void on_drop(std::vector<std::string> paths);
-    void note_drops();
 
     void scan_instruments();
     std::string workspace_instrument_id(const caliper_host::InstrumentEntry& a) const;
@@ -189,14 +192,14 @@ private:
     bool launch_blueprint_instrument(int idx, std::string* why, const caliper_api::CommandSource& source = {"ui"});
     void note_blueprint_open_answers();
     void new_blueprint(const std::string& title);
-    void show_live_page();
+    void on_drop(std::vector<std::string> paths);
+    void note_drops();
     void open_blueprint_page();
     void mark_blueprint_entry(int idx);
     void note_agent_blueprint();
     bool agent_settings_open() const;
     bool blueprint_escape_pressed() const;
     void leave_instrument_page(int idx);
-    void leave_live_page();
     void leave_blueprint_page();
 
 #if CALIPER_WITH_BUILDER
@@ -207,8 +210,6 @@ private:
     std::vector<LandingScreen::DemoEntry> build_landing_demos() const;
     void request_install_feature(const std::string& feature_id);
     std::string demo_for_instrument(const caliper_host::InstrumentEntry& entry) const;
-#endif
-#if CALIPER_WITH_BUILDER
     void request_launch_demo(const std::string& demo_id, const std::string& instrument = {}, bool by_person = true,
                              bool mnist_script = false);
 #ifdef __APPLE__
@@ -228,6 +229,8 @@ private:
     void attach_stream(const std::string& link);
     void attach_stream(caliper_host::StreamAttachRequest request);
     void autoattach();
+    void show_live_page();
+    void leave_live_page();
     void set_live_title();
     void wait_for_live_frame();
     void draw_live_page();
@@ -382,3 +385,5 @@ private:
     std::unique_ptr<caliper_host::BlueprintUiDriver> blueprint_ui_;   // CALIPER_TEST_BLUEPRINT_UI with --hidden
     bool chromeless_ = false;         // CALIPER_CHROMELESS=1: instrument page without bars
 };
+
+} // namespace caliper_app

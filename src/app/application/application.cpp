@@ -2,7 +2,6 @@
 // Initialization returns false if the window or renderer cannot start.
 #include "app/application/application.h"
 #include "app/application/window_input.h"
-#include "app/application/window_title.h"
 #include "app/builder/blueprint_ui_driver.h"
 #include "app/platform/background_process.h"
 #include "app/shell/stderr_line.h"
@@ -39,6 +38,8 @@
 #include "app/builder/builder_pane.h"
 #endif
 
+namespace caliper_app {
+
 std::string app_window_title(const std::string& detail) {
     std::string title(caliper_names::kProductAppTitle);
     if (!detail.empty()) {
@@ -46,19 +47,6 @@ std::string app_window_title(const std::string& detail) {
         title += detail;
     }
     return title;
-}
-
-void zoom_shortcuts(sternbild::DesktopZoom& zoom) {
-    // ImGui maps Command to Ctrl on macOS. The main keyboard's plus
-    // sign is Shift+Equal. Exact chords leave unmodified text and tabs alone.
-    auto pressed = [](ImGuiKey key) { return ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | key); };
-    if (pressed(ImGuiKey_0) || pressed(ImGuiKey_Keypad0))
-        zoom.half_steps = zoom.default_steps;
-    else if (pressed(ImGuiKey_Equal) || ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_Equal) ||
-             pressed(ImGuiKey_KeypadAdd) || pressed(ImGuiKey_KeypadEqual))
-        zoom.half_steps = std::min(zoom.maximum, zoom.half_steps + 1);
-    else if (pressed(ImGuiKey_Minus) || pressed(ImGuiKey_KeypadSubtract))
-        zoom.half_steps = std::max(zoom.minimum, zoom.half_steps - 1);
 }
 
 void WindowPointer::before_poll(ImGuiIO& io) {
@@ -529,3 +517,5 @@ void CaliperApp::cleanup() {
     if (window_) glfwDestroyWindow(window_);
     glfwTerminate();
 }
+
+} // namespace caliper_app

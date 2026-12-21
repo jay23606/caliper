@@ -2,7 +2,6 @@
 // If a replacement fails, the app tries to restore the previous attachment.
 #include "app/application/application.h"
 #include "app/alive/alive_host.h"
-#include "app/application/window_title.h"
 #include "app/builder/chat_pane.h"
 #include "app/pages/instrument_page.h"
 #include "app/pages/landing_screen.h"
@@ -41,6 +40,8 @@
 #if defined(__APPLE__)
 #include "runtime/live/live_net_source.h"
 #endif
+
+namespace caliper_app {
 
 // The live page's run bar and selection details in the house style: key
 // buttons, secondary labels, the dense booktabs table, and bronze for the
@@ -288,6 +289,25 @@ void CaliperApp::autoattach() {
     landing_.log("autoattach", token);
     if (!e.stream_url.empty()) attach_stream(e.stream_url);   // a caliper.serve() stream
     else attach_session(token);
+}
+
+// Live Page (F5) on the landing (or Enter on the attached session's row of
+// F4): the live page of the attached session, which never detached.
+void CaliperApp::show_live_page() {
+    if (!live_.attached() || page_ != AppPage::Landing) return;
+    live_frame_t_ = 0.0;
+    page_ = AppPage::Live;
+    set_live_title();
+}
+
+// Home from the live page, after the frame that drew its views. The
+// session stays attached, its views polled for the catalog's live
+// sources, until the person detaches it (Detach on the live page) or
+// attaches another; Live Page (F5) on the landing comes back to it.
+void CaliperApp::leave_live_page() {
+    page_ = AppPage::Landing;
+    glfwSetWindowTitle(window_, app_window_title().c_str());
+    landing_.log_own("home", live_script_);
 }
 
 void CaliperApp::set_live_title() {
@@ -608,3 +628,5 @@ void CaliperApp::close_runner() {
     runner_.reset();
 }
 #endif
+
+} // namespace caliper_app
