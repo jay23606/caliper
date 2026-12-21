@@ -706,24 +706,21 @@ function cursorLabel(step: number, live: boolean, playing: boolean): string {
 
 async function expectCursor(
   page: Page, step: number, live: boolean, panels: string[],
-  { playing = false, shownStep = null }: { playing?: boolean; shownStep?: number | null } = {},
-): Promise<void> {
-  const wanted = { step, live, playing };
-  const label = cursorLabel(step, live, playing);
-  await expect.poll(async () => {
-    const state = await facts(page);
-    return {
-      cursor: state.cursor,
-      panes: panels.map((id) => ({
-        label: state.uiPieces?.[id]?.widgets?.find((widget: Json) => widget.label === label)?.label,
-        shownStep: state.uiPieces?.[id]?.shownStep,
-        errorCard: state.uiPieces?.[id]?.errorCard,
-      })),
-      resource: state.programs?.find((program: Json) => program.id === 'probe')?.draw?.resource_step,
-    };
-  }, { timeout: 10_000 }).toMatchObject({
-    cursor: wanted, panes: panels.map(() => ({ label, shownStep, errorCard: false })), resource: step,
-  });
+  // Only Play starts playback. Only the embedded panel draws a resource with a shown step.
+  { after, playing = false, shownStep = null }: { after?: number; playing?: boolean; shownStep?: number | null } = {},
+): Promise<Json> {
+  // The scene can advance while a suspended piece exposes only Stop. All panels must publish together.
+  const { page: state } = await waitForBlueprintDraw(page, { pieces: panels, after });
+  // The probe draws the resource at the cursor. Each script labels that same cursor.
+  expect(state.cursor).toMatchObject({ step, live, playing });
+  expect(state.programs.find((program: Json) => program.id === 'probe')?.draw?.resource_step).toBe(step);
+  for (const id of panels) {
+    expect(state.uiPieces[id]).toMatchObject({ shownStep, errorCard: false });
+    expect(state.uiPieces[id].widgets).toEqual(expect.arrayContaining([
+      expect.objectContaining({ label: cursorLabel(step, live, playing) }),
+    ]));
+  }
+  return state;
 }
 
 test('page-local UI state.set updates WGSL numeric and boolean params on the next frame with zero HTTP writes', async ({ page }) => {
@@ -808,7 +805,8 @@ return { draw = draw }
 });
 
 test('page-local UI cursor.set, cursor.step, and cursor.follow scrub retained shader resources with zero HTTP writes', async ({ page }) => {
-  test.setTimeout(120_000);
+  // Luau can suspend a draw across browser refreshes. Only publication or failure ends the cursor wait.
+  test.setTimeout(0);
   const pageErrors: string[] = [];
   page.on('pageerror', (e) => pageErrors.push(e.message));
 
@@ -866,11 +864,12 @@ return { draw = draw }
     ],
   };
   const app = await openProgramPage(page, instId, (args) => probeReply(instId, blueprint, {}, history, args), 960, 540);
-  await readyPrograms(page, ['probe'], ['scrubber', 'mirror']);
+  const panels = ['scrubber', 'mirror'];
+  await readyPrograms(page, ['probe'], panels);
 
   // Initial live state (step 30): left half blue (0, 0, 255), right half (30/40, 30/40, live=1).
-  await expectCursor(page, 30, true, ['scrubber', 'mirror']);
-  expect((await facts(page)).cursor).toMatchObject({ step: 30, first: 10, latest: 30, live: true, keptSteps: [10, 20, 30] });
+  const initial = await expectCursor(page, 30, true, panels);
+  expect(initial.cursor).toMatchObject({ step: 30, first: 10, latest: 30, live: true, keptSteps: [10, 20, 30] });
   const left30 = await sampleSceneRgb(page, 'view', 0.25, 0.5);
   const right30 = await sampleSceneRgb(page, 'view', 0.75, 0.5);
   expect(left30[0]).toBeLessThan(15);
@@ -882,7 +881,8 @@ return { draw = draw }
 
   // 1. Click "Step 10" -> cursor.set(10): scene switches to red (step 10) and sibling mirror updates to step 10.
   await clickUiWidget(page, 'scrubber', 'Step 10');
-  await expectCursor(page, 10, false, ['scrubber', 'mirror']);
+  // Each cursor change requests a snapshot. Use the count from before the click, even if the reply already arrived.
+  const first = await expectCursor(page, 10, false, panels, { after: initial.framesApplied });
 
   const left10 = await sampleSceneRgb(page, 'view', 0.25, 0.5);
   const right10 = await sampleSceneRgb(page, 'view', 0.75, 0.5);
@@ -895,7 +895,7 @@ return { draw = draw }
 
   // 2. Click "Step +1" -> cursor.step(1): advances to step 20 (green) on the next frame.
   await clickUiWidget(page, 'scrubber', 'Step +1');
-  await expectCursor(page, 20, false, ['scrubber', 'mirror']);
+  const next = await expectCursor(page, 20, false, panels, { after: first.framesApplied });
 
   const left20 = await sampleSceneRgb(page, 'view', 0.25, 0.5);
   const right20 = await sampleSceneRgb(page, 'view', 0.75, 0.5);
@@ -908,7 +908,7 @@ return { draw = draw }
 
   // 3. Click "Follow Live" -> cursor.follow(): returns to live step 30 (blue, live=1).
   await clickUiWidget(page, 'scrubber', 'Follow Live');
-  await expectCursor(page, 30, true, ['scrubber', 'mirror']);
+  await expectCursor(page, 30, true, panels, { after: next.framesApplied });
 
   const leftFollow = await sampleSceneRgb(page, 'view', 0.25, 0.5);
   const rightFollow = await sampleSceneRgb(page, 'view', 0.75, 0.5);
@@ -1015,20 +1015,10 @@ return { draw = draw }
   // Each input or history change supplies a new snapshot. A pixel read leaves the snapshot in place.
   let applied = (await facts(page, true)).framesApplied;
   const checkCursor = async (step: number, live: boolean, playing: boolean, event: 'snapshot' | 'draw') => {
-    // The scene can advance while a suspended piece exposes only Stop. Both must publish together.
-    const { page: state } = await waitForBlueprintDraw(page, {
-      pieces: panels, after: event === 'snapshot' ? applied : undefined,
+    const state = await expectCursor(page, step, live, panels, {
+      playing, after: event === 'snapshot' ? applied : undefined,
     });
     applied = state.framesApplied;
-    // The probe uses the resource at the cursor. Neither UI piece binds a source with a step.
-    expect(state.cursor).toMatchObject({ step, live, playing });
-    expect(state.programs.find((program: Json) => program.id === 'probe')?.draw?.resource_step).toBe(step);
-    for (const id of panels) {
-      expect(state.uiPieces[id]).toMatchObject({ shownStep: null, errorCard: false });
-      expect(state.uiPieces[id].widgets).toEqual(expect.arrayContaining([
-        expect.objectContaining({ label: cursorLabel(step, live, playing) }),
-      ]));
-    }
     return state;
   };
 
@@ -1211,7 +1201,8 @@ return { draw = draw }
 });
 
 test('embedded [draw] program targeting a UI panel responds immediately to local state.set and cursor.set', async ({ page }) => {
-  test.setTimeout(120_000);
+  // Luau can suspend a draw across browser refreshes. Only publication or failure ends the cursor wait.
+  test.setTimeout(0);
   const pageErrors: string[] = [];
   page.on('pageerror', (e) => pageErrors.push(e.message));
 
@@ -1292,8 +1283,10 @@ return { draw = draw }
   }, { timeout: 10_000, message: 'state.set(gain, 1.0) updates embedded shader pixels to full red' }).toBe(true);
 
   // 2. Click "Step 10" -> same-WASM-instance cursor.set(10) scrubs embedded shader immediately to green (~0, 255, 0).
+  // Take the count before input. The embedded probe must show the resource at the requested step.
+  const after = (await facts(page, true)).framesApplied;
   await clickUiWidget(page, 'combo', 'Step 10');
-  await expectCursor(page, 10, false, ['combo'], { shownStep: 10 });
+  await expectCursor(page, 10, false, ['combo'], { after, shownStep: 10 });
 
   await expect.poll(async () => {
     const [r, g, b] = await sampleSceneRgb(page, 'combo', 0.25, 0.5, 'shader_vp');
