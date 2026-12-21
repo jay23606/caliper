@@ -32,11 +32,13 @@ from caliper import _managed as M
 from caliper import _wire as w
 
 pytest.importorskip("websockets")
+from websockets.exceptions import ConnectionClosedOK  # noqa: E402
+from net_helpers import views_entry  # noqa: E402
 from test_net_controls import CAPS, MODES, Viewer, run  # noqa: E402
 
 PYTHONPATH = str(pathlib.Path(caliper.__file__).parent.parent)
 
-TRAIN = """
+TRAIN_SETUP = """
 import json, sys, time
 import torch
 import caliper
@@ -50,6 +52,9 @@ y = x.sum(1, keepdim=True).sin()
 noise = caliper.param("noise", 0.0, min=0.0, max=1.0)    # before watch()
 caliper.watch(model, opt)
 depth = caliper.param("depth", 1, min=1, max=8)          # after watch()
+"""
+
+TRAIN = TRAIN_SETUP + """
 out = open(sys.argv[1], "a", buffering=1)
 for _ in range(20000):
     loss = (model(x) - y).square().mean()
@@ -78,20 +83,32 @@ with torch.no_grad():
 """
 
 
-# Put before a script: the server's thread hands the final replies of actions to the connections
-# LATE_S seconds late, as a slow runner can schedule it, so that the script reaches its exit first.
-LATE = """
-import time
-from caliper import _net_controls
-LATE_S = 1.5
-_flush = _net_controls.ControlsPort.flush
+# Queue both actions at one checkpoint. Keep their replies on the pump until close starts.
+LATE = TRAIN_SETUP + """
+import threading
+from caliper import _managed as M
 
-def _late(self, *args, **kwargs):
-    if self._replies:
-        time.sleep(LATE_S)
-    return _flush(self, *args, **kwargs)
+server = caliper.serve()
+closing = threading.Event()
+close = server.close
+flush = server.producer.controls.flush
 
-_net_controls.ControlsPort.flush = _late
+def begin_close():
+    closing.set()
+    close()
+
+def late_flush(*args, **kwargs):
+    closing.wait()
+    flush(*args, **kwargs)
+
+opt.step()
+caliper.series(1.0, "sample")
+with caliper._CTL.cond:
+    caliper._CTL.cond.wait_for(lambda: caliper._CTL.actions[M.STOP].queued)
+server.close = begin_close
+server.producer.controls.flush = late_flush
+caliper.series(torch.tensor(0.5), "sample")
+opt.step()
 """
 
 
@@ -167,7 +184,15 @@ def _stream(link: str) -> types.SimpleNamespace:
     return types.SimpleNamespace(stream_url=f"ws://{u.netloc}{w.PATH}?{w.TOKEN_PARAM}={token}")
 
 
-def _act(link: str, name: str, run_state="running"):
+async def _close(v):
+    bye = await v.expect(w.Bye)
+    # No more data or replies can follow BYE on this connection.
+    with pytest.raises(ConnectionClosedOK):
+        await v.ws.recv()
+    return v.ws.close_code, bye.reason
+
+
+def _act(link: str, name: str, run_state="running", *, shutdown=False):
     """Run the action ``name`` as the runner does; returns (CONTROLS before it, its last reply).
 
     The final reply is part of the protocol (a ``run`` answered ``queued`` is answered again when
@@ -180,6 +205,10 @@ def _act(link: str, name: str, run_state="running"):
             r = await v.control("run", name=name)
             assert r.status == "queued", r
             done = await v.expect(w.ControlReply, lambda m: m.request_id == r.request_id)
+            if shutdown:
+                assert await _close(v) == (w.CLOSE_GOING_AWAY, w.BYE_SHUTDOWN)
+            elif name == M.STOP:
+                assert await _close(v) == (w.CLOSE_NORMAL, w.BYE_NORMAL)
             return state, done
     return run(go())
 
@@ -272,43 +301,87 @@ def test_finished_model_can_fork_from_its_last_update(tmp_path, runs, mode):
 
 @pytest.mark.parametrize("mode", MODES)
 def test_a_stop_sends_its_replies_before_the_close(tmp_path, runs, mode):
-    """A checkpoint and at once a stop, as a fork followed by a stop of its parent sends them,
-    while the server's thread hands the final replies over late: both final replies arrive, then
-    BYE shutdown and the close code 1001, and the script exits with 0. A second connection that
-    reads nothing after its HELLO does not keep the script alive."""
+    """A fork can request a checkpoint and then stop the parent. Both replies and the last
+    sample must precede BYE even if the pump holds the replies until close. A second connection
+    that reads nothing after HELLO must not keep the script alive."""
     from websockets.asyncio.client import connect
 
-    r = Run(tmp_path, LATE + TRAIN, "late", mode)
+    r = Run(tmp_path, LATE, "late", mode)
     runs.append(r)
     stream = _stream(r.link())
 
     async def go():
+        # One unread frame fills the idle viewer's receive queue.
         idle = await connect(stream.stream_url, max_queue=1, ping_interval=None, open_timeout=None,
-                             close_timeout=1)
+                             close_timeout=None)
         try:
             await idle.send(w.encode(w.Hello("viewer", [w.CAP_CONTROLS], {"name": "idle",
                                                                          "version": "0"})))
             async with Viewer(stream) as v:
                 await v.state(lambda m: m.run["state"] == "running" and {
                     a["name"] for a in m.actions} >= {M.CHECKPOINT, M.STOP})
+                await views_entry(v, "sample")
+                await v.send(w.Subscribe(1, "sample", request_id=1))
+                first = await v.expect(w.Series)
+                assert first.values.array().tolist() == [1.0]
                 ck = await v.control("run", name=M.CHECKPOINT)
                 st = await v.control("run", name=M.STOP)
                 assert ck.status == "queued" and st.status == "queued", (ck, st)
                 got = [await v.expect(w.ControlReply, lambda m, rid=q.request_id:
                                       m.request_id == rid) for q in (ck, st)]
-                bye = await v.expect(w.Bye)
-                await v.ws.wait_closed()
-                return got, bye, v.ws.close_code, v.seen
+                return got, first, await _close(v), v.seen
         finally:
             idle.transport.abort()
 
-    (ck, st), bye, code, seen = run(go())
+    (ck, st), first, close, seen = run(go())
     assert ck.status == "ok" and pathlib.Path(ck.message).is_file(), ck
     assert st.status == "ok" and st.message.startswith("stopping at step"), st
-    assert bye.reason == w.BYE_SHUTDOWN and code == w.CLOSE_GOING_AWAY, (bye, code)
-    assert seen.index(st) < seen.index(bye)
+    last, = [m for m in seen if isinstance(m, w.Series) and m.start == first.total]
+    bye = seen[-1]
+    assert isinstance(bye, w.Bye)
+    assert last.values.array().tolist() == [0.5]
+    assert seen.index(ck) < seen.index(st) < seen.index(bye)
+    assert seen.index(last) < seen.index(bye)
+    # RFC 6455 section 7.4.1 permits normal closure when the stream served its purpose.
+    assert close == (w.CLOSE_NORMAL, w.BYE_NORMAL)
     assert r.proc.wait() == 0, r.output()
     assert "stops at step" in r.output()
+
+
+@pytest.mark.parametrize("mode", MODES)
+@pytest.mark.parametrize("end", ["cleanup", "pending", "flush_error", "exception"])
+def test_managed_shutdown_without_a_complete_stop(tmp_path, runs, mode, end):
+    """A checkpoint alone cannot approve the end. A stop cannot confirm a failed transfer."""
+    action = M.CHECKPOINT if end == "cleanup" else M.STOP
+    script = TRAIN_SETUP + f"""
+from caliper import _managed as M
+
+# The first checkpoint publishes 'running' before it serves actions. A stop there
+# would bypass the fault below. Queue the action before the only checkpoint.
+with caliper._CTL.cond:
+    caliper._CTL.cond.wait_for(lambda: caliper._CTL.actions[{action!r}].queued)
+
+def fail_flush(timeout):
+    raise RuntimeError("flush failed")
+
+end = {end!r}
+if end == "pending":
+    caliper.flush = lambda timeout: 1  # One snapshot remains in flight.
+elif end == "flush_error":
+    caliper.flush = fail_flush
+try:
+    if end == "exception":
+        raise RuntimeError("run failed")
+finally:
+    opt.step()
+M.current().exit()  # Only the checkpoint without a stop returns from opt.step().
+"""
+    r = Run(tmp_path, script, end, mode)
+    runs.append(r)
+
+    _, done = _act(r.link(), action, C.RUN_NONE, shutdown=True)
+    assert done.status == "ok"
+    assert r.proc.wait() == 0
 
 
 @pytest.mark.parametrize("mode", MODES)

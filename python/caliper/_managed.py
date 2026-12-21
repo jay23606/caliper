@@ -40,8 +40,9 @@ before the weights change, and returns the path. The file is a ``torch.save`` di
 ``model``, ``optimizer``, ``format``, ``version``, ``run``, ``parent``, ``step`` and ``params``
 (``caliper._adapter.TorchAdapter.state``). ``caliper.stop`` makes the hook of that checkpoint
 send what is pending, close the stream server and raise ``SystemExit(0)`` before the weights
-change. The close sends the final reply of each action and the last run state before BYE and
-the close code 1001, and waits a bounded time for each viewer. The stop also ends a pause.
+change. The stop also ends a pause. After the last run state, samples and action replies,
+a complete transfer ends with BYE ``normal`` and close code 1000. Cleanup without the stop
+action or with an incomplete transfer uses BYE ``shutdown`` and code 1001.
 
 A managed run does not outlive the app that started it. On POSIX, ``import caliper`` in a process
 with ``CALIPER_RUN_APP_PID`` imports this module and starts a daemon thread (``watch_parent``), and
@@ -595,14 +596,17 @@ class ManagedRun:
         """Send what is pending, close the stream server, then raise ``SystemExit(0)``."""
         pkg = self._pkg
         try:
-            pkg.flush(FLUSH_S)
+            flushed = pkg.flush(FLUSH_S) == 0
         except Exception:                # noqa: BLE001 - the stop goes on
-            pass
+            flushed = False
         print(f"caliper: run {self.id} stops at step {pkg._CTL.n}", flush=True)
         from ._net import current_server
         server = current_server()
         if server is not None:
             try:
+                # Only caliper.stop chooses the end. A failed flush leaves delivery unconfirmed.
+                # The sender checks each transfer before BYE normal (RFC 6455 section 7.4.1).
+                server._finished = self.stopping and flushed
                 server.close()
             except Exception:            # noqa: BLE001 - the stop goes on
                 pass

@@ -675,9 +675,28 @@ def test_page_tables_match_header():
     consts = _header_constants()
     rows = re.findall(r"^\| `0x([0-9a-f]{4})` \| `(\w+)` \|", both, re.M)
     assert {int(i, 16): n for i, n in rows} == {int(t): t.name.lower() for t in w.MsgType}
-    codes = dict(re.findall(r"^\| (\d{4}) \| `(CALIPER_NET_CLOSE_\w+)` \|", page, re.M))
-    assert codes and all(consts[n] == int(c) for c, n in codes.items())
-    assert set(codes.values()) == {n for n in consts if n.startswith("CALIPER_NET_CLOSE_")}
+
+    # One code can end several events. Keep every distinct pair so a later
+    # occurrence cannot hide an incorrect name for the same value.
+    expected = {(str(v), n) for n, v in consts.items() if n.startswith("CALIPER_NET_CLOSE_")}
+    named = {code for code, _ in expected}
+    close = _section(page, "Close Codes")
+    columns, _, *events = [line.split("|") for line in close.splitlines() if line.startswith("|")]
+    column = columns.index(" Close Code ")
+    codes = set()
+    for row in events:
+        assert len(row) == len(columns), row
+        for entry in row[column].strip().split(" or "):
+            # A report or an HTTP refusal sends no code. A fatal error selects its own.
+            if re.fullmatch(r"None \(\d+ reported\)|None \(HTTP response\)|Code of the error", entry):
+                continue
+            if entry.isdecimal() and entry not in named:  # WebSocket code without a header name
+                continue
+            pair = re.fullmatch(r"(\d+) `(CALIPER_NET_CLOSE_\w+)`", entry)
+            assert pair, entry
+            codes.add(pair.groups())
+    assert codes and codes == expected
+
     limits = re.findall(r"^\| `(CALIPER_NET_\w+)` \| ([\d,]+)", both, re.M)
     assert len(limits) >= 25
     for n, v in limits:

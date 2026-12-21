@@ -305,7 +305,7 @@ def test_managed_cuda_mnist_refreshes_importable_probes(managed_cuda_mnist):
     from caliper import _wire as w
     from caliper.examples import mnist
     from net_helpers import views_entry
-    from test_managed_run import _stream
+    from test_managed_run import _close, _stream
     from test_net_controls import Viewer, run
 
     child = managed_cuda_mnist
@@ -363,7 +363,8 @@ def test_managed_cuda_mnist_refreshes_importable_probes(managed_cuda_mnist):
                 dx = (2 * torch.rand((), generator=generator) - 1) * mnist.ROBUST_SHIFT_MAX
                 torch.testing.assert_close(row[:4], torch.tensor([pixel, label, step, dx]))
             assert (await viewer.control("run", name="caliper.stop")).status == "queued"
-            assert (await viewer.expect(w.Bye)).reason == w.BYE_SHUTDOWN
+            # The approved stop after the final update completes the stream (RFC 6455 section 7.4.1).
+            assert await _close(viewer) == (w.CLOSE_NORMAL, w.BYE_NORMAL)
 
     run(exercise())
     assert child.proc.wait() == 0, child.output()
