@@ -363,7 +363,9 @@ inline std::vector<Published> run_derive_once(id<MTLDevice> device, const cs::Pi
     }
     REQUIRE_MESSAGE(ran == CALIPER_PRODUCER_OK, derive_error_text(e));
     REQUIRE(pass.ran == 1);
-    for (const cs::Resource& r : piece.resources) {
+    // The Metal bridge autoreleases a reference to the full buffer even for zero valid bytes.
+    // Drain it after the copy. The producer can then free the buffer at teardown.
+    for (const cs::Resource& r : piece.resources) @autoreleasepool {
         if (!r.publish) continue;
         caliper_producer_output o{};
         REQUIRE_MESSAGE(caliper_producer_read_resource(rt, prog, r.id.c_str(), &o, &e) == CALIPER_PRODUCER_OK,
