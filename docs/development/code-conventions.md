@@ -120,7 +120,7 @@ Protocol and interface code has no time threshold. A wait ends on the event that
 
 Only a person grants a lasting permission. No command, Caliper API route, agent tool or agent file write sets a permanent permission rule. A person sets one on an approval card, in the settings of the app, or in `agent-permissions.json`.
 
-A change does its task and nothing more. A defect outside the task is not part of the change. It gets its own pull request with a fix directly after the change, and it does not wait as an issue. Only a defect that needs a decision of the project owner becomes an issue. Before you build a capability, look for an established tool or library that provides it, and build only what is new.
+[Change Scope](development-practices.md#change-scope) in Development Practices gives the scope of a change and the place of a defect outside the task.
 
 ## Thread Safety Annotations
 
