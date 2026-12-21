@@ -13,7 +13,6 @@ struct SlotSpan {
 
 struct StreamSlot {
     int device = -1;
-    void* context = nullptr;
     uint64_t key = 0;
     Snapshot snapshot;
     size_t segment_bytes = 0;

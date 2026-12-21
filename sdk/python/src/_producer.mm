@@ -25,7 +25,7 @@ void output_capsule_destructor(PyObject* cap) {
 
 nb::object output_capsule(void* buffer, uint64_t byte_offset, bool metal, DLDataType dtype,
                           const std::vector<int64_t>& shape) {
-    auto& adapter = caliper::device::buffer_adapter();
+    auto& adapter = caliper::device::require_adapter(caliper::device::Export::NativeBuffer);
     std::string error;
     // The runtime validates the output window. Retain its allocation base for DLPack.
     auto view = adapter.wrap_tensor({caliper::device::dlpack_type(adapter.kind()), 0, buffer,
@@ -83,7 +83,7 @@ struct BindingDevice {
 
     caliper_producer_status import(const std::string& name, const DLTensor* dl, const nb::object&,
                                    uint32_t* handle, caliper_producer_error* error) {
-        if (dl->device.device_type != caliper::device::dlpack_type(caliper::device::buffer_adapter().kind()))
+        if (dl->device.device_type != caliper::device::dlpack_type(caliper::device::require_adapter(caliper::device::Export::NativeBuffer).kind()))
             raise(CALIPER_PRODUCER_IMPORT_REFUSED, caliper_codes::kProgramImportRefused,
                   "The tensor " + name + " is not on the Metal device (DLPack device type " +
                       std::to_string(int(dl->device.device_type)) + ").");
@@ -120,7 +120,7 @@ struct BindingDevice {
         caliper_producer_error e{};
         const caliper_producer_status s = caliper_producer_read_resource(rt_, program, name.c_str(), &o, &e);
         if (s != CALIPER_PRODUCER_OK) raise(s, e);
-        auto& adapter = caliper::device::buffer_adapter();
+        auto& adapter = caliper::device::require_adapter(caliper::device::Export::NativeBuffer);
         std::string reason;
         auto view = adapter.wrap_tensor({caliper::device::dlpack_type(adapter.kind()), 0,
                                          o.buffer, o.byte_offset, o.byte_size, {}}, reason);

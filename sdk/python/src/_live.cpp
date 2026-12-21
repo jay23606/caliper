@@ -68,7 +68,7 @@ int64_t slot_or_minus(uint32_t s) { return s == CALIPER_LIVE_SLOT_NONE ? -1 : (i
 // Whether the device at this CUDA ordinal can write the shared slots in place:
 // both pageable-memory attributes are 1 (Linux only).
 bool cuda_slots_supported(int ordinal) {
-    auto* adapter = caliper::device::find(CALIPER_DEV_CUDA);
+    auto* adapter = &caliper::device::require_adapter(caliper::device::Export::Stream);
     return adapter && adapter->capabilities(ordinal).shared_segments;
 }
 
@@ -325,11 +325,11 @@ private:
     SlotDevice dl_device(const std::string& device) const {
         if (device == "mps") {
             if (!info_.mtl_buffer) throw std::runtime_error("no Metal device: the segment has no MTLBuffer");
-            return slot_device(caliper::device::buffer_adapter().kind(), 0, info_.mtl_buffer);
+            return slot_device(caliper::device::require_adapter(caliper::device::Export::NativeBuffer).kind(), 0, info_.mtl_buffer);
         }
         if (device == "cpu") return slot_device(CALIPER_DEV_CPU, 0);
         if (cuda_ordinal_ && device == "cuda:" + std::to_string(*cuda_ordinal_))
-            return slot_device(CALIPER_DEV_CUDA, *cuda_ordinal_);
+            return slot_device(caliper::device::require_adapter(caliper::device::Export::Stream).kind(), *cuda_ordinal_);
         throw std::invalid_argument("device does not match a supported live slot");
     }
 
@@ -364,8 +364,7 @@ public:
         d.struct_size = sizeof d;
         std::string s = session.value_or("");
         d.session = s.empty() ? nullptr : s.c_str();
-        auto& adapter = caliper::device::buffer_adapter();
-        auto native = mtl_buffer_ptr ? adapter.native_device(nullptr, reinterpret_cast<void*>(mtl_buffer_ptr))
+        auto native = mtl_buffer_ptr ? caliper::device::require_adapter(caliper::device::Export::NativeBuffer).native_device(nullptr, reinterpret_cast<void*>(mtl_buffer_ptr))
                                      : caliper::device::NativeDevice{};
         if (mtl_buffer_ptr && !native.handle) throw std::invalid_argument("Unsupported buffer device");
         d.mtl_device = native.handle.get();
@@ -455,7 +454,7 @@ private:
 
 uint64_t registry_id_of_buffer(uintptr_t ptr) {
     if (!ptr) return 0;  // no device identity without a buffer
-    auto native = caliper::device::buffer_adapter().native_device(nullptr, reinterpret_cast<void*>(ptr));
+    auto native = caliper::device::require_adapter(caliper::device::Export::NativeBuffer).native_device(nullptr, reinterpret_cast<void*>(ptr));
     if (!native.handle) throw std::invalid_argument("Unsupported buffer device");
     return native.identity;
 }

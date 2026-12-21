@@ -114,9 +114,10 @@ struct Claim {
 
 class ShmSource final : public Source {
 public:
-    ShmSource(std::string session, std::shared_ptr<void> control, std::shared_ptr<void> device)
+    ShmSource(std::string session, std::shared_ptr<void> control,
+              caliper::device::DeviceAdapter& adapter, std::shared_ptr<void> device)
         : session_(std::move(session)), control_(std::move(control)),
-          ctl_(static_cast<CaliperLiveControl*>(control_.get())), device_(std::move(device)) {
+          ctl_(static_cast<CaliperLiveControl*>(control_.get())), adapter_(adapter), device_(std::move(device)) {
         pid_ = ctl_->client_pid;
         script_ = cstr(ctl_->script, sizeof ctl_->script);
         start_ms_ = ctl_->start_unix_ms;
@@ -205,8 +206,7 @@ public:
         std::string reason;
         auto& message = error ? *error : reason;
         message.clear();
-        auto* adapter = caliper::device::stream_adapter();
-        if (!adapter || !stream || !submit) {
+        if (!stream_reads_ || !stream || !submit) {
             message = "A shared read requires an ordered stream and a callback.";
             return {};
         }
@@ -220,9 +220,8 @@ public:
         segment.memory.owner = std::move(claim);
         segment.data = segment.host_pointer = segment.memory.handle;
         segment.bytes = slot.segment_bytes;
-        return adapter->read(segment, {{}, stream, [&](const auto& input, void* queue) {
+        return adapter_.read(segment, {{}, stream, [&](const auto& input, void* queue) {
             slot.device = input.index;
-            slot.context = input.context;
             return submit(slot, queue);
         }, [admission = admission_] { return admission->held(); }}, message);
     }
@@ -534,8 +533,14 @@ private:
         const int fd = shm_open(e.segment, O_RDWR, 0);
         if (fd < 0) return false;
         std::string reason;
-        m->mapping = map_session_file(fd, e.segment_bytes, reason);
-        if (!m->mapping) return false;   // removed before we got here
+        caliper::device::SegmentFile file{fd};
+        auto buffer = adapter_.open_segment({{}, e.segment_bytes, 0, &file, device_.get()}, reason);
+        close(fd);
+        if (!buffer) return false;
+        m->memory = std::move(buffer->memory);
+        m->memory.read_only = true;
+        m->mapping = {m->memory.owner, buffer->host_pointer};
+        m->device = adapter_.kind();
 #ifdef __linux__
         // A new producer of the same token can link the same view name.
         if (!control_has_name()) return false;
@@ -560,16 +565,6 @@ private:
             layout.segment_bytes != e.segment_bytes || layout.stats_bytes != e.stats_bytes ||
             layout.aux_bytes != e.aux_bytes || !header_ok(&layout, e.segment_bytes, nullptr))
             return false;
-        caliper::device::ExternalMemory pages;
-        pages.size = e.segment_bytes;
-        pages.read_only = true;  // a viewer must never modify a published slot
-        pages.owner = m->mapping;
-        pages.handle = m->mapping.get();
-        auto& adapter = caliper::device::buffer_adapter();
-        auto buffer = adapter.import_memory(pages, 0, reason, device_.get());
-        if (!buffer) return false;
-        m->memory = std::move(buffer->memory);
-        m->device = adapter.kind();
         // A fresh mapping: claims a previous (dead or detached) viewer left are
         // ours to clear; nothing of ours reads this segment yet.
         store_seqcst(&h->viewer_prev_slot, CALIPER_LIVE_SLOT_NONE);
@@ -597,6 +592,7 @@ private:
     uint64_t            start_ms_ = 0;
     std::shared_ptr<void> control_;
     CaliperLiveControl* ctl_ = nullptr;
+    caliper::device::DeviceAdapter& adapter_;
     std::shared_ptr<void> device_;
     int32_t             pid_ = 0;
 #ifdef __linux__
@@ -959,8 +955,9 @@ bool reclaim_shm_session(const std::string& session, const SessionFile* stale) {
 }
 #endif
 
-static std::unique_ptr<ShmSource> open_mapping(const std::string& session, void* mtl_device,
-                                        std::string* err, OpenFail* fail) {
+static std::unique_ptr<ShmSource> open_mapping(const std::string& session, void* native_device,
+                                        std::string* err, OpenFail* fail,
+                                        caliper::device::DeviceAdapter* adapter = nullptr) {
     OpenFail dummy;
     OpenFail& f = fail ? *fail : dummy;
     f = OpenFail::Refused;
@@ -968,13 +965,14 @@ static std::unique_ptr<ShmSource> open_mapping(const std::string& session, void*
         *err = "session must be 1..20 chars of [A-Za-z0-9._-]";
         return nullptr;
     }
-    auto& adapter = caliper::device::buffer_adapter();
+    if (!adapter) adapter = caliper::device::local_storage(*err);
+    if (!adapter) return {};
     // A graphics import requires the viewer's own device, even on a multi-device host.
-    if (adapter.capabilities(0).buffer_handle && !mtl_device) {
+    if (caliper::device::description(adapter->kind())->supports(caliper::device::Export::NativeBuffer) && !native_device) {
         *err = "no renderer device";
         return nullptr;
     }
-    auto device = adapter.native_device(mtl_device, nullptr).handle;
+    auto device = adapter->native_device(native_device, nullptr).handle;
     const std::string name = ctl_name(session);
     int fd = shm_open(name.c_str(), O_RDWR, 0);
     if (fd < 0) {
@@ -1045,7 +1043,7 @@ static std::unique_ptr<ShmSource> open_mapping(const std::string& session, void*
         return nullptr;
     }
     f = OpenFail::None;
-    auto source = std::make_unique<ShmSource>(session, std::move(control), std::move(device));
+    auto source = std::make_unique<ShmSource>(session, std::move(control), *adapter, std::move(device));
 #ifdef __linux__
     source->adopt(reader);
 #endif
@@ -1066,7 +1064,9 @@ std::unique_ptr<Source> open_stream_source(const std::string& session, const std
         *error = "CUDA reads require the live session file";
         return {};
     }
-    auto source = open_mapping(session, nullptr, error, why);
+    auto* adapter = caliper::device::select(caliper::device::Export::Stream, *error);
+    if (!adapter) return {};
+    auto source = open_mapping(session, nullptr, error, why, adapter);
     if (!source) return {};
     if (!source->enable_stream(owner)) {
         if (why) *why = OpenFail::Refused;
