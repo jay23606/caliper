@@ -709,8 +709,8 @@ if(APPLE)
     set_source_files_properties(interface/gfx/gfx_scene_view.cpp PROPERTIES COMPILE_DEFINITIONS "CALIPER_MATCH_SUITE=\"scene_view\"")
     # The colormap by keys through the layer: the texture path's compute form and the points'
     # vertex stage, from layer and imported buffers, against map_f32_to_rgba8.
-    target_sources(caliper_gfx_tests PRIVATE ../src/gpu/colormaps/tests/gfx_colormap.cpp)
-    set_source_files_properties(../src/gpu/colormaps/tests/gfx_colormap.cpp PROPERTIES
+    target_sources(caliper_gfx_tests PRIVATE interface/gfx/gfx_colormap.cpp)
+    set_source_files_properties(interface/gfx/gfx_colormap.cpp PROPERTIES
         COMPILE_OPTIONS "-x;objective-c++;-fobjc-arc")
 endif()
 

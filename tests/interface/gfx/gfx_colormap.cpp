@@ -19,12 +19,12 @@
 // other math mode. Compiled as Objective-C++ with ARC on Apple.
 #include <doctest/doctest.h>
 #include "protocol/env_gen.h"
-#include "../../../../tests/support/gpu_skip.h"
+#include "support/gpu_skip.h"
 
 #ifdef CALIPER_HAVE_METAL
 #import <Metal/Metal.h>
 
-#include "../../../../tests/support/shaders/colormap_cases.h"
+#include "support/shaders/colormap_cases.h"
 #include "gpu/colormaps/colormap_keys.h"
 #include "compute/gfx/metal_backend.h"
 #include "gpu/shaders/generated/programs_metal.h"
@@ -52,7 +52,7 @@
 
 #include <unistd.h>
 
-// The suite's Metal environment (../../../../tests/support/gfx/gfx_main.cpp): its renderer, or nullptr without a device.
+// The suite's Metal environment (support/gfx/gfx_main.cpp): its renderer, or nullptr without a device.
 caliper_host::HostRenderer* gfx_metal_renderer();
 
 using namespace caliper_gfx;
