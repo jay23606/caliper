@@ -128,7 +128,7 @@ caliper_builder_add_tests(session
         tests/test_panel_snapshot.cpp
         tests/test_page_snapshot.cpp
         tests/test_served_sources.cpp
-        tests/test_command_server.cpp
+        "${_caliper_repo_root}/tests/commands/test_command_server.cpp"
         tests/test_acceptance.cpp
         tests/test_agent_modes.cpp
         tests/test_interactive_commands.cpp
