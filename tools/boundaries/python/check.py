@@ -7,8 +7,6 @@ from importlinter import configuration
 from importlinter.contracts.forbidden import ForbiddenContract
 from importlinter.contracts.layers import LayersContract
 
-FOLDERS = ("sdk/python/caliper",)
-
 
 def violations(graph):
     modules = graph.modules
@@ -51,7 +49,7 @@ def scan(root):
     package = Path("sdk/python")
     sys.path.insert(0, str((root / package).resolve()))
     try:
-        # A cached graph could come from the other revision.
+        # CI must see edits even when a previous run left a cache.
         graph = configuration.settings.GRAPH_BUILDER.build(["caliper"], cache_dir=None)
     finally:
         sys.path.pop(0)

@@ -12,7 +12,7 @@ from tools.boundaries.python import check as python_imports
 from tools.boundaries.web import check as web_imports
 
 
-class BoundaryCases:
+class SourceCases:
     def setUp(self):
         temporary = TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
@@ -31,7 +31,10 @@ class BoundaryCases:
 
     def test_wrong_dependency_fails(self):
         self.write(self.source, self.bad)
-        self.assertIn(self.source, next(compare(self.findings(), [])))
+        self.assertIn(self.source, {path for path, detail in self.findings()})
+
+
+class BoundaryCases(SourceCases):
 
     def test_listed_dependency_passes(self):
         self.write(self.source, self.bad)
@@ -72,7 +75,7 @@ class Includes(BoundaryCases, unittest.TestCase):
         self.assertIn(("src/app/probe.cpp", "agent/mcp/codec.h"), self.findings())
 
 
-class PythonImports(BoundaryCases, unittest.TestCase):
+class PythonImports(SourceCases, unittest.TestCase):
     tool = python_imports
     source = "sdk/python/caliper/base.py"
     good = "import caliper\n"
@@ -88,6 +91,13 @@ class PythonImports(BoundaryCases, unittest.TestCase):
     def test_initializer_cannot_import_agent_modules(self):
         self.write("sdk/python/caliper/__init__.py", self.other)
         self.assertIn(("sdk/python/caliper/__init__.py", "caliper.agent"), self.findings())
+
+    def test_interpretation_can_use_the_base(self):
+        self.assertFalse(self.findings())
+
+    def test_initializer_cannot_import_interpretation_modules(self):
+        self.write("sdk/python/caliper/__init__.py", self.bad)
+        self.assertIn(("sdk/python/caliper/__init__.py", "caliper.interp.helper"), self.findings())
 
 
 class WebImports(BoundaryCases, unittest.TestCase):
