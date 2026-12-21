@@ -148,8 +148,9 @@ except ModuleNotFoundError:  # pragma: no cover - package import fallback
 
 try:
     import registry_devices
+    import registry_events
 except ModuleNotFoundError:  # Package import in the tool tests.
-    from tools import registry_devices
+    from tools import registry_devices, registry_events
 
 REGISTRY_DIR_REL = "registry"
 KNOWN_REGISTRIES: tuple[str, ...] = (
@@ -162,6 +163,7 @@ KNOWN_REGISTRIES: tuple[str, ...] = (
     "demos",
     "offerings",
     "devices",
+    "events",
 )
 
 ALLOWED_CAPTURE_GROUPS: frozenset[str] = frozenset({"value", "major", "minor", "patch"})
@@ -2684,6 +2686,11 @@ def check_limits_copies(root: pathlib.Path, data: dict[str, Any]) -> list[str]:
 # ---------------------------------------------------------------------------
 
 
+def validate_events(data: dict[str, Any]) -> None:
+    validate_schema_version("events", data)
+    registry_events.validate(data)
+
+
 def _make_generic_handler(name: str) -> RegistryHandler:
     def validate(data: dict[str, Any]) -> None:
         validate_schema_version(name, data)
@@ -2851,6 +2858,20 @@ HANDLERS: dict[str, RegistryHandler] = {
         ),
         check_copies=check_demos_copies,
         validate_paths=validate_demos_paths,
+    ),
+    "events": RegistryHandler(
+        name="events",
+        validate=validate_events,
+        block_targets=(
+            BlockTarget("docs/agents/run-control-and-events.md", "<!-- BEGIN generated event kinds -->",
+                        "<!-- END generated event kinds -->", registry_events.kind_table),
+            BlockTarget("docs/reference/wire-protocol.md", "<!-- BEGIN generated state events -->",
+                        "<!-- END generated state events -->", registry_events.reference),
+        ),
+        full_targets=(
+            FullTarget(rel="src/core/events_gen.h", render=registry_events.header),
+            FullTarget(rel="src/core/events_json.gen.h", render=registry_events.codec),
+        ),
     ),
     "offerings": RegistryHandler(
         name="offerings",

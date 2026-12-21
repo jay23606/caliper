@@ -56,6 +56,7 @@
 #include "app/api/window_captures.h"
 #include "app/platform/open_url.h"
 #include "app/builder/app_hooks.h"
+#include "app/builder/workspace_events.h"
 #include "app/builder/app_providers.h"
 #include "app/builder/approval_cards.h"
 #include "app/builder/chat_pane.h"
@@ -114,12 +115,7 @@
 static volatile std::sig_atomic_t g_app_stop = 0;
 extern "C" void caliper_app_on_signal(int) { g_app_stop = 1; }
 
-enum class AppPage {
-    Landing,
-    Instrument,
-    Live,     // an attached training script's views (F4 Attach to process)
-    Blueprint,     // the builder session's open blueprint (builder/blueprint_page.h)
-};
+using caliper_builder::AppPage;
 
 static std::string app_window_title(const std::string& detail = {}) {
     std::string title(caliper_names::kProductAppTitle);
@@ -613,6 +609,7 @@ public:
                       << "x" << fh << ")";
         }
         caliper_host::services_init();
+        workspace_events_.start();
         // caliper.ui.v1_1 dock hints go to the instrument page's layout.
         caliper_host::set_dock_hint_sink(
             [](void* layout, const char* title, uint32_t role) {
@@ -942,13 +939,25 @@ public:
             caliper_host::LoadingRun run_frame(session_->run_control(), live_, mnist_project, mnist_attachment, starting_demo);
 #endif
 
+#if CALIPER_WITH_BUILDER
+            // Publish the complete navigation state after the drain and
+            // deferred actions, at the same boundary as the visible frame.
+            std::string instrument;
+            if (page_ == AppPage::Instrument && active_instrument_ >= 0)
+                instrument = loader_->at(active_instrument_).manifest.id;
+            else if (page_ == AppPage::Blueprint)
+                instrument = blueprint_page_->instrument_id();
+            const bool attached = live_.attached();
+            workspace_events_.ring->publish_frame(caliper_builder::AppEvent{page_, project_name(), std::move(instrument), attached,
+                attached ? live_.status().session : std::string(), attached ? live_managed_run_ : std::string()});
+#endif
             // Jobs tray (§7.5), on every page while a job runs or a failure
             // is kept (pages/instrument_page.h): this frame's jobs and whether
             // its strip is open. Each page draws the strip between its status
             // bar and its dock space, so the dock space ends above it.
             // Failures are kept until cleared, see note_failed_jobs.
             {
-                auto views = caliper_host::host_job_system().views();
+                auto views = workspace_events_.jobs();
                 note_failed_jobs(views);
                 jobs_tray_.begin_frame(std::move(views), glfwGetTime());
             }
@@ -965,6 +974,7 @@ public:
                 ctx.restart = [this](int i) { restart_instrument(i); };
                 ctx.sessions = &sessions_;
                 ctx.attach = [this](const std::string& s) { attach_session(s); };
+                ctx.running_jobs = jobs_tray_.running_count();
                 ctx.after_bars = [this] { jobs_tray_.draw(); };
                 ctx.attach_url = [this](const std::string& u) { attach_stream(u); };
                 // The attached session, which the command bar shows with F5
@@ -1157,7 +1167,7 @@ public:
                 if (!page.alive) {            // quarantined mid-frame
                     go_back = true;
                     // A failed job that caused it goes in Activity first.
-                    note_failed_jobs(caliper_host::host_job_system().views());
+                    note_failed_jobs(workspace_events_.jobs());
                     const auto& a = loader_->at(active_instrument_);
                     landing_.log(caliper_host::instrument_status_word(a.status), a.manifest.name, a.status_text);
                 }
@@ -1665,6 +1675,9 @@ public:
         h.request_capture = [this] { captures_.add(caliper_host::AppSession::kCaptureTicket); };
         h.log = [this](const std::string& e, const std::string& o, const std::string& d) { landing_.log(e, o, d); };
         h.log_own = [this](const std::string& e, const std::string& o, const std::string& d) { landing_.log_own(e, o, d); };
+#if CALIPER_WITH_BUILDER
+        so.events = workspace_events_.ring;
+#endif
         session_->start(std::move(so), std::move(h));
         blueprint_page_->set_hidden(hidden_);
         // The attached script's run (design/instruments.md, Run Control in
@@ -2326,10 +2339,11 @@ private:
 
         // Join all host jobs before closing instruments so no worker thread can
         // touch freed instrument state (matching cleanup()).
-        note_failed_jobs(caliper_host::host_job_system().views());
+        note_failed_jobs(workspace_events_.jobs());
         caliper_host::host_job_system().cancel_all_and_join();
 
         workspace_dir_ = new_workspace;
+        workspace_events_.start();
         loader_->close_all();
         scan_instruments();
 
@@ -2631,7 +2645,7 @@ private:
         const std::string left = loader_->at(idx).manifest.name;
         // Joining drops every job entry, failed ones included, so a
         // failure since the tray last looked is recorded first.
-        note_failed_jobs(caliper_host::host_job_system().views());
+        note_failed_jobs(workspace_events_.jobs());
         caliper_host::host_job_system().cancel_all_and_join();
         loader_->teardown(idx);
         active_instrument_ = -1;
@@ -4158,6 +4172,7 @@ private:
     int active_instrument_ = -1;
     int pending_home_ = -1;   // instrument idx awaiting post-render teardown (Home)
     double last_frame_time_ = 0.0;
+    caliper_host::WorkspaceEvents workspace_events_;
     caliper_host::JobsTray jobs_tray_;      // every page; failures kept until cleared
     caliper_host::InstrumentPage page_view_;  // the instrument page: bars, dock space, instrument
     bool popup_open_prev_ = false;    // a popup was open at the end of last frame

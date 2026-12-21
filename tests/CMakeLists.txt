@@ -184,6 +184,19 @@ endif()
 set_target_properties(caliper_loader_noblueprint_tests PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
 add_test(NAME caliper_loader_noblueprint COMMAND caliper_loader_noblueprint_tests)
 set_tests_properties(caliper_loader_noblueprint PROPERTIES TIMEOUT 0)
+# Job publications cross the host and the command layer. A headless session
+# can prove them without an app, a network listener or a graphics backend.
+if(CALIPER_WITH_BUILDER)
+    add_executable(caliper_job_events_tests commands/test_job_events.cpp)
+    target_link_libraries(caliper_job_events_tests PRIVATE caliper_builder_test_main caliper_host_lib
+        caliper_builder_session caliper_net caliper_test_run_marker)
+    target_compile_definitions(caliper_job_events_tests PRIVATE CALIPER_TEST_SOURCE_ROOT="${CMAKE_SOURCE_DIR}"
+        CALIPER_BUILDER_TEST_TMP="${CMAKE_CURRENT_BINARY_DIR}/test-tmp-job-events")
+    add_test(NAME caliper_job_events COMMAND caliper_job_events_tests)
+    # A test waits for the publication itself. Its workspace and data stay private.
+    set_tests_properties(caliper_job_events PROPERTIES TIMEOUT 0 ENVIRONMENT
+        "CALIPER_DATA_DIR=${CMAKE_CURRENT_BINARY_DIR}/app-data/caliper_job_events")
+endif()
 # What instrument.save writes is what the loader accepts: a builder session saves
 # an instrument and the loader lists and validates it (commands/test_blueprint_instrument_session.cpp).
 if(CALIPER_WITH_BUILDER AND NOT WIN32)
