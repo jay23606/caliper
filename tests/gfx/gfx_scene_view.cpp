@@ -34,6 +34,7 @@
 #include "live/live_scene.h"
 #include "live/scene_piece_form.h"
 #if defined(CALIPER_HAVE_SCENE_PIECES)
+#include "example_draw.h"
 #include "draw/scene_pieces.h"
 #include "draw/draw_runtime.h"
 #endif
@@ -426,30 +427,6 @@ TEST_CASE("gfx/Metal scene view: the golden frames of protocol 3.2 apply to scen
         CHECK(land.counts().arrays_live == 0);
     }
 }
-
-
-namespace {
-
-// Waits for the view's pick on Metal (the test may block; a view never does) and takes it.
-caliper_scene::PickResult take_pick(Backend& gfx, SceneView& v, caliper_scene::Hit* hit) {
-    caliper_scene::PickResult r = caliper_scene::PickResult::Pending;
-    // hang guard: stops a stuck pick poll, not a speed bar.
-    for (int tries = 0; tries < 100 && r == caliper_scene::PickResult::Pending; ++tries) {
-        gfx.wait(gfx.last_use(v.id_target()));
-        gfx.poll();
-        r = v.poll_pick(hit);
-    }
-    return r;
-}
-
-}  // namespace
-
-// Picks on Metal through the scene view's pick pass, against the identities of a CPU rasterisation
-// of the same compiled draws in pick mode (every draw opaque, writing depth where it tests it): at an
-// interior pixel of every draw of every primitive fixture, the exact entity, primitive, part and
-// item; at pointers whose nearest hit lies on the edge of the 16 x 16 window or whose window passes
-// the view's edge; a miss; and a result dropped because the view drew another frame first. The
-// world position from the depth is compared with the reference's depth unprojected in double.
 
 
 // Rectangle and lasso selections project the CPU copies of the points and the boxes' centres; a
@@ -1035,17 +1012,8 @@ ShapeComparison compare_shapes(const std::vector<uint8_t>& piece, const std::vec
 
 // The answer to a pick that the view asked, once its readbacks are in.
 caliper_scene::PickResult take_any_pick(Backend& gfx, SceneView& v, caliper_scene::Hit* hit) {
-    caliper_scene::PickResult r = caliper_scene::PickResult::Pending;
-    // hang guard: stops a stuck pick poll, not a speed bar.
-    for (int tries = 0; tries < 10000 && r == caliper_scene::PickResult::Pending; ++tries) {
-        gfx.wait(gfx.last_use(v.id_target()));
-        // The pieces' pick reads the ID target and the depth: each readback is a use of its texture.
-        if (v.id_target()) gfx.wait(gfx.last_use(v.id_target()));
-        if (v.depth_target()) gfx.wait(gfx.last_use(v.depth_target()));
-        gfx.poll();
-        r = v.poll_pick(hit);
-    }
-    return r;
+    REQUIRE(caliper_test_pieces::wait_for_pick_readbacks(gfx, v.id_target(), v.depth_target()));
+    return v.poll_pick(hit);
 }
 
 void capture_shapes(const std::string& name, const std::vector<uint8_t>& piece, const std::vector<uint8_t>& reference, int S) {
@@ -1258,6 +1226,180 @@ TEST_CASE("gfx/scene view: browser refusals report each entity and clear on scen
     REQUIRE_MESSAGE(view.render(64, 64, 1.0f, 0xff000000u, &why), why);
     CHECK(view.notes().empty());
     CHECK(view.shape_runtimes().empty());
+}
+
+// Input and pixels. One vertical wall crosses one ring arc. The arc writes an
+// ID without depth. Beside the intersection the same pick window contains
+// the arc at clear depth and the wall at its own, nearer depth.
+namespace {
+
+struct WallAndArc {
+    static constexpr auto size = scene_fixtures::SurfaceRowFixture::kSize;
+    static constexpr auto clear = scene_fixtures::SurfaceRowFixture::kClear;
+    // Half a pick radius leaves the pointer on the arc and the wall inside the window.
+    static constexpr float y = size / 2;
+    static constexpr float x = y + PickWindow{}.radius / 2;
+    caliper_draw::RetainedDrawFeed feed;
+    uint32_t width = size;
+    float scale = 1;
+    std::string why;
+
+    void open(SceneView& view) {
+        namespace ex = caliper_test_pieces;
+        auto data = std::make_shared<ex::ArcResources>(ex::arc_resources());
+        // Opposite tokens put the midpoint on the Y axis. At unit weight
+        // arc_point raises it by half the control point height.
+        data->arcs = {{0, ex::kTokens / 2, 0, 0, 1, 0}};
+        auto& arc = feed.captured.emplace_back();
+        arc.program.piece = ex::ring_arcs();
+        arc.program.instance.program = "arc";
+        arc.program.pick_id = 1u << 24;  // DrawHost's first program ID
+        auto add = [&](const char* name, const auto& rows) {
+            caliper_draw::ResourceVersion v;
+            v.resource = name;
+            v.step = 0;  // first publication
+            v.count = uint32_t(rows.size());
+            v.size = rows.size() * sizeof(rows.front());
+            v.bytes = reinterpret_cast<const uint8_t*>(rows.data());
+            v.owner = data;
+            arc.resources.emplace_back(v);
+        };
+        add("heads", data->heads);
+        add("arcs", data->arcs);
+        add("labels", data->labels);
+        view.set_draw_feed(&feed);
+        Orbit eye;
+        eye.azimuth = kPi / 2;  // look along Z at the arc midpoint
+        eye.elevation = 0;
+        eye.target[1] = (0.1 + 0.5) / 2;
+        REQUIRE(view.set_orbit(eye));
+        const float wall[] = {0, -1, 0, 0, 1, 0};  // span the ring diameter
+        wire::SceneUpdate u;
+        u.path = "wall";
+        u.part = CALIPER_NET_PART_LINES;
+        u.params.set("mode", CALIPER_NET_LINES_SEGMENTS);
+        u.arrays.push_back(wire::Section::make("positions", CALIPER_NET_DTYPE_F32, {2, 3}, wall, sizeof(wall)));
+        REQUIRE_MESSAGE(view.apply(u, &why), why);
+        draw(view);
+        REQUIRE(view.draw_runtimes().size() == 1);
+        const auto& status = view.draw_runtimes().front()->status();
+        REQUIRE_MESSAGE(status.state == caliper_draw::DrawState::running, status.error.message);
+    }
+
+    void draw(SceneView& view) {
+        REQUIRE_MESSAGE(view.render(width, size, scale, clear, &why), why);
+    }
+};
+
+}  // namespace
+
+TEST_CASE("gfx/scene view: a click keeps the nearer wall across an identical program draw") {
+    WallAndArc scene;
+    ViewRig rig;
+    if (!rig.init(CALIPER_NET_SPACE_3D, "+y")) CALIPER_SKIP_NO_GPU("no scene backend");
+    auto& view = *rig.view;
+    scene.open(view);
+    const auto click = [&](bool redraw) {
+        CAPTURE(redraw);
+        REQUIRE(view.request_pick(scene.x, scene.y, &scene.why));
+        const auto ticket = view.request_program_pick(scene.x, scene.y, &scene.why);
+        REQUIRE(ticket);
+        REQUIRE(caliper_test_pieces::wait_for_pick_readbacks(view.backend(), view.id_target(), view.depth_target()));
+        if (redraw) {
+            const auto read = view.backend().last_use(view.id_target());
+            scene.draw(view);
+            REQUIRE(view.backend().last_use(view.id_target()) > read);
+        }
+        Hit wall;
+        caliper_draw::PickedItem arc;
+        float depth = 0;
+        const auto result = view.poll_pick(&wall);
+        REQUIRE(view.poll_program_pick(ticket, &arc, &depth) == PickResult::Hit);
+        REQUIRE(arc.program == "arc");
+        REQUIRE(arc.item == 0);
+        MESSAGE("redraw=", redraw, " entity=", int(result), " depth=", wall.depth, " arc=", arc.item, " depth=", depth);
+        REQUIRE(result == PickResult::Hit);
+        CHECK(view.tree().path(wall.entity) == "wall");
+        CHECK(wall.item == 0);
+        CHECK(wall.depth < depth);
+        return view.pick_detail(wall);
+    };
+    const auto immediate = click(false);
+    const auto after = click(true);
+    CHECK(after == immediate);
+}
+
+TEST_CASE("gfx/scene view: a restored camera and color changes keep the wall") {
+    WallAndArc scene;
+    ViewRig rig;
+    if (!rig.init(CALIPER_NET_SPACE_3D, "+y")) CALIPER_SKIP_NO_GPU("no scene backend");
+    auto& view = *rig.view;
+    scene.open(view);
+    REQUIRE(view.request_pick(scene.x, scene.y, &scene.why));
+    const auto camera = view.camera();
+    const bool moved = view.moved();
+    view.orbit(1, 0);
+    view.restore_camera(camera, moved);
+    view.set_pick_bindings({}, "", scene.clear, scene.clear);
+    ++scene.feed.revision_value;   // same programs in this panel
+    const auto retained = view.retain_color_target();
+    scene.draw(view);
+    Hit hit;
+    const auto result = take_any_pick(view.backend(), view, &hit);
+    REQUIRE(result == PickResult::Hit);
+    CHECK(view.tree().path(hit.entity) == "wall");
+}
+
+TEST_CASE("gfx/scene view: a new click supersedes both pending picks") {
+    WallAndArc scene;
+    ViewRig rig;
+    if (!rig.init(CALIPER_NET_SPACE_3D, "+y")) CALIPER_SKIP_NO_GPU("no scene backend");
+    auto& view = *rig.view;
+    scene.open(view);
+    REQUIRE(view.request_pick(scene.x, scene.y, &scene.why));
+    const auto first = view.request_program_pick(scene.x, scene.y, &scene.why);
+    REQUIRE(first);
+    // The upper left corner is outside both shapes.
+    REQUIRE(view.request_pick(0, 0, &scene.why));
+    const auto last = view.request_program_pick(0, 0, &scene.why);
+    REQUIRE(last);
+    CHECK(view.poll_program_pick(first, nullptr, nullptr) == PickResult::Dropped);
+    REQUIRE(caliper_test_pieces::wait_for_pick_readbacks(view.backend(), view.id_target(), view.depth_target()));
+    Hit hit;
+    CHECK(view.poll_pick(&hit) == PickResult::Miss);
+    CHECK(view.poll_program_pick(last, nullptr, nullptr) == PickResult::Miss);
+}
+
+TEST_CASE("gfx/scene view: changed pick content drops the pending wall") {
+    WallAndArc scene;
+    ViewRig rig;
+    if (!rig.init(CALIPER_NET_SPACE_3D, "+y")) CALIPER_SKIP_NO_GPU("no scene backend");
+    auto& view = *rig.view;
+    scene.open(view);
+    REQUIRE(view.request_pick(scene.x, scene.y, &scene.why));
+    REQUIRE(caliper_test_pieces::wait_for_pick_readbacks(view.backend(), view.id_target(), view.depth_target()));
+    SUBCASE("camera") { view.orbit(1, 0); }
+    SUBCASE("wall depth") { view.set_style("wall", {1}); }
+    SUBCASE("hidden wall") { view.set_entity_filter("none", [](const auto&) { return false; }); }
+    SUBCASE("pick bindings") { view.set_pick_bindings({}, "tokens", 0, 0); }
+    SUBCASE("data step") {
+        for (auto& r : scene.feed.captured.front().resources) ++r.version.step;
+    }
+    SUBCASE("replacement at the same step") {
+        // An empty arc list removes its IDs from the shared target.
+        auto& arcs = scene.feed.captured.front().resources.at(1).version;
+        REQUIRE(arcs.resource == "arcs");
+        ++arcs.serial;
+        arcs.count = arcs.size = 0;
+    }
+    SUBCASE("cursor") { ++scene.feed.captured.front().inputs.cursor_step; }
+    SUBCASE("new attachment") { ++scene.feed.captured.front().inputs.epoch; }
+    SUBCASE("program removed") { view.set_draw_feed(nullptr); }
+    SUBCASE("target size") { ++scene.width; }
+    SUBCASE("pixel scale") { ++scene.scale; }
+    scene.draw(view);
+    Hit hit;
+    CHECK(view.poll_pick(&hit) == PickResult::Dropped);
 }
 
 TEST_CASE("gfx/Metal scene view: an unchanged frame stays idle and a changed frame drops its pending pick") {

@@ -7,7 +7,15 @@
 
 #include "example_pieces.h"
 
+#include <algorithm>
+
 namespace caliper_test_pieces {
+
+// Native backends complete submissions in serial order. The later texture
+// use covers both copies, including the depth read when the target has one.
+inline bool wait_for_pick_readbacks(caliper_gfx::Backend& gfx, caliper_gfx::Texture ids, caliper_gfx::Texture depth) {
+    return gfx.wait(std::max(gfx.last_use(ids), gfx.last_use(depth)));
+}
 
 inline caliper_draw::DrawChecks draw_checks() {
     caliper_draw::DrawChecks c = caliper_draw::DrawChecks::pieces();

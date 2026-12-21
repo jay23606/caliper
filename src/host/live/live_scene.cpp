@@ -1,5 +1,6 @@
 // live_scene.cpp: the scene view of the shared view layer (live_scene.h).
 #include "live/live_scene.h"
+#include "live/camera_drag.h"
 #include "live/scene_piece_form.h"
 
 #include "gfx/colormap_keys.h"
@@ -155,6 +156,11 @@ struct SceneView::ProgramSlot {
     uint64_t reported_instances = 0; // their instances
     std::string reported_warning; // the warning of the last report
     std::chrono::steady_clock::time_point installed;
+    // A piece can move geometry through Params without a new install. The
+    // cursor and attachment identify data even when two runs use the same step.
+    std::vector<uint8_t> params;
+    int64_t cursor = -1;
+    uint64_t epoch = 0;
 };
 
 struct SceneView::ColorTarget {
@@ -726,11 +732,19 @@ void SceneView::reconcile_programs() {
         for (const caliper_draw::PanelProgram& p : feed->programs()) {
             if (!p.refused.ok()) continue;   // the feed reports a refusal before any runtime
             std::unique_ptr<ProgramSlot> slot;
-            for (auto& d : draws_)
+            for (size_t i = 0; i < draws_.size(); ++i) {
+                auto& d = draws_[i];
                 if (d && d->shape == shape && d->marks == mark && d->program == p.instance.program &&
-                    d->revision == p.revision)
+                    d->revision == p.revision) {
+                    // Draw order resolves equal depths. A feed revision alone
+                    // can concern a different panel.
+                    if (!mark && i != next.size()) pick_dirty_ = true;
                     slot = std::move(d);
+                    break;
+                }
+            }
             if (!slot) {
+                if (!mark) pick_dirty_ = true;   // a new ID or depth writer
                 slot = std::make_unique<ProgramSlot>();
                 slot->program = p.instance.program;
                 slot->revision = p.revision;
@@ -749,6 +763,8 @@ void SceneView::reconcile_programs() {
             next.push_back(std::move(slot));
         }
     }
+    for (const auto& d : draws_)
+        if (d && !d->marks) pick_dirty_ = true;   // a removed writer
     draws_ = std::move(next);   // a program no longer in the feed releases its objects
     refresh_piece_notes();
     panel_over_ = 0;
@@ -911,8 +927,22 @@ void SceneView::draw_programs() {
             d->runtime->encode_color(&color, &draw_target);
             if (!gfx_.submit(std::move(color))) d->runtime->frame_refused(gfx_.last_error());
         }
+        const auto step = d->reported_step;
+        const auto draws = d->reported_draws;
+        const auto instances = d->reported_instances;
         report_state(feed, &d->reported, &d->reported_step, &d->reported_ms, &d->reported_frames,
                      &d->reported_draws, &d->reported_instances, &d->reported_warning, *d->runtime);
+        // Each shape reports its batch generation as its step. Check each
+        // writer separately because another writer can stay at a later step.
+        // A skipped pass or a shorter batch also removes IDs at the same step.
+        if (!d->marks && (step != d->reported_step || draws != d->reported_draws ||
+                          instances != d->reported_instances || d->cursor != in.cursor_step ||
+                          d->epoch != in.epoch || d->params != in.params)) {
+            pick_dirty_ = true;
+            d->cursor = in.cursor_step;
+            d->epoch = in.epoch;
+            d->params = std::move(in.params);
+        }
     }
     key_mask_consumers_ = std::move(consumers);
     if (key_masks_) {
@@ -970,8 +1000,9 @@ void SceneView::draw_programs() {
 
 void SceneView::set_pick_bindings(std::map<std::pair<std::string, int>, PickBinding> bindings,
                                    std::string program_space, std::uint32_t hover, std::uint32_t selection) {
-    if (pick_bindings_ == bindings && program_pick_space_ == program_space &&
-        pick_hover_color_ == hover && pick_selection_color_ == selection) return;
+    const bool rebound = pick_bindings_ != bindings || program_pick_space_ != program_space;
+    if (!rebound && pick_hover_color_ == hover && pick_selection_color_ == selection) return;
+    if (rebound) pick_dirty_ = true;   // colors alone leave the keys unchanged
     pick_bindings_ = std::move(bindings);
     program_pick_space_ = std::move(program_space);
     pick_hover_color_ = hover;
@@ -1557,6 +1588,8 @@ bool SceneView::render(uint32_t width, uint32_t height, float pixel_scale, uint3
     apply_entity_filter();
     const bool depth = tree_.space() == Space::k3D;
     const bool resize_target = !color_ || width != width_ || height != height_ || bool(depth_) != depth;
+    // The viewport maps the click to texels. Pixel scale sets stroke widths.
+    if (resize_target || pixel_scale != scale_) pick_dirty_ = true;
     if (resize_target) changed();
     if (pixel_scale != scale_ || clear_rgba != clear_) {
         scale_ = pixel_scale;
@@ -1722,20 +1755,25 @@ bool SceneView::render(uint32_t width, uint32_t height, float pixel_scale, uint3
     const auto t1 = std::chrono::steady_clock::now();
     const caliper_gfx::Serial s = gfx_.submit(std::move(frame));
     cost_.submit_ms = ms_since(t1);
-    dirty_ = false;
-    drawn_revision_ = tree_.revision();
-    drawn_pose_ = tree_.pose_revision();
     if (s == 0) {
         if (why) *why = "the layer refused the frame: " + gfx_.last_error();
         return false;
     }
     ++cost_.frames;
     ++generation_;
-    if (pick_dirty_) ++pick_generation_;
-    pick_dirty_ = false;
+    dirty_ = false;
     picture_ = true;
-    drawn_camera_ = effective_camera();
     draw_programs();
+    // Publish one version after all writers submit. Compare the camera after
+    // the fit, because a press can restore it before the draw.
+    const ViewCamera camera = effective_camera();
+    if (pick_dirty_ || tree_.revision() != drawn_revision_ || tree_.pose_revision() != drawn_pose_ ||
+        !same_camera(camera, drawn_camera_))
+        ++pick_generation_;
+    pick_dirty_ = false;
+    drawn_revision_ = tree_.revision();
+    drawn_pose_ = tree_.pose_revision();
+    drawn_camera_ = camera;
     if (late) changed();   // the late program's frame follows once its pending frame is done
     return true;
 }
