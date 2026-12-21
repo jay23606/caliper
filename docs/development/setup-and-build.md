@@ -243,7 +243,7 @@ The C++ example can use the MNIST data cache from the Python example. From the c
 
 ```sh
 ./cmake-build-mnist/mnist_train --mode app --device cuda \
-  --steps 80 --probe-every 5 --pace 0.05 --assets "$PWD/python/caliper/_web"
+  --steps 80 --probe-every 5 --pace 0.05 --assets "$PWD/sdk/python/caliper/_web"
 ```
 
 Open the private stream link in the local browser. Apply the same `embedding` payload check and confirm that the trainer prints `done`. Both senders complete the copies of the CUDA embedding points and labels to host memory before they send the snapshot.
