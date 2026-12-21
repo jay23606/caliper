@@ -124,7 +124,7 @@ A new command adds one row to the command table and one handler in the `core` mo
 
 The tracked source folders match the [Layers](#layers) table. [Layout Checks](ci.md#layout-checks) covers this comparison and the test locations in [Test Structure](testing.md#test-structure).
 
-The move tools remain for [Enforced Boundaries](../roadmap/plan.md#enforced-boundaries). The script `tools/move_layers.py` uses `tools/codebase-structure-rules.txt`. The file `tools/codebase-structure-map.tsv` maps the original index to the new paths.
+The move tools remain for [Enforced Boundaries](../roadmap/plan.md#enforced-boundaries). The script `tools/move_layers.py` uses `tools/codebase-structure-rules.txt`. The file `tools/codebase-structure-map.tsv` records the move from the original index. Caliper App copies the help pages from `docs/` with their relative paths and links intact.
 
 Most properties do not hold. The table states the state of each property.
 
