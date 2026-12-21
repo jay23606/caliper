@@ -948,7 +948,7 @@ public:
             else if (page_ == AppPage::Blueprint)
                 instrument = blueprint_page_->instrument_id();
             const bool attached = live_.attached();
-            workspace_events_.ring->report(caliper_builder::AppEvent{page_, project_name(), std::move(instrument), attached,
+            workspace_events_.ring->publish_frame(caliper_builder::AppEvent{page_, project_name(), std::move(instrument), attached,
                 attached ? live_.status().session : std::string(), attached ? live_managed_run_ : std::string()});
 #endif
             // Jobs tray (§7.5), on every page while a job runs or a failure

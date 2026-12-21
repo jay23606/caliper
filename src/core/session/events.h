@@ -1,5 +1,5 @@
 #pragma once
-// The event ring (design/instruments.md, Events): the last 1,024 things that
+// The event ring (design/instruments.md, Events): the last changes of each kind that
 // happened in the app, which the command events.wait gives to an agent.
 //
 // registry/events.toml defines the kinds and public fields. Each push adds
@@ -11,7 +11,7 @@
 // oldest event kept. A read returns the events after the cursor that match a
 // filter of kinds and panels, at most `limit`, and a new cursor past every
 // event it looked at. When the ring dropped events after the cursor before
-// the read, `lost` counts them, whatever their kind.
+// the read, `lost` spans the gap through the last eviction of a requested kind.
 //
 // Threads: push(), read(), wait() and close() are safe from any thread. The
 // handler of events.wait never waits, because the command queue runs it on
@@ -55,7 +55,7 @@ struct EventFilter {
 struct EventRead {
     std::vector<Event> events;        // oldest first
     std::uint64_t cursor = 0;         // past every event looked at
-    std::uint64_t lost = 0;           // dropped after the given cursor before this read
+    std::uint64_t lost = 0;           // span through the latest relevant eviction
     bool more = false;                // more matching events wait beyond the limit
 };
 
@@ -69,9 +69,9 @@ public:
     EventRing& operator=(const EventRing&) = delete;
 
     std::uint64_t push(Event event) override;
-    void report(const JobEvent& job) override;
-    void forget_job(std::uint64_t id) override;
-    void report(const AppEvent& app);
+    std::unique_ptr<JobPublication> track_job() override;
+    // Publish after the command drain and all deferred actions for this frame.
+    void publish_frame(const AppEvent& app);
     // State and cursor share one lock. Reads after this cursor cannot miss
     // an update that arrived while the client received its snapshot.
     EventRead snapshot(const EventFilter& filter = {}) const;
@@ -85,7 +85,8 @@ public:
     // matches, it returns empty at once and holds nothing.
     std::optional<bool> wait_if_room(std::uint64_t cursor, const EventFilter& filter,
                                      std::optional<std::chrono::steady_clock::time_point> deadline,
-                                     std::size_t max_waiting, const std::atomic<bool>* cancelled = nullptr) const;
+                                     std::size_t max_waiting, const std::atomic<bool>* cancelled = nullptr,
+                                     const CommandQueue* queue = nullptr) const;
     // A disconnected caller no longer owns a wait slot.
     void cancel_wait(std::atomic<bool>& cancelled);
     // The seq of the newest event; 0 before the first.
@@ -93,11 +94,14 @@ public:
     // The callers that wait() holds now, such as a long poll of events.wait;
     // with a kind, only those whose filter takes that kind.
     std::size_t waiting(std::optional<EventKind> kind = std::nullopt) const;
+    // Let callers of a stopped queue leave without closing a borrowed ring.
+    void end_session();
     // Wakes every waiter; later pushes are dropped.
     void close();
 
 private:
-    std::uint64_t publish(Event event, std::optional<std::uint64_t> key);
+    class JobRecord;
+    std::uint64_t publish(Event event, Event* record, bool remove = false);
     struct State;
     std::unique_ptr<State> state_;
 };

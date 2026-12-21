@@ -13,6 +13,7 @@
 namespace caliper_host {
 using caliper_builder::JobState;
 using caliper_builder::JobEventSink;
+using caliper_builder::JobPublication;
 
 void JobOwner::record_fault(const std::string& label, const std::string& fault) {
     std::lock_guard<std::mutex> lk(mu_);
@@ -31,13 +32,17 @@ thread_local const std::shared_ptr<JobOwner>* t_owner = nullptr;
 constexpr std::size_t kRemoteJobEntries = 256;
 constexpr char kPressureStopped[] = "refused: stopped due to critical system memory pressure";
 
-void report(const std::weak_ptr<JobEventSink>& events, const JobSystem::JobView& view, JobState state) {
-    if (auto sink = events.lock()) {
-        std::string reason;
-        if (state == JobState::Failed) reason = view.message.empty() ? "The job failed." : view.message;
-        if (state == JobState::Cancelled) reason = "Cancellation requested.";
-        sink->report({view.id, view.label, state, view.progress, view.message, std::move(reason)});
-    }
+std::unique_ptr<JobPublication> track(const std::weak_ptr<JobEventSink>& events) {
+    if (auto sink = events.lock()) return sink->track_job();
+    return {};
+}
+
+void report(const std::unique_ptr<JobPublication>& events, const JobSystem::JobView& view, JobState state) {
+    if (!events) return;
+    std::string reason;
+    if (state == JobState::Failed) reason = view.message.empty() ? "The job failed." : view.message;
+    if (state == JobState::Cancelled) reason = "The worker observed the cancellation request.";
+    events->report({view.id, view.label, state, view.progress, view.message, std::move(reason)});
 }
 
 JobState end_state(const JobSystem::JobView& view) {
@@ -46,7 +51,7 @@ JobState end_state(const JobSystem::JobView& view) {
     return view.cancelled ? JobState::Cancelled : JobState::Done;
 }
 
-void report_child_update(const std::weak_ptr<JobEventSink>& events, const JobSystem::JobView& before,
+void report_child_update(const std::unique_ptr<JobPublication>& events, const JobSystem::JobView& before,
                          const JobSystem::JobView& view) {
     // The child can return between two publications. Report the last change
     // before the end, but never mistake a failure reason for progress text.
@@ -62,9 +67,6 @@ void report_child_update(const std::weak_ptr<JobEventSink>& events, const JobSys
     if (!view.running) report(events, view, end_state(view));
 }
 
-void forget(const std::weak_ptr<JobEventSink>& events, uint64_t id) {
-    if (auto sink = events.lock()) sink->forget_job(id);
-}
 } // namespace
 
 JobOwnerScope::JobOwnerScope(const std::shared_ptr<JobOwner>& owner)
@@ -95,14 +97,19 @@ struct JobSystem::Job {
     std::atomic<float> progress{0.0f};  // jobs.v1 returns zero before a report.
     mutable std::mutex mutex;
     bool pressure_stopped = false;
+    std::atomic<bool> observed_cancel{false};
     bool ended = false;
     std::string message;
-    std::weak_ptr<JobEventSink> events;
+    std::unique_ptr<JobPublication> events;
     std::function<void(const CaliperJobControl*)> fn;
     std::thread thread;
 
     static bool cancelled(const CaliperJobControl* ctl) {
-        return reinterpret_cast<const ControlBlock*>(ctl)->cancelled.load();
+        auto& block = *reinterpret_cast<const ControlBlock*>(ctl);
+        if (!block.cancelled.load()) return false;
+        // A request that the worker never saw cannot change a successful end.
+        block.job->observed_cancel.store(true);
+        return true;
     }
 
     static void update(const CaliperJobControl* ctl, float frac, const char* msg) {
@@ -119,7 +126,7 @@ struct JobSystem::Job {
     }
 
     void emit(JobState state) const {
-        if (!events.expired()) report(events, {id, label, progress.load(), message}, state);
+        if (events) report(events, {id, label, progress.load(), message}, state);
     }
 
     void cancel() {
@@ -127,18 +134,20 @@ struct JobSystem::Job {
         if (!ended) block.cancelled.store(true);
     }
 
-    void finish(std::string failure = {}) {
+    void finish(std::string failure = {}, bool detached = false) {
         std::lock_guard<std::mutex> lock(mutex);
         // Shutdown may already have released an unresponsive worker. Its
         // eventual return cannot replace the end that the owner published.
         if (ended) return;
         ended = true;
-        if (!failure.empty() && !pressure_stopped) {
+        if (!failure.empty() && (!pressure_stopped || detached)) {
             message = std::move(failure);
             failed.store(true);
         }
-        emit(failed.load() ? JobState::Failed : block.cancelled.load() ? JobState::Cancelled : JobState::Done);
+        // A reader can clear a finished job as soon as it sees the end.
+        // The owner joins the thread before it releases the job record.
         running.store(false);
+        emit(failed.load() ? JobState::Failed : observed_cancel.load() ? JobState::Cancelled : JobState::Done);
     }
 };
 
@@ -182,7 +191,7 @@ JobSystem::Submission JobSystem::start(std::string label, std::function<void(con
     job->block.ctl.cancelled = &Job::cancelled;
     job->block.ctl.progress = &Job::update;
     job->block.job = job.get();
-    job->events = events_;
+    job->events = track(events_);
     Job* raw = job.get();
     jobs_.push_back(std::move(job));
     // Allocation of an ID accepts the entry into the tray. Even a refusal
@@ -301,7 +310,7 @@ JobSystem::JobView JobSystem::view_of(const Job& job, std::size_t text_bytes) {
     std::lock_guard<std::mutex> lock(job.mutex);
     view.running = job.running.load();
     view.failed = job.failed.load();
-    view.cancelled = !view.running && !view.failed && job.block.cancelled.load();
+    view.cancelled = !view.running && !view.failed && job.observed_cancel.load();
     view.label = bounded_text(job.label);
     view.progress = job.progress.load();
     view.message = bounded_text(job.message);
@@ -324,12 +333,11 @@ uint64_t JobSystem::add_remote_view(JobView view) {
         const auto finished = std::find_if(remote_jobs_.begin(), remote_jobs_.end(),
             [](const auto& entry) { return !entry.second.view.running; });
         if (finished == remote_jobs_.end()) return 0;
-        forget(finished->second.events, finished->first);
         remote_jobs_.erase(finished);
     }
     const uint64_t id = next_id_++;
     view.id = id;
-    RemoteJob remote{std::move(view), false, false, events_};
+    RemoteJob remote{std::move(view), false, false, track(events_)};
     // A short child job may already have ended at its first publication.
     // Establish its identity and start before the first observed state.
     const JobView initial{id, remote.view.label};
@@ -393,8 +401,7 @@ void JobSystem::order_views(std::vector<JobView>& out) {
 }
 
 int JobSystem::reap_finished_locked() {
-    // running==false is the worker's last store, so these joins only wait for
-    // the thread to fall off the end of its lambda — instant.
+    // Once the callback returns, the worker only publishes its final state.
     int n = 0;
     for (auto& j : jobs_)
         if (!j->running.load() && j->thread.joinable()) {
@@ -417,14 +424,12 @@ void JobSystem::clear_finished() {
         while (remote != remote_jobs_.end()) {
             if (remote->second.view.running) ++remote;
             else {
-                forget(remote->second.events, remote->first);
                 remote = remote_jobs_.erase(remote);
             }
         }
         auto it = jobs_.begin();
         while (it != jobs_.end()) {
             if (!(*it)->running.load()) {
-                forget((*it)->events, (*it)->id);
                 done.push_back(std::move(*it));
                 it = jobs_.erase(it);
             } else ++it;
@@ -459,7 +464,6 @@ bool JobSystem::cancel_all_and_join(std::chrono::milliseconds deadline, bool kee
             if (j->running.load()) { any_running = true; continue; }
             if (j->thread.joinable()) j->thread.join();
             if (!keep_finished) {
-                forget(j->events, j->id);
                 j.reset();
             }
         }
@@ -477,13 +481,13 @@ bool JobSystem::cancel_all_and_join(std::chrono::milliseconds deadline, bool kee
         if (!j || !j->thread.joinable()) continue;
         if (!j->running.load()) {
             j->thread.join();
-            if (!keep_finished) forget(j->events, j->id);
             continue;
         }
         if (n++) names += ", ";
         names += "\"" + j->label + "\" (#" + std::to_string(j->id) + ")";
-        j->finish();
-        if (!keep_finished) forget(j->events, j->id);
+        // The session cannot confirm a worker end after it releases the handle.
+        j->finish("The session ended and detached the worker.", true);
+        j->events.reset();
         j->thread.detach();
         (void)j.release();
     }

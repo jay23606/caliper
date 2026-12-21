@@ -156,7 +156,7 @@ private:
         JobView view;
         bool cancel_requested = false;
         bool pressure_stopped = false;
-        std::weak_ptr<caliper_builder::JobEventSink> events;
+        std::unique_ptr<caliper_builder::JobPublication> events;
     };
     static JobView view_of(const Job& job, std::size_t text_bytes = std::string::npos);
     Submission start(std::string label, std::function<void(const CaliperJobControl*)> fn,

@@ -81,15 +81,19 @@ TEST_CASE("events.wait reports an ordered job with one result even after the wor
     CHECK(states[2].message == "written");
     CHECK(states[3].state == JobState::Done);
     CHECK(states[3].message == "written");
+    const auto before_clear = bench.ring->latest();
     bench.jobs.clear_finished();
+    const auto changes = bench.read({{"cursor", before_clear}});
+    REQUIRE(changes.at("events").size() == 1);
+    CHECK(changes.at("events")[0].get<JobEvent>().state == JobState::Removed);
     CHECK(bench.read({{"snapshot", true}}).at("events").empty());
 }
 
 TEST_CASE("a late reader receives current state after rollover and resumes at the same cursor") {
-    // One slot forces the app state out of history when the job starts.
+    // One job slot forces the start to replace acceptance in history.
     Bench bench("job-late", 1);
     const AppEvent app{AppPage::Live, "demo", {}, true, "source", "run-id"};
-    bench.ring->report(app);
+    bench.ring->publish_frame(app);
     std::promise<void> entered;
     std::promise<void> release;
     auto submitted = bench.jobs.submit("held", [&entered, resume = release.get_future().share()] {
@@ -111,14 +115,18 @@ TEST_CASE("a late reader receives current state after rollover and resumes at th
 TEST_CASE("events.wait reports cancellation only after the callback returns") {
     Bench bench("job-cancel");
     std::promise<void> release;
-    auto submitted = bench.jobs.submit("cancel", [resume = release.get_future().share()] { resume.wait(); });
-    REQUIRE(submitted.refusal.empty());
-    bench.jobs.request_cancel(submitted.id);
+    auto resume = release.get_future();
+    const auto id = bench.jobs.submit("cancel", [](void* user, const CaliperJobControl* ctl) {
+        static_cast<std::future<void>*>(user)->wait();
+        ctl->cancelled(ctl);
+    }, &resume);
+    REQUIRE(id);
+    bench.jobs.request_cancel(id);
     const auto pending = bench.read({{"snapshot", true}});
     release.set_value();
     const auto before = pending.at("events").at(0).get<JobEvent>();
     CHECK((before.state == JobState::Accepted || before.state == JobState::Started));
-    const auto states = bench.through_end(submitted.id);
+    const auto states = bench.through_end(id);
     REQUIRE(states.size() == 3);  // No progress reports before the end.
     CHECK(states.back().state == JobState::Cancelled);
     CHECK_FALSE(states.back().reason.empty());
@@ -137,13 +145,13 @@ TEST_CASE("events.wait carries the worker failure reason") {
     CHECK(late.at("events")[0].get<JobEvent>().reason == states.back().reason);
 }
 
-TEST_CASE("an app event replaces the entire attachment and repeated frames add no change") {
+TEST_CASE("the frame boundary replaces the entire attachment and repeated frames add no change") {
     Bench bench("app-change");
     AppEvent app{AppPage::Blueprint, "demo", "model", true, "source", "run-id"};
-    bench.ring->report(app);
+    bench.ring->publish_frame(app);
     const auto initial = bench.read({{"snapshot", true}});
-    bench.ring->report(app);
-    bench.ring->report(AppEvent{AppPage::Landing, "demo", {}, false, {}, {}});
+    bench.ring->publish_frame(app);
+    bench.ring->publish_frame(AppEvent{AppPage::Landing, "demo", {}, false, {}, {}});
     const auto changes = bench.read({{"cursor", initial.at("cursor")}, {"kinds", {event_kind_name(EventKind::app)}}});
     REQUIRE(changes.at("events").size() == 1);
     const auto after = changes.at("events")[0].get<AppEvent>();
@@ -189,4 +197,119 @@ TEST_CASE("a child job confirms cancellation once even if its process disconnect
     const auto states = bench.through_end(id);
     REQUIRE(states.size() == 3);  // An unchanged status request adds no progress.
     CHECK(states.back().state == JobState::Cancelled);
+}
+
+TEST_CASE("a failed open leaves the host job stream available") {
+    Bench bench("busy-owner");
+    SessionOptions options;
+    options.events = bench.ring;
+    const auto busy = Session::open(bench.session->workspace(), std::move(options));
+    REQUIRE(busy.error.code == caliper_codes::kSessionStateOwned);
+    std::promise<void> exited;
+    const auto job = bench.jobs.submit("scan", [&] { exited.set_value_at_thread_exit(); });
+    REQUIRE(job.refusal.empty());
+    exited.get_future().wait();
+    const auto snapshot = bench.read({{"snapshot", true}});
+    REQUIRE(snapshot.at("events").size() == 1);
+    CHECK(snapshot.at("events")[0].get<JobEvent>().state == JobState::Done);
+}
+
+TEST_CASE("a progress flood retains the latest value and leaves an approval readable") {
+    // Acceptance, start, one progress value and one end must fit.
+    constexpr std::size_t slots = 4;
+    Bench bench("progress", slots);
+    const auto card = session_test::invoke(*bench.session, "run.set_param", {{"name", "lr"}, {"value", 0.01}},
+                                           CommandOrigin::mcp);
+    REQUIRE_FALSE(card.approval.empty());
+    std::promise<void> exited;
+    const auto id = bench.jobs.submit("batches", [](void* user, const CaliperJobControl* ctl) {
+        static_cast<std::promise<void>*>(user)->set_value_at_thread_exit();
+        // More reports than slots would evict even the start without replacement.
+        for (std::size_t i = 0; i <= slots; ++i)
+            ctl->progress(ctl, static_cast<float>(i) / slots, nullptr);
+    }, &exited);
+    REQUIRE(id);
+    exited.get_future().wait();
+    const auto reply = bench.read(json::object());
+    CHECK(reply.at("lost") == 0);
+    const auto& events = reply.at("events");
+    REQUIRE(events.size() == slots + 1);
+    CHECK(events.front().at("approval") == card.approval);
+    CHECK(events[3].get<JobEvent>().state == JobState::Progress);
+    CHECK(events[3].get<JobEvent>().progress == 1.0f);
+}
+
+TEST_CASE("a cancel request that crosses success cannot replace the worker end") {
+    Bench bench("late-cancel");
+    std::promise<void> complete, release;
+    const auto job = bench.jobs.submit("export", [&complete, resume = release.get_future().share()] {
+        complete.set_value();
+        resume.wait();
+    });
+    REQUIRE(job.refusal.empty());
+    complete.get_future().wait();
+    bench.jobs.request_cancel(job.id);
+    release.set_value();
+    CHECK(bench.through_end(job.id).back().state == JobState::Done);
+}
+
+TEST_CASE("follow through the command queue returns the frame or releases a disconnected reader") {
+    Bench bench("follow");
+    std::atomic<bool> disconnected{false};
+    auto& queue = bench.session->queue();
+    auto pending = std::async(std::launch::async, [&] {
+        CommandInvocation call;
+        call.origin = CommandOrigin::api;
+        call.name = "events.wait";
+        call.args = {{"follow", true}, {"kinds", {"app"}}};
+        return wait_for_events(queue, *bench.ring, std::move(call), &disconnected);
+    });
+    while (!queue.waiting()) std::this_thread::yield();
+    queue.drain();
+    while (!bench.ring->waiting(EventKind::app)) std::this_thread::yield();
+    SUBCASE("frame publication") {
+        bench.ring->publish_frame({AppPage::Live, "demo", {}, true, "live", {}});
+        while (!queue.waiting()) std::this_thread::yield();
+        queue.drain();
+        const auto result = pending.get();
+        REQUIRE(result.ok);
+        CHECK(result.result.at("events").at(0).get<AppEvent>().attachment == "live");
+    }
+    SUBCASE("disconnect") {
+        bench.ring->cancel_wait(disconnected);
+        CHECK(pending.get().ok);
+    }
+    CHECK(bench.ring->waiting() == 0);
+}
+
+TEST_CASE("shutdown reports a detached worker before its record leaves the tray") {
+    Bench bench("detached");
+    using Jobs = caliper_host::JobSystem;
+    // Advance the shutdown clock by the product deadline while the callback
+    // stays inside its release barrier. No machine speed determines the end.
+    Jobs jobs([now = std::chrono::steady_clock::time_point{}]() mutable {
+        const auto sample = now;
+        now += Jobs::kShutdownDeadline;
+        return sample;
+    });
+    jobs.set_events(bench.ring);
+    std::promise<void> entered, release, exited;
+    auto job = jobs.submit("held", [&, resume = release.get_future().share()] {
+        exited.set_value_at_thread_exit();
+        entered.set_value();
+        resume.wait();
+    });
+    REQUIRE(job.refusal.empty());
+    entered.get_future().wait();
+    CHECK_FALSE(jobs.cancel_all_and_join());
+    const auto before_exit = bench.ring->latest();
+    release.set_value();
+    exited.get_future().wait();
+    CHECK(bench.ring->latest() == before_exit);
+    const auto events = bench.read(json::object()).at("events");
+    REQUIRE(events.size() == 4);  // Acceptance, start, failure and removal.
+    const auto end = events[2].get<JobEvent>();
+    CHECK(end.state == JobState::Failed);
+    CHECK(end.reason.find("detached") != std::string::npos);
+    CHECK(events.back().get<JobEvent>().state == JobState::Removed);
 }

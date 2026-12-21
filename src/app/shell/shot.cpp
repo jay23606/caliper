@@ -473,7 +473,7 @@ int run_shot(const CommandLine& cl) {
         s.renderer->canvas_new_frame();
 #if CALIPER_WITH_BUILDER
         // A capture has an instrument page but no live attachment.
-        workspace_events.ring->report(caliper_builder::AppEvent{
+        workspace_events.ring->publish_frame(caliper_builder::AppEvent{
             on_blueprint ? caliper_builder::AppPage::Blueprint : caliper_builder::AppPage::Instrument,
             fs::path(s.session->workspace()).filename().string(),
             on_blueprint ? blueprint_page.instrument_id() : loader.at(current).manifest.id, false, {}, {}});

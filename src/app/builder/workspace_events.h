@@ -1,6 +1,6 @@
 #pragma once
 // The frame thread owns the workspace ring and projects its job events into
-// the tray. A session close stops publication. The host can still join jobs.
+// the tray. A session borrows the ring and can fail to open.
 #include "core/jobs/job_system.h"
 #include "runtime/instrument_host/host_services.h"
 #if CALIPER_WITH_BUILDER
@@ -13,12 +13,14 @@ namespace caliper_host {
 struct WorkspaceEvents {
 #if CALIPER_WITH_BUILDER
     std::shared_ptr<caliper_builder::EventRing> ring;
+    ~WorkspaceEvents() { if (ring) ring->close(); }
 #endif
 
     void start() {
 #if CALIPER_WITH_BUILDER
         // The initial instrument scan can submit work before the first
         // command. Each workspace needs its own ring to isolate its results.
+        if (ring) ring->close();
         ring = std::make_shared<caliper_builder::EventRing>();
         host_job_system().set_events(ring);
 #endif
