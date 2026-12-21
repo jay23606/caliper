@@ -18,7 +18,6 @@
 #include "runtime/blueprint_runtime/blueprint_entities.h"
 #include "runtime/scene/label_layout.h"   // fit_with_ellipsis
 #include "runtime/draw/draw_host.h"
-#include "runtime/loading/activity_mark.h"
 #include "runtime/loading/load_frame.h"
 #include "runtime/loading/loading_run.h"
 #include "runtime/loading/view_loading.h"
@@ -264,7 +263,7 @@ void draw_progress_overlay(const PanelProgress& prog, const ImRect& c, const Blu
                 const float fill_w = std::round(bar_w * frac);
                 if (fill_w > 0.0f) dl->AddRectFilled(b0, ImVec2(b0.x + fill_w, b1.y), L.accent);
             } else {
-                caliper_ui::draw_activity_mark(dl, b0, b1, L.accent, s);
+                sternbild::activity_mark(dl, b0, b1, L.accent, s);
             }
             dl->AddRect(b0, b1, L.rule);
         }

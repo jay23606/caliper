@@ -4,7 +4,6 @@
 // control, or the browser's mirror of it).
 #include "runtime/loading/workspace_loading.h"
 #include "runtime/loading/loading_run.h"
-#include "runtime/loading/activity_mark.h"
 #include "runtime/ui/sternbild_fonts.h"
 #include "runtime/ui/sternbild_theme.h"
 #include <core/blueprint/blueprint.h>
@@ -163,7 +162,8 @@ void ProjectLoading::cover(const ImRect& area, const LoadSurface& surface, const
                 const float filled = width * static_cast<float>(*surface.stage_fraction);
                 draw->AddRectFilled(start, ImVec2(start.x + filled, end.y), col::live_mark);
             } else if (surface.activity) {
-                caliper_ui::draw_activity_mark(draw, start, end, col::live_mark, 1.0f);
+                // The page cover uses the native ImGui scale.
+                sternbild::activity_mark(draw, start, end, col::live_mark, 1.0f);
             }
             ImGui::Dummy(ImVec2(width, track_height));
         }

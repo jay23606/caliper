@@ -4748,7 +4748,7 @@ status = "active"
 class = "tuning"
 value = 2.0
 copies = [
-    { file = "src/runtime/scene/camera_click.h", pattern = 'kCameraClickTolerance = (?P<value>\d+\.\d+)f;' },
+    { file = "src/runtime/scene/camera_defaults.h", pattern = 'kCameraClickTolerance = (?P<value>\d+\.\d+)f;' },
 ]
 
 [limit.camera_orbit_max_elevation_deg]

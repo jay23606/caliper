@@ -19,7 +19,7 @@
 #include "runtime/blueprint_runtime/blueprint_offscreen.h"
 #include "runtime/blueprint_runtime/blueprint_runtime.h"
 #include "runtime/blueprint_runtime/stroke_evidence.h"
-#include "runtime/scene/camera_click.h"
+#include "runtime/scene/camera_defaults.h"
 #include "runtime/live/live_scene.h"   // camera.get and camera.set read and move a panel's scene view
 #include "core/stores/export_service.h"     // export_encode_png
 #if defined(__APPLE__)

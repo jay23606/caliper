@@ -24,7 +24,7 @@ Large host translation units split along clear functional seams so builds stay m
 | `src/runtime/instrument_host/` | `caliper_host_lib` | Instrument loader and surface session contract |
 | `src/runtime/instrument_process/` | `caliper-instrument-host`, `caliper_process_services` | Child process, service proxies and shared surfaces for Metal and Vulkan |
 | `src/runtime/interface_engine/` | `caliper_ui_imgui` | Luau UI pieces and panel input |
-| `src/runtime/loading/` | `caliper_blueprint_runtime`, `caliper_page_runtime` | Load progress, run status, page covers and the activity mark |
+| `src/runtime/loading/` | `caliper_blueprint_runtime`, `caliper_page_runtime` | Load progress, run status and page covers |
 | `src/runtime/live/` | `caliper_live_posix`, `libcaliper`, `caliper-viewer` | Portable POSIX core in `src/compute/live/` (`live_run.cpp`, `live_client.cpp`), `ShmSource`, `NetSource`, `SceneView`, `live_views_*.cpp` (Caliper Viewer) |
 | `src/protocol/net/` | `caliper_net` | WebSocket server/client, `wire_*.cpp`, `hub_*.cpp` |
 | `src/app/pages/` | `caliper` | Landing screen and instrument page |
@@ -33,7 +33,7 @@ Large host translation units split along clear functional seams so builds stay m
 | `src/core/runner/` | `caliper_runner` | `ModelRunner`, `RunConnection`, POSIX/Win32 child processes |
 | `src/runtime/scene/` | `caliper_scene` | `SceneTree`, cameras, the camera click rule, `label_layout.cpp`, picking |
 | `src/runtime/blueprint_runtime/` | `caliper_blueprint_runtime`, `caliper-blueprint-shot` | Blueprint panels and the instrument draw for Caliper Web and the parity tools |
-| `src/runtime/ui/` | `caliper_sternbild_ui` | Sternbild theme tokens, fonts, dock layout |
+| `src/runtime/ui/` | `caliper_sternbild_ui` | Sternbild theme tokens, fonts, dock layout and shared marks |
 
 ### Node Editor Module
 

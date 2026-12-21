@@ -1,5 +1,5 @@
 #include "runtime/interface_engine/ui_imgui_internal.h"
-#include "runtime/scene/camera_click.h"
+#include "runtime/scene/camera_defaults.h"
 #include <implot3d_internal.h>
 
 #include "runtime/scene/scene_palette.h"

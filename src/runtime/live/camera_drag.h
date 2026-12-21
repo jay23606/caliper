@@ -23,7 +23,7 @@
 #pragma once
 
 #include "runtime/scene/camera.h"
-#include "runtime/scene/camera_click.h"
+#include "runtime/scene/camera_defaults.h"
 
 #include <algorithm>
 

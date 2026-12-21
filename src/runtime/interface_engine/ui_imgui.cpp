@@ -1,4 +1,3 @@
-#include "runtime/loading/activity_mark.h"
 #include "runtime/loading/load_frame.h"
 #include "runtime/interface_engine/ui_clock.h"
 #include "runtime/loading/loading_run.h"
@@ -1727,7 +1726,7 @@ void draw_load_surface(ImVec2 rect_min, ImVec2 rect_max,
         if (surface.activity) {
             // Keep the measured fill visible while the activity mark travels on its own track.
             const float offset = filled > x ? end.y - start.y : 0.0f;
-            draw_activity_mark(dl, ImVec2(x, start.y + offset), ImVec2(end.x, end.y + offset),
+            sternbild::activity_mark(dl, ImVec2(x, start.y + offset), ImVec2(end.x, end.y + offset),
                                accent, look.text_scale);
             if (surface.show_elapsed) {
                 char elapsed[48];
@@ -1783,7 +1782,7 @@ void draw_ui_recompute_bar(ImVec2 rect_min, ImVec2 rect_max,
         const float filled = start.x + (end.x - start.x) * static_cast<float>(std::clamp(*frac, 0.0, 1.0));
         if (filled > start.x) dl->AddRectFilled(start, ImVec2(filled, end.y), sternbild::col::status_wait);
     } else {
-        draw_activity_mark(dl, start, end, sternbild::col::status_wait, s);
+        sternbild::activity_mark(dl, start, end, sternbild::col::status_wait, s);
     }
     dl->PopClipRect();
 }

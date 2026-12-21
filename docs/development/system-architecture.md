@@ -78,7 +78,7 @@ The module that owns a concept sits below its users. A mutual include makes each
 | `runtime` | `blueprint_runtime` | `loading` | A blueprint draw uses the progress and covers of the page. |
 | `runtime` | `instrument_process` | `instrument_host` | The loader owns the session and its lifetime. |
 | `runtime` | `live` | `interface_engine` | A live scene host implements the viewport of a UI piece. |
-| `runtime` | `interface_engine` | `loading` | A panel reports its load stage and draws the activity mark. |
+| `runtime` | `interface_engine` | `loading` | A panel reports its load stage to the page. |
 | `runtime` | `live` | `scene` | A live view applies pointer motion to the scene camera. |
 
 ## Device Adapters
