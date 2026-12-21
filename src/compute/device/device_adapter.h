@@ -11,9 +11,8 @@
 namespace caliper::device {
 
 constexpr int dlpack_type(CaliperDeviceKind kind) {
-    for (const auto& row : device_kinds)
-        if (row.kind == kind) return row.dlpack;
-    return 0;  // DLPack reserves zero outside DLDeviceType
+    const auto* row = description(kind);
+    return row ? row->dlpack : 0;  // DLPack reserves zero outside DLDeviceType
 }
 
 struct Info {
@@ -37,7 +36,7 @@ struct SegmentSpec {
 };
 
 // DLPack data is the storage base. The binding checks shape and strides and
-// supplies the byte span of the view. A pool can reuse an address across generations.
+// supplies the byte span of the view.
 struct TensorMemory {
     int dlpack;
     int index;
@@ -45,7 +44,6 @@ struct TensorMemory {
     uint64_t byte_offset;
     uint64_t bytes;
     std::shared_ptr<void> owner;
-    uint64_t generation = 0;  // no prior pool registration
 };
 
 struct Segment {
@@ -73,14 +71,6 @@ struct ReadSpec {
     std::function<bool(const Segment&, void* stream)> submit;
 };
 
-class Kernels {
-public:
-    virtual ~Kernels() = default;
-    // A mapped f32 tensor needs a lookup table. A direct RGBA tensor needs none.
-    virtual bool write_image(const CaliperTensor& source, const ExternalMemory& image,
-                             const uint32_t* lut, float vmin, float vmax, std::string& error) = 0;
-};
-
 class DeviceAdapter {
 public:
     virtual ~DeviceAdapter() = default;
@@ -93,16 +83,10 @@ public:
     virtual std::unique_ptr<Segment> wrap_tensor(const TensorMemory&, std::string& error) = 0;
     virtual std::unique_ptr<Read> read(const Segment&, const ReadSpec&, std::string& error) = 0;
 
-    // A backend can export its allocation instead of accepting a tensor handle.
-    virtual std::unique_ptr<Segment> import_memory(const ExternalMemory&, int, std::string& error) {
-        error = "This device cannot map an external allocation.";
-        return {};
-    }
     // A backend without a matching import needs a host copy. Both buffers
     // must cover the segment's byte span, as in the producer storage calls.
     virtual bool copy_to_host(const Segment&, void* destination, std::string& error) = 0;
     virtual bool copy_from_host(const void* source, Segment&, std::string& error) = 0;
-    virtual Kernels* kernels() { return nullptr; }  // graphics or CPU conversion supplies the fallback
 };
 
 // An ABI kind can exist on a platform without its adapter.

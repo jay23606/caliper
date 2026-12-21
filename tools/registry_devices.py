@@ -19,8 +19,14 @@ def validate(data: dict[str, Any]) -> None:
         where = f"registry/devices.toml: devices.{name}"
         if not re.fullmatch(r"[A-Z][A-Z0-9_]*", name) or not isinstance(row, dict):
             raise ValueError(f"{where} must be an uppercase device table")
-        if set(row) != {*seen, "description"}:
-            raise ValueError(f"{where} requires {', '.join(seen)} and description")
+        if set(row) != {*seen, "description", "exports"}:
+            raise ValueError(f"{where} requires {', '.join(seen)}, description and exports")
+        exports = row["exports"]
+        mechanisms = {"HostMemory", "NativeBuffer", "BackendBuffer", "Event", "Stream", "SharedHandle"}
+        if (not isinstance(exports, list) or not exports or
+                any(not isinstance(key, str) or key not in mechanisms for key in exports)
+                or len(set(exports)) != len(exports)):
+            raise ValueError(f"{where}.exports requires distinct memory or synchronization mechanisms")
         description = row["description"]
         if not isinstance(description, str) or not description.strip() or "*/" in description:
             raise ValueError(f"{where}.description must fit a C comment")
@@ -55,8 +61,11 @@ def cpp_cases(data):
 
 
 def header(data):
+    def exports(row):
+        return " | ".join(f"Export::{key}" for key in row["exports"])
+
     rows = "".join(
-        f'    {{CALIPER_DEV_{name}, {d["dlpack"]}, "{d["adapter"]}"}},\n'
+        f'    {{CALIPER_DEV_{name}, {d["dlpack"]}, "{d["adapter"]}", {exports(d)}}},\n'
         for name, d in data["devices"].items()
     )
     return f"""// {BANNER}
@@ -66,14 +75,33 @@ def header(data):
 
 namespace caliper::device {{
 
+namespace Export {{
+inline constexpr unsigned HostMemory = 1u << 0;
+inline constexpr unsigned NativeBuffer = 1u << 1;
+inline constexpr unsigned BackendBuffer = 1u << 2;
+inline constexpr unsigned Event = 1u << 3;
+inline constexpr unsigned Stream = 1u << 4;
+inline constexpr unsigned SharedHandle = 1u << 5;
+}}
+
 struct DeviceKind {{
     CaliperDeviceKind kind;
     int dlpack;
     const char* adapter;
+    unsigned exports;
+    constexpr bool supports(unsigned mechanisms) const {{
+        return (exports & mechanisms) == mechanisms;
+    }}
 }};
 
 inline constexpr DeviceKind device_kinds[] = {{
 {rows}}};
+
+constexpr const DeviceKind* description(CaliperDeviceKind kind) {{
+    for (const auto& row : device_kinds)
+        if (row.kind == kind) return &row;
+    return nullptr;
+}}
 
 }}  // namespace caliper::device
 """

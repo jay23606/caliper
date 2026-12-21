@@ -549,7 +549,7 @@ TEST_CASE("live/posix: discovery, snapshots and claims across processes") {
     CHECK(next.auxiliary().data == next.memory.handle);
 #ifdef __APPLE__
     CHECK(next.device == CALIPER_DEV_METAL);
-    CHECK(next.memory.kind == caliper::device::ExternalKind::MetalBuffer);
+    CHECK(next.memory.kind == caliper::device::ExternalKind::NativeBuffer);
     std::unique_ptr<const void, decltype(&CFRelease)> keep(CFRetain(next.memory.handle), CFRelease);
 #else
     CHECK(next.device == CALIPER_DEV_CPU);

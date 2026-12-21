@@ -620,7 +620,7 @@ private:
 #ifdef __APPLE__
         m->memory.owner = wrap_metal_mapping(device_.get(), m->mapping, (size_t)e.segment_bytes);
         if (!m->memory.owner) return false;  // a device view needs the shared buffer
-        m->memory.kind = caliper::device::ExternalKind::MetalBuffer;
+        m->memory.kind = caliper::device::ExternalKind::NativeBuffer;
         m->device = CALIPER_DEV_METAL;
 #endif
         m->memory.handle = m->memory.owner.get();
