@@ -11,6 +11,7 @@
 #include "api/api_server.h"
 #include "net/http_door.h"
 #include "net/hub.h"
+#include "net/hub_internal.h"
 #include "net/wire.h"
 #include "net/ws.h"
 #include "test_temp.h"
@@ -23,7 +24,6 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
-#include <future>
 #include <map>
 #include <memory>
 #include <optional>
@@ -2750,85 +2750,147 @@ TEST_CASE("net/hub: paired terminal replies follow the exact offer under backpre
     bool replaced = false;
     SUBCASE("Current Offer") { replaced = false; }
     SUBCASE("Superseded Offer") { replaced = true; }
-    wire::Views before;
-    before.session = kPairedProducer.id;
-    for (uint64_t id = 1; id <= 8; ++id)
-        before.views.push(paired_offer("heat-" + std::to_string(id), id));
-    wire::Views offered = before;
-    offered.views.push(paired_offer(kPairedView, 12));
-    wire::Views newer = before;
-    newer.views.push(paired_offer(kPairedView, 13));
-    Bytes bytes;
-    REQUIRE(wire::encode(offered, &bytes));
+    // Use the largest legal list to fill the unread socket in whole lists.
+    // Replace one entry because a count change also broadcasts SESSIONS
+    // and could account for the pressure.
+    wire::Views common;
+    common.session = kPairedProducer.id;
+    for (uint64_t id = 1; id < CALIPER_NET_MAX_VIEWS; ++id)
+        common.views.push(paired_offer("heat-" + std::to_string(id), id));
+    wire::Views before = common, offered = common, newer = common;
+    // Give each generation a fresh id, even when the name stays the same.
+    constexpr uint64_t current = CALIPER_NET_MAX_VIEWS + 1;
+    before.views.push(paired_offer("heat", CALIPER_NET_MAX_VIEWS));
+    offered.views.push(paired_offer(kPairedView, current));
+    newer.views.push(paired_offer(kPairedView, current + 1));
 
-    // Each VIEWS fits alone. Two lists together exceed the socket queue.
-    // Pause the hub before writing the burst to keep all its input ready for one poll.
-    std::atomic<bool> pause{false};
-    std::promise<void> paused, resume;
-    auto paused_event = paused.get_future();
-    auto resume_event = resume.get_future();
-    HubOptions options;
-    options.max_queued_bytes = bytes.size() + 512;
-    options.on_tick = [&] {
-        if (pause.exchange(false)) {
-            paused.set_value();
-            resume_event.wait();
-        }
+    // Both viewers use the same request id, distinct from the first two hub routes.
+    constexpr uint32_t request = 3;
+    const auto encoded_size = [](const wire::Message& message) {
+        Bytes bytes;
+        REQUIRE(wire::encode(message, &bytes));
+        return bytes.size();
     };
+    // Leave room for either outcome after VIEWS. The hub sends a refusal
+    // directly, so a queue that cannot hold it would close the viewer.
+    auto refusal = paired_reply(request, CALIPER_NET_STATUS_ERROR);
+    refusal.error = obj({{"code", CALIPER_NET_ERR_UNKNOWN_VIEW},
+                         {"message", "the evaluation offer ended before delivery"}});
+    // can_queue reserves the maximum WebSocket header on each admission.
+    constexpr size_t header = caliper_net::hub_detail::kWsFrameOverhead;
+    const auto offer_bytes = encoded_size(offered);
+    const auto before_bytes = encoded_size(before);
+    HubOptions options;
+    options.max_queued_bytes = std::max(offer_bytes, encoded_size(newer)) + header +
+                               std::max(encoded_size(paired_reply(request)), encoded_size(refusal)) + header;
+    REQUIRE(before_bytes + header <= options.max_queued_bytes);
+    // Even the payload alone must leave too little room for the next list.
+    REQUIRE(before_bytes + offer_bytes + header > options.max_queued_bytes);
+
     HubRunner hub(options);
     World world;
     Peer source;
     connect_paired_producer(world, hub, source);
+    source.send(before);
+    sync(world, source);
     auto requester = viewer(world, hub, paired_caps());
     auto other = viewer(world, hub, paired_caps());
     REQUIRE(world.until([&] {
         return requester->views() && requester->views()->session && other->views() && other->views()->session;
     }));
-    requester->send(paired_control(31));
-    REQUIRE(world.until([&] { return source.count<wire::Control>() == 1; }));
+    requester->send(paired_control(request));
+    sync(world, *requester);
+    sync(world, source);
+    REQUIRE(source.count<wire::Control>() == 1);
     const auto upstream = source.last<wire::Control>()->request_id;
-    other->send(paired_control(31));
-    REQUIRE(world.until([&] { return source.count<wire::Control>() == 2; }));
+    other->send(paired_control(request));
+    sync(world, *other);
+    sync(world, source);
+    REQUIRE(source.count<wire::Control>() == 2);
     REQUIRE(source.last<wire::Control>()->request_id != upstream);
     source.send(paired_reply(upstream, CALIPER_NET_STATUS_QUEUED));
-    REQUIRE(world.until([&] { return requester->control_replies(31).size() == 1; }));
-    CHECK(requester->control_replies(31)[0]->status == CALIPER_NET_STATUS_QUEUED);
+    sync(world, source);
+    sync(world, *requester);
+    REQUIRE(requester->control_replies(request).size() == 1);
+    CHECK(requester->control_replies(request)[0]->status == CALIPER_NET_STATUS_QUEUED);
     CHECK(paired_offer_id(*requester) == 0);
     requester->inbox.clear();
-    const auto backpressure = hub.stats().backpressured;
-    {
-        struct ResumeHub {
-            std::promise<void>& event;
-            ~ResumeHub() { event.set_value(); }
-        } release{resume};
-        pause.store(true);
-        REQUIRE(world.until([&] { return paused_event.wait_for(std::chrono::seconds(0)) == std::future_status::ready; }));
+
+    // Stop reads only on the requester. Drain the other viewer after each
+    // publication. The first held list with bytes still in the queue marks
+    // backpressure regardless of how much data TCP accepts.
+    World sender;
+    sender.add(&source);
+    sender.add(other.get());
+    auto full = hub.stats();
+    const auto backpressure = full.backpressured;
+    do {
         source.send(before);
-        source.send(offered);
-        source.send(paired_reply(upstream));
-        if (replaced) source.send(newer);
-        REQUIRE(world.until([&] { return source.queued() == 0; }));
+        sync(sender, source);
+        sync(sender, *other);
+        full = hub.stats();
+        REQUIRE(full.viewers == 2);
+    } while (full.backpressured == backpressure || full.queued_bytes == 0);
+
+    // Each PONG separates the next input from the previous hub poll. The
+    // offer must wait, then the terminal must still wait behind that offer.
+    source.send(offered);
+    sync(sender, source);
+    sync(sender, *other);
+    REQUIRE(paired_offer_id(*other) == current);
+    const auto held = hub.stats();
+    REQUIRE(held.backpressured > full.backpressured);
+    source.send(paired_reply(upstream));
+    sync(sender, source);
+    const auto pending = hub.stats();
+    REQUIRE(pending.backpressured > held.backpressured);
+    REQUIRE(pending.queued_bytes > 0);
+    REQUIRE(pending.controls_waiting == 2);
+    if (replaced) {
+        source.send(newer);
+        sync(sender, source);
+        sync(sender, *other);
+        REQUIRE(paired_offer_id(*other) == current + 1);
+        REQUIRE(hub.stats().backpressured > pending.backpressured);
     }
-    REQUIRE(world.until([&] {
-        return requester->control_replies(31).size() == 1 && hub.stats().backpressured > backpressure;
-    }));
-    const auto* terminal = requester->control_replies(31)[0];
+
+    // The hub drains pending VIEWS, evaluation replies, then CONTROLS.
+    // This last state gives a verdict even if the terminal reply is lost.
+    wire::Controls end;
+    end.run = obj({{"state", CALIPER_NET_RUN_PAUSED}});
+    source.send(end);
+    sync(sender, source);
+    sync(sender, *other);
+    REQUIRE(other->last<wire::Controls>());
+    REQUIRE(hub.stats().controls_waiting == 2);
+    REQUIRE(world.until([&] { return requester->last<wire::Controls>() || requester->closed; }));
+    REQUIRE_FALSE(requester->closed);
+    REQUIRE(requester->control_replies(request).size() == 1);
+    const auto* terminal = requester->control_replies(request)[0];
     CHECK(terminal->status == (replaced ? CALIPER_NET_STATUS_ERROR : CALIPER_NET_STATUS_OK));
-    if (!replaced) {
-        uint64_t offer_id = 0;
-        for (const auto& item : requester->inbox) {
-            if (std::get_if<wire::ControlReply>(&item.m) == terminal) break;
-            if (const auto* views = std::get_if<wire::Views>(&item.m))
-                for (const auto& offer : views->list)
-                    if (offer.name == kPairedView) offer_id = offer.id;
-        }
-        CHECK(offer_id == 12);
+    if (replaced) {
+        REQUIRE(terminal->error.find("code"));
+        CHECK(terminal->error.find("code")->as_string() == CALIPER_NET_ERR_UNKNOWN_VIEW);
     }
+    uint64_t offer_id = 0;
+    for (const auto& item : requester->inbox) {
+        if (std::get_if<wire::ControlReply>(&item.m) == terminal) break;
+        if (const auto* views = std::get_if<wire::Views>(&item.m))
+            for (const auto& offer : views->list)
+                if (offer.name == kPairedView) offer_id = offer.id;
+    }
+    CHECK(offer_id == (replaced ? current + 1 : current));
+    CHECK(requester->first_index(CALIPER_NET_MSG_CONTROL_REPLY) < requester->first_index(CALIPER_NET_MSG_CONTROLS));
     sync(world, *other);
-    CHECK(other->control_replies(31).empty());
+    CHECK(other->control_replies(request).empty());
+    CHECK(hub.stats().controls_waiting == 1);
     other->close();
-    REQUIRE(world.until([&] { return other->closed && hub.stats().controls_waiting == 0; }));
+    REQUIRE(world.until([&] { return other->closed; }));
+    sync(world, source);
+    REQUIRE(hub.stats().controls_waiting == 0);
+    sync(world, *requester);
     CHECK_FALSE(requester->closed);
+    CHECK(hub.stats().overflow_closes == 0);
 }
 
 TEST_CASE("net/hub: paired subscription refusal maps to its current viewer subscriptions") {
