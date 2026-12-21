@@ -159,6 +159,89 @@ export interface PageState {
 export const pageState = (page: Page): Promise<PageState> =>
   page.evaluate(() => (window as unknown as { caliperBlueprint: { debugState(): PageState } }).caliperBlueprint.debugState());
 
+/**
+ * Return the first uncovered canvas submission after this call that meets the request.
+ * Use versions for an edit. Set after to the previous framesApplied count to require
+ * a new payload, or omit it to allow another draw of the same snapshot.
+ * Each named UI piece must publish on that draw. Compare its output in the caller.
+ * Await one request per page at a time because the observer wraps the page's WebGPU calls.
+ */
+export function waitForBlueprintDraw(page: Page, request: {
+  versions?: { blueprint: string; frame: string };
+  after?: number;
+  pieces?: string[];
+}): Promise<PageState> {
+  return page.evaluate(async ({ versions, after, pieces = [] }) => {
+    const browser = window as unknown as {
+      caliperBlueprint: { debugState(): PageState };
+      caliperStats: { error?: string };
+    };
+    // A snapshot can change between draws. The module records the cover after submit
+    // returns, before the promise continuation runs. Ignore offscreen queue work.
+    const acquire = GPUCanvasContext.prototype.getCurrentTexture;
+    const submit = GPUQueue.prototype.submit;
+    let acquired = false;
+    let wake: (submitted: boolean) => void;
+    GPUCanvasContext.prototype.getCurrentTexture = function () {
+      const texture = acquire.call(this);
+      acquired = this.canvas === document.querySelector('#canvas');
+      return texture;
+    };
+    GPUQueue.prototype.submit = function (commands) {
+      submit.call(this, commands);
+      if (acquired) wake(true);
+      acquired = false;
+    };
+
+    // A disconnect or a stopped renderer can leave the page without another submission.
+    const failure = new MutationObserver((changes) => {
+      if (changes.some(({ target }) => !(target as HTMLElement).hidden)) wake(false);
+    });
+    try {
+      for (const id of ['notice', 'disconnect'])
+        failure.observe(document.getElementById(id)!, { attributeFilter: ['hidden'] });
+
+      let submitted = false;
+      let previous: Json = {};
+      for (;;) {
+        const app = browser.caliperBlueprint.debugState();
+        const state = app.page;
+        if (browser.caliperStats.error) throw new Error(browser.caliperStats.error);
+        // The initial connection notice stays visible until the first answer. A stopped page hides its status.
+        const connecting = app.status === 'connecting' && !document.getElementById('status')!.hidden;
+        if (app.disconnected || (app.state && !connecting))
+          throw new Error(app.state || app.status);
+        if (state.terminalCover) throw new Error(`The instrument cannot draw (${state.loadState}).`);
+
+        // A cover can report the new versions with the previous panel notices.
+        // A pending answer or staged replacement still describes the previous instrument.
+        let complete = submitted && state.answer === 'ok' && !state.replacing && !state.covered &&
+          (!versions || (state.blueprintVersion === versions.blueprint && state.frameVersion === versions.frame)) &&
+          (after === undefined || state.framesApplied > after);
+
+        // A refused or stopped program cannot supply the requested draw.
+        const failed = state.programs?.find((program: Json) => program.error || program.draw?.error ||
+          program.state === 'refused' || ['stopped', 'refused'].includes(program.draw?.state));
+        if (failed) throw new Error(`Program ${failed.id} cannot draw: ${JSON.stringify(failed)}`);
+        for (const id of pieces) {
+          // A suspended piece can replay its last pixels while the scene advances.
+          const ui = state.uiPieces?.[id];
+          // An error, Stop or an empty panel ends the piece without a publication.
+          if (ui?.errorCard || ui?.stopped || ui?.emptyState) throw new Error(`${id}: ${ui.message || ui.state}`);
+          if (!ui?.published || ui.partialFrame || ui.frames === previous[id]?.frames) complete = false;
+        }
+        if (complete) return app;
+        previous = state.uiPieces ?? {};
+        submitted = await new Promise<boolean>((resolve) => { wake = resolve; });
+      }
+    } finally {
+      failure.disconnect();
+      GPUCanvasContext.prototype.getCurrentTexture = acquire;
+      GPUQueue.prototype.submit = submit;
+    }
+  }, request);
+}
+
 export async function settled(page: Page, panels: number): Promise<PageState> {
   await page.waitForFunction((count) => {
     const state = (window as unknown as { caliperBlueprint?: { debugState(): PageState } }).caliperBlueprint?.debugState();
