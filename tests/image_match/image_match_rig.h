@@ -25,6 +25,7 @@
 #include "../draw_parity/parity_draw.h"
 #include "../scene/primitive_fixtures.h"
 #include "draw/draw_runtime.h"
+#include "gfx/example_draw.h"
 #include "gfx/metal_backend.h"
 #include "gfx/shaders/generated/programs_metal.h"
 #include "live/live_scene.h"
@@ -462,14 +463,12 @@ struct Builtin {
         sc::Hit hit;
         std::string why;
         REQUIRE_MESSAGE(view->request_pick(float(x) + 0.5f, float(y) + 0.5f, &why), why);
-        sc::PickResult r = sc::PickResult::Pending;
-        for (int tries = 0; tries < 100 && r == sc::PickResult::Pending; ++tries) {
-            g.wait(g.last_use(view->id_target()));
-            if (view->depth_target()) g.wait(g.last_use(view->depth_target()));
-            g.poll();
-            r = view->poll_pick(&hit);
+        @autoreleasepool {
+            REQUIRE(caliper_test_pieces::wait_for_pick_readbacks(g, view->id_target(), view->depth_target()));
+            const auto r = view->poll_pick(&hit);
+            REQUIRE(r != sc::PickResult::Pending);
+            if (r != sc::PickResult::Hit) return std::nullopt;
         }
-        if (r != sc::PickResult::Hit) return std::nullopt;
         return hit;
     }
 };
