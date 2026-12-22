@@ -8,16 +8,17 @@ The shell in `src/app/shell/` handles desktop settings, demo workspaces, stream 
 
 The builder interface in `src/app/builder/` connects the window to the headless [builder modules](#headless-builder-modules). The side chat separates conversation state, agent discovery, display and layout. The display reads conversation data and sends changes through the actions interface. The Caliper API server in `src/app/api/` sends commands through the session gateway.
 
-The entry point in `src/app/main.cpp` dispatches Caliper CLI in `src/cli/` and starts Caliper App. The header `src/app/application/application.h` declares `CaliperApp`, the window title function and the stop flag in the `caliper_app` namespace. The class stores the pointer state from `window_input.h` and the demo probes from `demo_feature_probe.h`. CMake compiles each source file separately. A change to one method body requires a new build of that file and a link of the app.
+The entry point in `src/app/main.cpp` dispatches Caliper CLI in `src/cli/` and starts Caliper App. The entry point owns the stop flag. The header `src/app/application/application.h` declares `CaliperApp` and the window title function in the `caliper_app` namespace. The class stores the pointer state from `window_input.h` and the demo probes from `demo_feature_probe.h`. CMake compiles the eight sources separately. A change to one method body requires a new build of that file and a link of the app.
 
 | Source in `src/app/application/` | Responsibility |
 |---|---|
 | `application.cpp` | Startup, window and pointer state, desktop menus and shutdown |
-| `frame_loop.cpp` | Frame order, zoom shortcuts, page draw, scripted input, status and frame log |
+| `frame_loop.cpp` | Frame order, zoom shortcuts, page draw, settings visibility, status, diagnostic samples and frame log |
+| `ui_drivers.cpp` | Hidden input scripts, pointer events and scene probes |
 | `workspace.cpp` | Workspace selection, session setup, paths and recent workspaces |
 | `instruments.cpp` | Instrument catalog and launch, blueprint navigation, file drops and teardown of instrument and blueprint pages |
-| `demos.cpp` | Python feature checks, demo catalog and launch |
-| `live.cpp` | Live attachment, events, controls, live page entry and exit, and model runner |
+| `demos.cpp` | Python interpreter selection, shared feature probes, demo catalog and launch |
+| `live.cpp` | Startup attachment, events, controls, live page entry and exit, and model runner |
 | `api.cpp` | Caliper API server, request dispatch and browser handoff |
 
 | Folder | CMake Targets | Role |
