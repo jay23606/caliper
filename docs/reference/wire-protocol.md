@@ -53,7 +53,7 @@ The workspace name excludes the local path because every command client can read
 | `app` | `workspace` | Workspace name without the local path. |
 | `app` | `instrument` | Instrument ID of the open blueprint or app page. Empty outside an instrument. |
 | `app` | `attached` | True while a live source is attached, even before it sends its session ID. |
-| `app` | `attachment` | Live session ID, or an empty string when absent. |
+| `app` | `attachment` | Attachment ID, or an empty string when absent. |
 | `app` | `run` | Managed run ID. Empty on an app page without a managed run. |
 <!-- END generated state events -->
 

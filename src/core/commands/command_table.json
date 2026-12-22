@@ -14195,7 +14195,7 @@
                   "type": "boolean"
                 },
                 "attachment": {
-                  "description": "Live session ID, or an empty string when absent.",
+                  "description": "Attachment ID, or an empty string when absent.",
                   "type": "string"
                 },
                 "bind": {
@@ -14568,7 +14568,7 @@
                   "description": "New control or state value, or the parameter value that the script applied."
                 },
                 "view": {
-                  "description": "Live view name for a pick or selection, or null.",
+                  "description": "Stream name for a pick or selection, or null.",
                   "type": [
                     "string",
                     "null"

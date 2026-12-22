@@ -1141,7 +1141,7 @@ if(CALIPER_WITH_BUILDER)
     # The blueprint runtime, which draws a blueprint's panels from the session's data,
     # with its harness caliper-blueprint-shot and its tests.
     add_subdirectory(src/runtime/blueprint_runtime)
-    # The widget agent's inline surface, its agents and caliper-widget-shot.
+    # Inline chat and its capture tool.
     include(src/app/builder/inline_chat_surface.cmake)
     # The widget agent's settings, caliper-agent-settings-shot and their tests.
     include(src/app/builder/agent_settings.cmake)
