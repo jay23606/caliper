@@ -88,10 +88,8 @@ def graph():
                                 "if (auto* graph = graph_state(); ok && !plan.select_node.empty() && graph)")
     commands = commands.replace("if (ok && draw_)", "if (auto* graph = graph_state(); ok && graph)")
     commands = commands.replace("if (blocked() || !draw_) return false;",
-                                "if (blocked()) return false;\n    auto* selection = graph_state();\n"
-                                "    if (!selection) return false;")
-    commands = commands.replace(" : graph->selected_link_keys", " : selection->selected_link_keys")
-    commands = commands.replace(" = graph->selected_node_keys;", " = selection->selected_node_keys;")
+                                "if (blocked()) return false;\n    auto* graph = graph_state();\n"
+                                "    if (!graph) return false;")
     create(folder / "builder_graph.cpp", """\
 // The builder pane applies node edits and live commands on the frame thread.
 // The pane owns the selection and reports command refusals to the caller.
