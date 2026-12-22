@@ -346,8 +346,7 @@ private:
     double live_frame_t_ = 0.0;       // start of the live page's current frame
     bool press_at_valid_ = false;     // a UI driver's press gives the pointer's place (platform_button())
     double press_at_[2] = {0.0, 0.0};
-    // CALIPER_FRAME_LOG (log_frame()): the log, this frame's measured waits, and what the last
-    // line said of its scene panel.
+    // The log stays open through teardown. The frame loop owns its samples.
     caliper_host::FrameLog frame_log_;
     std::filesystem::path pen_dir_;
     int autoattach_pid_ = 0;          // CALIPER_AUTOATTACH, until attached

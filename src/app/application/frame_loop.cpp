@@ -75,7 +75,8 @@ static void zoom_shortcuts(sternbild::DesktopZoom& zoom) {
         zoom.half_steps = std::max(zoom.minimum, zoom.half_steps - 1);
 }
 
-// The widget agent's settings take Escape while they are open.
+// The settings window covers every page. The first launch offer appears
+// only on the landing page. Both take Escape before the page below them.
 bool CaliperApp::agent_settings_open() const {
 #if CALIPER_WITH_BUILDER
     return agent_settings_.is_open() ||
@@ -592,17 +593,17 @@ void CaliperApp::run(const volatile std::sig_atomic_t& stop_requested) {
 #endif
 
 #if CALIPER_WITH_BUILDER
-        // The widget agent's settings, over whatever page is shown, in the
-        // work area; ⌘, opens them anywhere.
+        // Draw the same settings surface that takes input on this page.
         agent_settings_.frame();
-        if (agent_settings_.is_open()) {
+        if (agent_settings_open()) {
             const ImGuiViewport* vp = ImGui::GetMainViewport();
-            agent_settings_.draw(vp->WorkPos.x, vp->WorkPos.y, vp->WorkSize.x, vp->WorkSize.y,
-                                 caliper_host::house_blueprint_look());
-        } else if (page_ == AppPage::Landing && agent_settings_.has_first_launch_offer()) {
-            const ImGuiViewport* vp = ImGui::GetMainViewport();
-            agent_settings_.draw_first_launch(vp->WorkPos.x, vp->WorkPos.y, vp->WorkSize.x, vp->WorkSize.y,
-                                              caliper_host::house_blueprint_look());
+            if (agent_settings_.is_open()) {
+                agent_settings_.draw(vp->WorkPos.x, vp->WorkPos.y, vp->WorkSize.x, vp->WorkSize.y,
+                                     caliper_host::house_blueprint_look());
+            } else {
+                agent_settings_.draw_first_launch(vp->WorkPos.x, vp->WorkPos.y, vp->WorkSize.x, vp->WorkSize.y,
+                                                  caliper_host::house_blueprint_look());
+            }
         }
         if (active_demo_ && runner_ && session_->session() && !session_->worker_busy()) {
             session_->session()->history().retain_programs(demo_capture_.programs);
