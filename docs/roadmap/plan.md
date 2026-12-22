@@ -101,7 +101,7 @@ Each module gets one test target, and the shared test executable `caliper_tests`
 
 Each row names one input. Each output stays in the input folder unless the row gives a subfolder. A file name that appears again keeps part of the input. Each commit moves one input and keeps its behavior.
 
-The first group uses existing targets. The other cuts follow the changes to the layer targets, devices, live client, producer, event stream and approvals. Their source lists or state owners change with that work.
+The first group uses existing targets. The second group separates producer declarations, cursor controls and node edits. Rows with the label Later identify the other files.
 
 | Group | Input | Areas and Output Files |
 |---|---|---|
@@ -114,9 +114,9 @@ The first group uses existing targets. The other cuts follow the changes to the 
 | Later | `src/protocol/net/ws.cpp` | Socket transport in `ws.cpp`, WebSocket handshake and frames in `ws_frames.cpp` |
 | Later | `src/protocol/net/net_sender.cpp` | Connection and send loop in `net_sender.cpp`, subscriptions and sample queues in `net_subscriptions.cpp` |
 | Later | `src/compute/live/live_run.cpp` | Session discovery and lifetime in `live_run.cpp`, shared slots and control exchange in `live_slots.cpp` |
-| Later | `src/compute/producer/producer_runtime.inc` | Device and resource lifetime in `producer_runtime.inc`, program construction and execution in `producer_programs.inc` |
+| Compute | `src/compute/producer/producer_runtime.inc` | Device resources and program execution in `producer_runtime.inc`, program and piece declarations in `producer_declarations.inc` |
 | Later | `src/core/commands/command_table.cpp` | Command descriptors in `command_table.cpp`, argument checks and patches in `command_arguments.cpp` |
-| Later | `src/core/session/history.cpp` | Step retention and cursors in `history.cpp`, evaluation claims and results in `evaluation_history.cpp` |
+| Core | `src/core/session/history.cpp` | Step retention and evaluation records in `history.cpp`, cursor controls for the session and browser mirror in `cursor.cpp` |
 | Later | `src/core/runner/model_runner.cpp` | Child process and run state in `model_runner.cpp`, control exchange in `model_connection.cpp` |
 | Later | `src/runtime/interface_engine/ui_vm.cpp` | Luau compilation and VM lifetime in `ui_vm.cpp`, source access in `ui_vm_sources.cpp`, state and command bindings in `ui_vm_state.cpp` |
 | Later | `src/runtime/interface_engine/ui_vm_graphics.cpp` | Shared graphics bindings and theme in `ui_vm_graphics.cpp`, plots in `ui_vm_plots.cpp`, canvas and gestures in `ui_vm_canvas.cpp`, scenes in `ui_vm_scene.cpp` |
@@ -134,7 +134,7 @@ The first group uses existing targets. The other cuts follow the changes to the 
 | Later | `src/app/builder/agent_settings.cpp` | Settings state and persistence in `agent_settings.cpp`, provider probes in `agent_probes.cpp`, forms and dialogs in `agent_settings_draw.cpp` |
 | Later | `src/app/builder/app_session.cpp` | Workspace and frame ownership in `app_session.cpp`, run controls in `app_run_control.cpp`, command and event delivery in `app_commands.cpp` |
 | Later | `src/app/builder/blueprint_page.cpp` | Page lifetime in `blueprint_page.cpp`, edit and save actions in `blueprint_actions.cpp` |
-| Later | `src/app/builder/builder_pane_draw.cpp` | Pane and inspector in `builder_pane_draw.cpp`, graph edits and gestures in `builder_graph.cpp` |
+| App | `src/app/builder/builder_pane_draw.cpp` | Pane layout, input and inspector in `builder_pane_draw.cpp`, node edits and live commands in `builder_graph.cpp` |
 | Later | `src/app/builder/approval_cards.cpp` | Decisions and pending requests in `approval_cards.cpp`, card layout and input in `approval_card_draw.cpp` |
 | Later | `sdk/cpp/src/run_impl.cpp` | Session lifecycle in `run_impl.cpp`, subscriptions and publication in `run_delivery.cpp`, scene updates in `run_scene.cpp` |
 | Later | `sdk/cpp/include/caliper/embed.hpp` | Core and live views in `embed.hpp`, image encoding and export in `detail/png.hpp` |
