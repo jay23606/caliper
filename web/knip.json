@@ -5,6 +5,7 @@
     "test/*.node.ts", "wasm/test/*.mjs"
   ],
   "project": ["src/**/*.ts", "test/**/*.ts", "wasm/test/*.mjs", "*.mjs", "*.ts"],
+  "ignoreFiles": ["src/devices.gen.ts"],
   "ignoreIssues": {
     "src/*.gen.ts": ["exports", "types"]
   }

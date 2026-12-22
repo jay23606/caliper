@@ -185,7 +185,10 @@ Use the full report with coverage data before you remove a function.
 
 Knip starts at the bundle and test entry points of Caliper JS.
 The registry generates a complete set of constants for each language.
-Knip checks that the web code reaches each generated module, but individual exports can serve other languages.
+Knip checks whether the web code reaches each generated module. Each client uses only part of the common vocabulary.
+The device table in `web/src/devices.gen.ts` has no web reader.
+[Device Adapter Follow-Ups](https://github.com/sternbild-org/caliper/pull/100) changes its generator and reference tables.
+Remove the file exception when the device work removes the TypeScript output or adds a web reader.
 
 ## Site Checks
 
