@@ -2,7 +2,7 @@
 """Validate, generate, and check copies for Caliper TOML registries under registry/.
 
 Usage:
-    python3 tools/registry.py [--check | --write] [--root <repo>] [registry]
+    python3 tools/registry.py [--check | --write | --refresh-retired] [--root <repo>] [registry]
 
 Exit status: 0 when all selected registries match (or after --write), 1 on drift,
 2 on bad input.
@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import bisect
 import datetime
 import html
 import json
@@ -18,6 +19,7 @@ import math
 import os
 import pathlib
 import re
+import subprocess
 import sys
 import tomllib
 from collections.abc import Callable
@@ -249,9 +251,12 @@ NAMES_DOC_REL = "docs/reference/naming.md"
 NAMES_GLOSSARY_DOC_REL = "docs/reference/glossary.md"
 NAMES_GLOSSARY_BEGIN_MARKER = "<!-- BEGIN generated glossary products -->"
 NAMES_GLOSSARY_END_MARKER = "<!-- END generated glossary products -->"
+NAMES_GLOSSARY_TERMS_BEGIN_MARKER = "<!-- BEGIN generated glossary terms -->"
+NAMES_GLOSSARY_TERMS_END_MARKER = "<!-- END generated glossary terms -->"
+NAMES_REGISTRY_REL = "registry/names.toml"
 
 NAMES_REQUIRED_TOP_LEVEL_KEYS: frozenset[str] = frozenset(
-    {"schema_version", "products", "kinds", "fixed", "retired"}
+    {"schema_version", "products", "kinds", "fixed", "terms", "retired"}
 )
 NAMES_TOP_LEVEL_KEYS: frozenset[str] = NAMES_REQUIRED_TOP_LEVEL_KEYS | frozenset({"interfaces"})
 NAMES_PRODUCT_KEYS: frozenset[str] = (
@@ -274,9 +279,11 @@ NAMES_KIND_KEYS: frozenset[str] = frozenset(
 NAMES_FIXED_KEYS: frozenset[str] = frozenset(
     {"category", "value", "summary", "source", "status", "copies"}
 )
+NAMES_TERM_KEYS: frozenset[str] = frozenset({"term", "summary", "source", "status", "copies"})
 NAMES_RETIRED_KEYS: frozenset[str] = frozenset(
     {
         "term",
+        "names",
         "retired_on",
         "case_sensitive",
         "allowed_paths",
@@ -302,7 +309,48 @@ NAMES_ENV_VAR_RULE_RE = re.compile(r"^CALIPER_[A-Z0-9]+(?:_[A-Z0-9]+)+\Z")
 NAMES_MANIFEST_ID_RE = re.compile(
     r"^ai\.caliperapp\.(?:test\.[a-z0-9]+(?:-[a-z0-9]+)*|[a-z0-9]+(?:-[a-z0-9]+)*)\Z"
 )
-NAMES_RETIRED_CODE_DIRS: tuple[str, ...] = ("src", "sdk/python", "tools/bench", "web/src")
+# The scan for retired words reads each text format that the repository tracks, tests included,
+# because a retired word must leave the code, the formats, the docs and the interface text together.
+# Markdown gives prose, with code blocks, inline code and comments removed, because they show names
+# and not words.
+NAMES_RETIRED_MARKDOWN_SUFFIXES: frozenset[str] = frozenset({".md"})
+# The languages whose string literals the registry tool can read, which give the interface text.
+NAMES_RETIRED_CODE_SUFFIXES: frozenset[str] = ENV_SCAN_SUFFIXES
+# The data formats whose string values the registry tool can read: command tables, blueprints, manifests.
+NAMES_RETIRED_DATA_SUFFIXES: frozenset[str] = frozenset({".json", ".toml"})
+# These text formats have no string syntax that the tool reads, so only exact names are matched in them.
+NAMES_RETIRED_NAME_ONLY_SUFFIXES: frozenset[str] = frozenset(
+    {".bat", ".cmake", ".css", ".html", ".in", ".inc", ".jinja", ".jsonl", ".luau", ".sh",
+     ".txt", ".wgsl", ".yaml", ".yml"}
+)
+NAMES_RETIRED_SCAN_SUFFIXES: frozenset[str] = (
+    NAMES_RETIRED_MARKDOWN_SUFFIXES
+    | NAMES_RETIRED_CODE_SUFFIXES
+    | NAMES_RETIRED_DATA_SUFFIXES
+    | NAMES_RETIRED_NAME_ONLY_SUFFIXES
+)
+NAMES_RETIRED_SKIP_DIRS: frozenset[str] = frozenset(
+    {
+        "third_party",  # Code and text of other projects.
+        "node_modules",  # Installed packages.
+        "__pycache__",  # Python byte code.
+        "build",  # Local build output. No tracked folder has this name.
+        "dist",  # Local package output. No tracked folder has this name.
+        "out",  # Local build output. No tracked folder has this name.
+    }
+)
+NAMES_RETIRED_SKIP_REL: frozenset[str] = frozenset(
+    {
+        # tools/build_web.py copies these bundles from web/, which the scan reads, and checks that they match.
+        "sdk/python/caliper/_web",
+        "web/docs-embed/caliper-replay.js",
+        NAMES_REGISTRY_REL,  # The source of every retired word.
+        NAMES_DOC_REL,  # Generated from the registry, and it lists every retired word.
+    }
+)
+# The tests of tools/registry.py and its registry modules hold retired words in their fixtures,
+# because they prove that the scan finds them. As with the registry, the words stay there by design.
+NAMES_RETIRED_SKIP_TEST_PREFIX = "tests/commands/tools/test_registry"
 NAMES_CMAKE_SKIP_DIRS: frozenset[str] = frozenset(
     {"third_party", "site", "docs-theme", ".git", "node_modules", "build", "dist", ".venv", "out"}
 )
@@ -1505,6 +1553,35 @@ def validate_names(data: dict[str, Any]) -> None:
             "names", entry_id, entry["copies"], expected_value=value, section="fixed"
         )
 
+    terms = _validate_names_section_table(reg_rel, data, "terms")
+    seen_terms: dict[str, str] = {}
+    for raw_id, entry in terms.items():
+        entry_id = _validate_names_entry_id(reg_rel, "terms", raw_id)
+        ctx = f"{reg_rel}: [terms.{entry_id}]"
+        if not isinstance(entry, dict):
+            raise ValueError(f"{ctx} must be a table")  # noqa: TRY004
+
+        unknown = sorted(set(entry.keys()) - NAMES_TERM_KEYS)
+        if unknown:
+            raise ValueError(f"{ctx} has unknown key(s): {', '.join(unknown)}")
+
+        term = entry.get("term")
+        if not isinstance(term, str) or not term.strip() or term != term.strip():
+            raise ValueError(f"{ctx}.term must be a non-empty string with no outer spaces")
+        # One concept has one name, so two entries cannot show the same term.
+        key = _glossary_sort_key(term)
+        if key in seen_terms:
+            raise ValueError(f"{ctx}.term {term!r} repeats [terms.{seen_terms[key]}]")
+        seen_terms[key] = entry_id
+
+        # A word that is out of use moves to [retired] with its replacement, so a term is active.
+        if entry.get("status") != "active":
+            raise ValueError(f"{ctx}.status must be 'active', got {entry.get('status')!r}")
+        validate_common_entry("names", entry_id, entry, section="terms")
+        validate_copy_value_parts(
+            "names", entry_id, entry["copies"], expected_value=term, section="terms"
+        )
+
     retired = _validate_names_section_table(reg_rel, data, "retired")
     for raw_id, entry in retired.items():
         entry_id = _validate_names_entry_id(reg_rel, "retired", raw_id)
@@ -1520,6 +1597,16 @@ def validate_names(data: dict[str, Any]) -> None:
         if not isinstance(term, str) or not term.strip():
             raise ValueError(f"{ctx}.term must be a non-empty string")
 
+        if "names" in entry:
+            names = entry["names"]
+            if not isinstance(names, list) or not names:
+                raise ValueError(f"{ctx}.names must be a non-empty list of strings when present")
+            for idx, name in enumerate(names):
+                if not isinstance(name, str) or not name.strip() or name != name.strip():
+                    raise ValueError(f"{ctx}.names[{idx}] must be a string with no outer spaces")
+            if len(set(names)) != len(names):
+                raise ValueError(f"{ctx}.names repeats a name")
+
         retired_on = entry.get("retired_on")
         if not isinstance(retired_on, str) or not NAMES_DATE_RE.fullmatch(retired_on):
             raise ValueError(f"{ctx}.retired_on must match YYYY-MM-DD, got {retired_on!r}")
@@ -1534,11 +1621,14 @@ def validate_names(data: dict[str, Any]) -> None:
         if type(case_sensitive) is not bool:
             raise ValueError(f"{ctx}.case_sensitive must be a boolean, got {case_sensitive!r}")
 
-        allowed_paths = entry.get("allowed_paths")
+        # An absent list means that no file may use the retired word.
+        allowed_paths = entry.get("allowed_paths", [])
         if not isinstance(allowed_paths, list):
             raise ValueError(f"{ctx}.allowed_paths must be a list of relative path strings")  # noqa: TRY004
         for idx, rel_path in enumerate(allowed_paths):
             _validate_relative_path(f"{ctx}.allowed_paths[{idx}]", rel_path)
+        if len(set(allowed_paths)) != len(allowed_paths):
+            raise ValueError(f"{ctx}.allowed_paths repeats a path")
 
         if entry.get("status") != "retired":
             raise ValueError(f"{ctx}.status must be 'retired', got {entry.get('status')!r}")
@@ -1785,26 +1875,65 @@ def render_names_doc(data: dict[str, Any]) -> str:
             "## Retired Names",
             "",
             (
-                "`tools/registry.py --check` rejects a retired name in each file that is not on its allowed list. "
+                "A retired word has a replacement, and new text uses the replacement. "
+                "`tools/registry.py --check` scans the text files that Git tracks, tests included. "
+                "It skips third-party code, generated files, `registry/names.toml` and the fixtures of "
+                "the registry tests. "
+                "The check fails when a file uses a retired word and is not on the file list of that word "
+                "in `registry/names.toml`. It also fails when a listed file no longer uses the word. "
+                "`tools/registry.py --refresh-retired` writes each file list from the tree, "
+                "thus a pull request that renames runs it and the list becomes shorter. "
                 "[Naming](../development/code-conventions.md#naming) in Code Conventions gives the rule."
             ),
             "",
-            "| Retired Name | Replacement | Retired Date | Allowed Paths | Reason |",
-            "|---|---|---|---|---|",
+            (
+                "The Scanned As column tells how the scan finds a word. A word with no other meaning is found "
+                "in documentation prose and in interface text, which is a string with a space in code and data "
+                "files. A word that keeps another meaning, such as view or session, is found only through the "
+                "exact names that carry the retired meaning. The scan finds each name in all the text of a "
+                "file, code and comments included."
+            ),
+            "",
+            "| Retired Word | Replacement | Retired Date | Scanned As | Files | Reason |",
+            "|---|---|---|---|---|---|",
         ]
     )
     for entry in data["retired"].values():
-        term_col = md_code(entry["term"])
-        repl_col = md_code(entry["replaced_by"])
+        term_col = md_cell(entry["term"])
+        repl_col = md_cell(entry["replaced_by"])
         date_col = md_cell(entry["retired_on"])
-        allowed_col = (
-            ", ".join(md_code(p) for p in entry["allowed_paths"])
-            if entry["allowed_paths"]
-            else "—"
-        )
+        names = entry.get("names")
+        scan_col = ", ".join(md_code(name) for name in names) if names else "Prose and interface text"
+        files_col = str(len(entry.get("allowed_paths", [])))
         reason_col = md_cell(entry["summary"])
-        lines.append(f"| {term_col} | {repl_col} | {date_col} | {allowed_col} | {reason_col} |")
+        lines.append(
+            f"| {term_col} | {repl_col} | {date_col} | {scan_col} | {files_col} | {reason_col} |"
+        )
 
+    return "\n".join(lines) + "\n"
+
+
+def _glossary_sort_key(term: str) -> str:
+    return term.strip("`").casefold()
+
+
+def _glossary_term_label(term: str) -> str:
+    """Return the Glossary label: a code term as written, and a word with a capital first letter."""
+    return term[0].upper() + term[1:]
+
+
+def render_names_glossary_terms(data: dict[str, Any]) -> str:
+    """Render the sorted Terms table for docs/reference/glossary.md."""
+    lines = [
+        f"<!-- {gen_banner('names')} -->",
+        "| Term | Meaning |",
+        "|---|---|",
+    ]
+    for entry in sorted(data["terms"].values(), key=lambda e: _glossary_sort_key(e["term"])):
+        # The registry writes each term and meaning in Markdown, thus only the table separator is escaped.
+        term_col = " ".join(_glossary_term_label(entry["term"]).split()).replace("|", "\\|")
+        meaning_col = " ".join(entry["summary"].split()).replace("|", "\\|")
+        lines.append(f"| {term_col} | {meaning_col} |")
     return "\n".join(lines) + "\n"
 
 
@@ -1825,21 +1954,6 @@ def render_names_glossary_table(data: dict[str, Any]) -> str:
         meaning_col = md_cell(entry.get("glossary", entry["summary"]))
         lines.append(f"| {product_col} | {code_col} | {meaning_col} |")
     return "\n".join(lines) + "\n"
-
-
-def _path_is_allowed(rel_file: str, allowed_paths: list[str]) -> bool:
-    for allowed in allowed_paths:
-        norm = allowed.replace("\\", "/").rstrip("/")
-        if rel_file == norm or rel_file.startswith(norm + "/"):
-            return True
-    return False
-
-
-def _is_test_code_path(rel_path: pathlib.PurePosixPath) -> bool:
-    if "tests" in rel_path.parts or "test" in rel_path.parts:
-        return True
-    name = rel_path.name
-    return name.startswith("test_") or name.endswith((".spec.ts", ".test.ts"))
 
 
 def _is_user_facing_literal(text: str) -> bool:
@@ -1928,174 +2042,319 @@ def _should_skip_walk_dir(
     return dirname in skip_dirs or dirname.startswith("cmake-build-")
 
 
-def _iter_retired_markdown_files(root: pathlib.Path) -> list[tuple[pathlib.Path, str]]:
+_RETIRED_EDGE_CHARS = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-")
+
+
+def _retired_name_positions(text: str, name: str, *, case_sensitive: bool) -> list[int]:
+    """Return the start of each use of an exact name as a whole token.
+
+    A name that starts or ends with a letter, a digit or an underscore does not match where one
+    of these characters or a dash continues it, thus `caliper-view` does not match
+    `--caliper-view-height`. A name that starts or ends with another character, such as a quote,
+    a dash or a dot, matches as written.
+    """
+    head = name[0].isalnum() or name[0] == "_"
+    tail = name[-1].isalnum() or name[-1] == "_"
+    if case_sensitive:
+        starts: list[int] = []
+        pos = text.find(name)
+        while pos != -1:
+            starts.append(pos)
+            pos = text.find(name, pos + 1)
+    else:
+        starts = [m.start() for m in re.finditer(re.escape(name), text, re.IGNORECASE)]
+    size = len(name)
+    return [
+        pos
+        for pos in starts
+        if not (head and pos > 0 and text[pos - 1] in _RETIRED_EDGE_CHARS)
+        and not (tail and pos + size < len(text) and text[pos + size] in _RETIRED_EDGE_CHARS)
+    ]
+
+
+def _retired_skip_rel() -> frozenset[str]:
+    # A file that the registry generates follows its source, which the scan reads.
+    generated = {target.rel for handler in HANDLERS.values() for target in handler.full_targets}
+    return NAMES_RETIRED_SKIP_REL | generated | {REGISTRIES_INDEX_REL}
+
+
+def _retired_scan_dir_ok(rel_dir: str, skip_rel: frozenset[str]) -> bool:
+    """Return whether the retired scan reads the folder at this relative path."""
+    parts = [] if rel_dir in ("", ".") else rel_dir.split("/")
+    for depth, part in enumerate(parts):
+        if (
+            part in NAMES_RETIRED_SKIP_DIRS
+            or part.startswith("cmake-build-")  # Local CMake build folders.
+            # Hidden folders hold Git data, local environments and tool settings. .github holds workflows.
+            or (part.startswith(".") and part != ".github")
+            or "/".join(parts[: depth + 1]) in skip_rel
+        ):
+            return False
+    return True
+
+
+def _retired_scan_rel_ok(rel_file: str, skip_rel: frozenset[str]) -> bool:
+    """Return whether the retired scan reads the file at this relative path."""
+    path = pathlib.PurePosixPath(rel_file)
+    return (
+        path.suffix in NAMES_RETIRED_SCAN_SUFFIXES
+        and not rel_file.startswith(NAMES_RETIRED_SKIP_TEST_PREFIX)
+        and rel_file not in skip_rel
+        and _retired_scan_dir_ok(path.parent.as_posix(), skip_rel)
+    )
+
+
+def _git_listed_files(root: pathlib.Path) -> list[str] | None:
+    """Return the files that Git tracks or would track under root, or None outside a Git checkout.
+
+    The scan reads these files, so that ignored local output, such as a built page, never enters
+    a file list that CI then finds stale.
+    """
+    if not (root / ".git").exists():
+        return None
+    try:
+        out = subprocess.run(
+            ["git", "-C", str(root), "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+            capture_output=True,
+            check=True,
+        ).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return sorted({rel for rel in out.decode("utf-8", errors="replace").split("\0") if rel})
+
+
+def _iter_retired_scan_files(root: pathlib.Path) -> list[tuple[pathlib.Path, str]]:
+    """Return the sorted (path, relative path) pairs of every text file that the retired scan reads."""
+    skip_rel = _retired_skip_rel()
+    listed = _git_listed_files(root)
+    if listed is None:
+        # A folder that is not a Git checkout, such as a source archive or a test fixture.
+        listed = []
+        for dirpath, dirs, fnames in os.walk(root):
+            rel_dir = pathlib.Path(dirpath).relative_to(root).as_posix()
+            prefix = "" if rel_dir == "." else f"{rel_dir}/"
+            dirs[:] = [d for d in dirs if _retired_scan_dir_ok(f"{prefix}{d}", skip_rel)]
+            listed.extend(f"{prefix}{fname}" for fname in fnames)
     files: list[tuple[pathlib.Path, str]] = []
-    readme = root / "README.md"
-    if readme.is_file():
-        files.append((readme, "README.md"))
-    docs_dir = root / "docs"
-    if docs_dir.is_dir():
-        for dirpath, dirs, fnames in os.walk(docs_dir):
-            dirs[:] = sorted(d for d in dirs if not _should_skip_walk_dir(d))
-            dir_path = pathlib.Path(dirpath)
-            for fname in sorted(fnames):
-                if not fname.endswith(".md"):
-                    continue
-                path = dir_path / fname
-                if not path.is_file():
-                    continue
-                rel_file = path.relative_to(root).as_posix()
-                if rel_file == NAMES_DOC_REL:
-                    continue
-                files.append((path, rel_file))
+    for rel_file in sorted(listed):
+        path = root / rel_file
+        if _retired_scan_rel_ok(rel_file, skip_rel) and path.is_file():
+            files.append((path, rel_file))
     return files
 
 
-def _iter_retired_code_files(root: pathlib.Path) -> list[tuple[pathlib.Path, str]]:
-    files: list[tuple[pathlib.Path, str]] = []
-    for scan_dir_rel in NAMES_RETIRED_CODE_DIRS:
-        scan_dir = root / scan_dir_rel
-        if not scan_dir.is_dir():
+def _markdown_prose_lines(text: str) -> list[tuple[int, str]]:
+    """Return the prose of each Markdown line, without fenced code, inline code and HTML comments."""
+    lines: list[tuple[int, str]] = []
+    fence_char: str | None = None
+    fence_len = 0
+    in_comment = False
+    for lineno, raw_line in enumerate(text.splitlines(), start=1):
+        if fence_char is not None:
+            stripped = raw_line.lstrip(" ")
+            rest = stripped.rstrip(" \t")
+            if (
+                len(raw_line) - len(stripped) <= 3
+                and len(rest) >= fence_len
+                and set(rest) == {fence_char}
+            ):
+                fence_char = None
+                fence_len = 0
             continue
-        for dirpath, dirs, fnames in os.walk(scan_dir):
-            dir_path = pathlib.Path(dirpath)
-            rel_dir = dir_path.relative_to(root)
-            dirs[:] = sorted(
-                d
-                for d in dirs
-                if d not in ENV_SKIP_DIR_PARTS
-                and d not in ("tests", "test")
-                and (rel_dir / d).parts[:4] != ("sdk", "python", "caliper", "_web")
-            )
-            for fname in sorted(fnames):
-                if fname.endswith(".inc"):
+        if not in_comment:
+            fence_match = _MD_FENCE_OPEN_RE.match(raw_line)
+            if fence_match is not None:
+                marker, info = fence_match.group(1), fence_match.group(2)
+                if not (marker[0] == "`" and "`" in info):
+                    fence_char = marker[0]
+                    fence_len = len(marker)
                     continue
-                path = dir_path / fname
-                if path.suffix not in ENV_SCAN_SUFFIXES or not path.is_file():
-                    continue
-                rel_path = pathlib.PurePosixPath(path.relative_to(root).as_posix())
-                if any(part in ENV_SKIP_DIR_PARTS for part in rel_path.parts):
-                    continue
-                if rel_path.parts[:4] == ("sdk", "python", "caliper", "_web"):
-                    continue
-                if _is_test_code_path(rel_path):
-                    continue
-                rel_file = rel_path.as_posix()
-                if rel_file in ENV_SKIP_REL_FILES:
-                    continue
-                files.append((path, rel_file))
-    return files
+        clean_line, in_comment = _strip_html_comments_line(raw_line, in_comment)
+        prose = _strip_md_inline_code(clean_line)
+        if prose.strip():
+            lines.append((lineno, prose))
+    return lines
 
 
-def _scan_retired_names(root: pathlib.Path, retired: dict[str, Any]) -> list[str]:
-    """Scan docs and user-facing code strings for retired names."""
-    compiled: list[tuple[str, str, bool, list[str], re.Pattern[str]]] = []
-    for entry in retired.values():
-        term = entry["term"]
-        compiled.append(
-            (
-                term,
-                entry["replaced_by"],
-                term.endswith("."),
-                entry["allowed_paths"],
-                _compile_retired_term_regex(term, case_sensitive=entry["case_sensitive"]),
-            )
-        )
+def _toml_strings(value: Any) -> list[str]:
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, dict):
+        return [s for item in value.values() for s in _toml_strings(item)]
+    if isinstance(value, list):
+        return [s for item in value for s in _toml_strings(item)]
+    return []
 
-    violations: list[str] = []
 
-    for path, rel_file in _iter_retired_markdown_files(root):
-        active_rules = [
-            rule for rule in compiled if not _path_is_allowed(rel_file, rule[3])
-        ]
-        if not active_rules:
-            continue
+def _interface_strings(path: pathlib.Path, rel_file: str, text: str) -> list[str]:
+    """Return the strings with a space of a code or data file: the text that a person reads."""
+    suffix = path.suffix
+    if suffix == ".py":
+        try:
+            literals = _extract_python_strings(text.encode("utf-8"), rel_file)
+        except ValueError:
+            literals = []  # A test fixture that is not valid Python has no interface text.
+    elif suffix == ".toml":
+        try:
+            literals = _toml_strings(tomllib.loads(text))
+        except tomllib.TOMLDecodeError:
+            literals = []  # A test fixture that is not valid TOML has no interface text.
+    elif suffix in NAMES_RETIRED_CODE_SUFFIXES or suffix == ".json":
+        # JSON strings have the syntax of C strings.
+        literals, _ = _extract_clike_strings_and_code(text, is_js_ts=suffix in ENV_JS_TS_SUFFIXES)
+    else:
+        literals = []
+    return [lit for lit in literals if _is_user_facing_literal(lit)]
 
+
+def _scan_retired_uses(
+    root: pathlib.Path, retired: dict[str, Any]
+) -> dict[str, dict[str, str]]:
+    """Return, for each retired entry, the files that use it with the place of each use."""
+    # Each rule is (entry id, prose pattern or None for a names entry, texts, folded texts,
+    # case-sensitive). A rule reads a file only when the file holds one of its texts, because a
+    # substring test costs far less than a pattern and the extraction of strings.
+    rules: list[tuple[str, re.Pattern[str] | None, tuple[str, ...], tuple[str, ...], bool]] = []
+    for entry_id, entry in retired.items():
+        names = entry.get("names")
+        case_sensitive = entry["case_sensitive"]
+        texts = tuple(names if names else [entry["term"]])
+        quick = texts if case_sensitive else tuple(text.casefold() for text in texts)
+        rx = None if names else _compile_retired_term_regex(entry["term"], case_sensitive=case_sensitive)
+        rules.append((entry_id, rx, texts, quick, case_sensitive))
+
+    uses: dict[str, dict[str, str]] = {entry_id: {} for entry_id in retired}
+    for path, rel_file in _iter_retired_scan_files(root):
         text = path.read_text(encoding="utf-8", errors="replace")
-        hits_by_term: dict[str, list[int]] = {}
-        fence_char: str | None = None
-        fence_len = 0
-        in_comment = False
-
-        for lineno, raw_line in enumerate(text.splitlines(), start=1):
-            if fence_char is not None:
-                stripped = raw_line.lstrip(" ")
-                leading_spaces = len(raw_line) - len(stripped)
-                rest = stripped.rstrip(" \t")
-                if (
-                    leading_spaces <= 3
-                    and len(rest) >= fence_len
-                    and set(rest) == {fence_char}
-                ):
-                    fence_char = None
-                    fence_len = 0
-                continue
-
-            if not in_comment:
-                fence_match = _MD_FENCE_OPEN_RE.match(raw_line)
-                if fence_match is not None:
-                    marker, info = fence_match.group(1), fence_match.group(2)
-                    if not (marker[0] == "`" and "`" in info):
-                        fence_char = marker[0]
-                        fence_len = len(marker)
-                        continue
-
-            clean_line, in_comment = _strip_html_comments_line(raw_line, in_comment)
-            if not clean_line.strip():
-                continue
-
-            prose_line: str | None = None
-            for term, _, is_prefix, _, rx in active_rules:
-                if is_prefix:
-                    target = clean_line
-                else:
-                    if prose_line is None:
-                        prose_line = _strip_md_inline_code(clean_line)
-                    target = prose_line
-                if rx.search(target):
-                    hits_by_term.setdefault(term, []).append(lineno)
-
-        for term, replaced_by, _, _, _ in active_rules:
-            line_numbers = hits_by_term.get(term)
-            if line_numbers:
-                violations.append(
-                    f"retired name {term!r} (-> {replaced_by!r}) in "
-                    f"{rel_file}:{_format_line_list(line_numbers)}"
-                )
-
-    for path, rel_file in _iter_retired_code_files(root):
-        active_rules = [
-            rule for rule in compiled if not _path_is_allowed(rel_file, rule[3])
-        ]
-        if not active_rules:
-            continue
-
-        if path.suffix == ".py":
-            literals = _extract_python_strings(path.read_bytes(), rel_file)
-        else:
-            is_js_ts = path.suffix in ENV_JS_TS_SUFFIXES
-            text = path.read_text(encoding="utf-8", errors="replace")
-            literals, _ = _extract_clike_strings_and_code(text, is_js_ts=is_js_ts)
-
-        if not literals:
-            continue
-
-        user_facing: list[str] | None = None
-        for term, replaced_by, is_prefix, _, rx in active_rules:
-            if is_prefix:
-                candidates = literals
+        prose_lines: list[tuple[int, str]] | None = None
+        interface: list[str] | None = None
+        line_starts: list[int] | None = None
+        folded: str | None = None
+        for entry_id, rx, texts, quick, case_sensitive in rules:
+            if case_sensitive:
+                haystack = text
             else:
-                if user_facing is None:
-                    user_facing = [lit for lit in literals if _is_user_facing_literal(lit)]
-                candidates = user_facing
-            count = sum(1 for lit in candidates if rx.search(lit))
-            if count:
-                violations.append(
-                    f"retired name {term!r} (-> {replaced_by!r}) in "
-                    f"{rel_file} ({count} string literal(s))"
-                )
+                if folded is None:
+                    folded = text.casefold()
+                haystack = folded
+            present = [name for name, plain in zip(texts, quick) if plain in haystack]
+            if not present:
+                continue
+            if rx is None:
+                positions: dict[str, list[int]] = {}
+                for name in present:
+                    starts = _retired_name_positions(text, name, case_sensitive=case_sensitive)
+                    if starts:
+                        positions[name] = starts
+                if positions:
+                    if line_starts is None:
+                        line_starts = [m.end() for m in re.finditer("\n", text)]
+                    line_numbers = sorted(
+                        {
+                            bisect.bisect_right(line_starts, pos) + 1
+                            for starts in positions.values()
+                            for pos in starts
+                        }
+                    )
+                    uses[entry_id][rel_file] = (
+                        f"{', '.join(repr(name) for name in sorted(positions))} at line "
+                        f"{_format_line_list(line_numbers)}"
+                    )
+            elif path.suffix in NAMES_RETIRED_MARKDOWN_SUFFIXES:
+                if prose_lines is None:
+                    prose_lines = _markdown_prose_lines(text)
+                line_numbers = [num for num, line in prose_lines if rx.search(line)]
+                if line_numbers:
+                    uses[entry_id][rel_file] = f"line {_format_line_list(line_numbers)}"
+            else:
+                if interface is None:
+                    interface = _interface_strings(path, rel_file, text)
+                count = sum(1 for lit in interface if rx.search(lit))
+                if count:
+                    uses[entry_id][rel_file] = f"{count} interface string(s)"
+    return uses
 
-    return violations
+
+def check_retired_names(root: pathlib.Path, retired: dict[str, Any]) -> list[str]:
+    """Fail on a retired word outside its file list, and on a listed file that no longer uses it."""
+    issues: list[str] = []
+    uses = _scan_retired_uses(root, retired)
+    for entry_id, entry in retired.items():
+        listed = set(entry.get("allowed_paths", []))
+        found = uses[entry_id]
+        for rel_file in sorted(set(found) - listed):
+            issues.append(
+                f"retired word {entry['term']!r} (-> {entry['replaced_by']!r}) in "
+                f"{rel_file}: {found[rel_file]}"
+            )
+        for rel_file in sorted(listed - set(found)):
+            issues.append(
+                f"{NAMES_REGISTRY_REL}: [retired.{entry_id}].allowed_paths lists {rel_file}, "
+                f"which no longer uses {entry['term']!r}"
+            )
+    return issues
+
+
+_TOML_TABLE_HEADER_RE = re.compile(r"^\[([A-Za-z0-9_.]+)\]\s*(?:#.*)?$")
+
+
+def _render_allowed_paths(paths: list[str]) -> list[str]:
+    return ["allowed_paths = [\n", *(f"    {json.dumps(p)},\n" for p in paths), "]\n"]
+
+
+def rewrite_retired_paths(text: str, paths_by_id: dict[str, list[str]]) -> str:
+    """Rewrite the allowed_paths list of each [retired.<id>] table of registry/names.toml.
+
+    A list goes after the case_sensitive line, and an empty list goes away, because an
+    absent list means that no file may use the word.
+    """
+    lines = text.splitlines(keepends=True)
+    out: list[str] = []
+    current: str | None = None
+    written: set[str] = set()
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        header = _TOML_TABLE_HEADER_RE.match(line)
+        if header is not None:
+            name = header.group(1)
+            current = name.removeprefix("retired.") if name.startswith("retired.") else None
+        if current is not None and line.startswith("allowed_paths ="):
+            while not lines[i].rstrip().endswith("]"):
+                i += 1
+            i += 1
+            continue
+        out.append(line)
+        if current is not None and line.startswith("case_sensitive ="):
+            paths = paths_by_id.get(current, [])
+            if paths:
+                out.extend(_render_allowed_paths(paths))
+            written.add(current)
+        i += 1
+    missing = sorted(set(paths_by_id) - written)
+    if missing:
+        raise ValueError(f"{NAMES_REGISTRY_REL}: no case_sensitive line in [retired.{missing[0]}]")
+    result = "".join(out)
+    parsed = tomllib.loads(result)
+    for entry_id, paths in paths_by_id.items():
+        if parsed["retired"][entry_id].get("allowed_paths", []) != paths:
+            raise ValueError(f"{NAMES_REGISTRY_REL}: could not rewrite [retired.{entry_id}].allowed_paths")
+    return result
+
+
+def refresh_retired_paths(root: pathlib.Path) -> bool:
+    """Write the file list of each retired word from the tree. Return whether names.toml changed."""
+    path = root / NAMES_REGISTRY_REL
+    text = path.read_text(encoding="utf-8")
+    data = load_registry(root, "names")
+    uses = _scan_retired_uses(root, data["retired"])
+    new_text = rewrite_retired_paths(
+        text, {entry_id: sorted(found) for entry_id, found in uses.items()}
+    )
+    if new_text == text:
+        return False
+    path.write_text(new_text, encoding="utf-8", newline="\n")
+    return True
 
 
 def _check_structured_separators(
@@ -2358,6 +2617,12 @@ def check_names(root: pathlib.Path, data: dict[str, Any]) -> list[str]:
                 root, "names", entry_id, entry, expected_value=entry["value"], section="fixed"
             )
         )
+    for entry_id, entry in data["terms"].items():
+        issues.extend(
+            check_entry_copies(
+                root, "names", entry_id, entry, expected_value=entry["term"], section="terms"
+            )
+        )
     for entry_id, entry in data["retired"].items():
         issues.extend(
             check_entry_copies(
@@ -2367,7 +2632,7 @@ def check_names(root: pathlib.Path, data: dict[str, Any]) -> list[str]:
 
     env_kind = data["kinds"].get("env_var", {})
     allowed_env_exceptions = env_kind.get("allowed_exceptions", [])
-    violations = _scan_retired_names(root, data["retired"])
+    violations = check_retired_names(root, data["retired"])
     violations.extend(_check_structured_separators(root, allowed_env_exceptions))
     issues.extend(f"names: {violation}" for violation in violations)
 
@@ -2825,6 +3090,12 @@ HANDLERS: dict[str, RegistryHandler] = {
                 end=NAMES_GLOSSARY_END_MARKER,
                 render=render_names_glossary_table,
             ),
+            BlockTarget(
+                rel=NAMES_GLOSSARY_DOC_REL,
+                begin=NAMES_GLOSSARY_TERMS_BEGIN_MARKER,
+                end=NAMES_GLOSSARY_TERMS_END_MARKER,
+                render=render_names_glossary_terms,
+            ),
         ),
         check_copies=check_names,
         validate_paths=validate_names_interface_paths,
@@ -3058,6 +3329,14 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="write all generated files and managed blocks",
     )
+    mode.add_argument(
+        "--refresh-retired",
+        action="store_true",
+        help=(
+            "write the file list of each retired word in registry/names.toml from the tree, "
+            "then the generated files of the names registry"
+        ),
+    )
     parser.add_argument(
         "registry",
         nargs="?",
@@ -3072,8 +3351,19 @@ def main(argv: list[str] | None = None) -> int:
     root = args.root.resolve()
 
     try:
+        # Only registry/names.toml holds retired words, so the refresh mode takes no other registry.
+        if args.refresh_retired and args.registry not in (None, "names"):
+            raise ValueError("--refresh-retired applies only to the names registry")
         selected = resolve_registries(root, args.registry)
         include_index = args.registry is None
+        if args.refresh_retired:
+            changed = [NAMES_REGISTRY_REL] if refresh_retired_paths(root) else []
+            changed += write_registries(root, ["names"], include_index=False)
+            if changed:
+                print(f"Updated {len(changed)} file(s): {', '.join(changed)}")
+            else:
+                print("The file lists of the retired words are already up to date.")
+            return 0
         if args.write:
             changed = write_registries(root, selected, include_index=include_index)
             if changed:
@@ -3095,6 +3385,13 @@ def main(argv: list[str] | None = None) -> int:
             "Run `python3 tools/registry.py --write` to regenerate the copies.",
             file=sys.stderr,
         )
+        if any(issue.startswith(("names: retired word", f"names: {NAMES_REGISTRY_REL}: [retired.")) for issue in issues):
+            print(
+                "Use the replacement of each retired word. A pull request that renames runs "
+                "`python3 tools/registry.py --refresh-retired` to shorten the file lists, and a list "
+                "grows only when a file must keep an old public name until its rename.",
+                file=sys.stderr,
+            )
         return 1
 
     print(f"All registry checks passed ({', '.join(selected)}).")

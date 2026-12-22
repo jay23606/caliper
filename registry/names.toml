@@ -1,8 +1,9 @@
 # Canonical registry of Caliper product names, identifier kinds, fixed strings,
-# and retired terms. tools/registry.py validates every entry, checks listed
-# copies and retired-term usage, generates constants headers and modules, and
-# generates docs/reference/naming.md and the product table in
-# docs/reference/glossary.md.
+# glossary terms and retired words. tools/registry.py validates every entry,
+# checks listed copies and retired-word usage, generates constants headers and
+# modules, and generates docs/reference/naming.md and the Products and Terms
+# tables of docs/reference/glossary.md. `tools/registry.py --refresh-retired`
+# writes the allowed_paths list of each retired word from the tree.
 
 schema_version = 1
 
@@ -495,8 +496,261 @@ copies = [
 ]
 
 # ---------------------------------------------------------------------------
+# Terms
+# ---------------------------------------------------------------------------
+# Each term is the one name of a concept, and tools/registry.py generates the Terms table of
+# docs/reference/glossary.md from this section. The terms with the source "Decided vocabulary"
+# come from the decision of the project owner on 21 December 2026 for the plan entry One Name
+# per Concept. A retired word has its entry under [retired] with the term that replaces it.
+
+[terms.access_token]
+term = "access token"
+summary = "The secret that a client gives to open a connection."
+source = "Decided vocabulary. The word session keeps one meaning, thus the secret of a server takes the name of its job."
+status = "active"
+copies = []
+
+[terms.caliper_tensor]
+term = "`CaliperTensor`"
+summary = "The interchange type that describes a block of memory with a dtype, a shape, strides, a device, and an optional stream. A torch or NumPy tensor converts to it without a copy. See [Tensor and Arrow Headers](../instruments/tensor-and-arrow-headers.md#tensor-header)."
+source = "sdk/instrument/include/caliper/tensor.h defines `CaliperTensor`."
+status = "active"
+copies = []
+
+[terms.caliper_texture_id]
+term = "`CaliperTextureId`"
+summary = "An opaque 64-bit texture handle that the tensor bridge returns. It converts to an `ImTextureID` and is never a raw graphics handle."
+source = "sdk/instrument/include/caliper/services/tensor_bridge_v1.h defines `CaliperTextureId`."
+status = "active"
+copies = []
+
+[terms.camera]
+term = "camera"
+summary = "A named position from which a scene panel shows its scene."
+source = "Decided vocabulary. Blender and three.js use camera for a saved viewpoint, and view keeps no meaning of its own."
+status = "active"
+copies = []
+
+[terms.core]
+term = "core"
+summary = "The runtime code of Caliper App, separate from instruments. It holds the loader, service implementations, renderer, crash guard, and frame watchdog. It builds as `libcaliper` and the `caliper` executable."
+source = "The `src/` tree builds `libcaliper` and the `caliper` executable, and instruments build against Caliper SDK only."
+status = "active"
+copies = []
+
+[terms.data_view]
+term = "data view"
+summary = "A selection and reduction of the values of a stream before they travel to a viewer."
+source = "Decided vocabulary. The name stays, because no other concept uses it."
+status = "active"
+copies = []
+
+[terms.descriptor]
+term = "descriptor"
+summary = "The `CaliperInstrumentDescriptor` that an instrument library exports as `caliper_instrument_descriptor`. It holds the instrument identity, required services, and five lifecycle functions. The C++ sugar generates it."
+source = "sdk/instrument/include/caliper/abi.h defines the descriptor and its export symbol."
+status = "active"
+copies = []
+
+[terms.device_adapter]
+term = "device adapter"
+summary = "A module that gives Caliper access to tensor memory on one device kind. See [Device Adapters](../development/system-architecture.md#device-adapters)."
+source = "src/compute/device/device_adapter.h defines the `DeviceAdapter` interface."
+status = "active"
+copies = []
+
+[terms.entity]
+term = "entity"
+summary = "A named object in a scene, with a path and a pose."
+source = "Decided vocabulary. Rerun uses entity for a scene object, and Caliper Py already writes entity paths."
+status = "active"
+copies = []
+
+[terms.fixture_host]
+term = "fixture host"
+summary = "A headless fake `CaliperHost`. It lets you test the logic of a library instrument and the C++ sugar without the UI. See [Testing](../development/testing.md)."
+source = "sdk/instrument/testing/caliper/fixture_host.h defines the fixture host."
+status = "active"
+copies = []
+
+[terms.frame_watchdog]
+term = "frame watchdog"
+summary = "The timer in Caliper App on the frame call of each library instrument. If three consecutive frames take more than about 250 ms, the app raises a flag on the instrument page. The flag points long work to background jobs. The watchdog does not stop the instrument."
+source = "src/runtime/instrument_host/frame_watchdog.h defines the frame watchdog."
+status = "active"
+copies = []
+
+[terms.host]
+term = "host"
+summary = "The runtime inside Caliper App or an embedder that opens instruments. It owns the window, renderer, and frame loop, and it implements the services. See [Architecture](../introduction/architecture.md)."
+source = "sdk/instrument/include/caliper/abi.h defines `CaliperHost`, the table that the host gives to each instrument."
+status = "active"
+copies = []
+
+[terms.host_renderer]
+term = "HostRenderer"
+summary = "The internal rendering interface of Caliper App, with Metal, Vulkan, and WebGPU implementations behind it. Instruments never see it. See [Rendering](../instruments/rendering.md)."
+source = "src/runtime/renderer/host_renderer.h defines `HostRenderer`."
+status = "active"
+copies = []
+
+[terms.inline_chat]
+term = "inline chat"
+summary = "A Caliper AI conversation that edits one target, such as a panel, in place."
+source = "Decided vocabulary. Visual Studio Code uses inline chat for this surface, and Jupyter keeps the word widget for `caliper.widget()`."
+status = "active"
+copies = []
+
+[terms.instrument]
+term = "instrument"
+summary = "Anything Caliper App opens, written in C++ (`kind = \"library\"`) or as a blueprint (`kind = \"blueprint\"`, `caliper_blueprint = 4`), and optionally connected to a live run. See [Instruments](../instruments/index.md) and [Manifest](../instruments/manifest.md)."
+source = "The plan entry One Name per Concept fixed instrument, and it replaced applet on 28 November 2026."
+status = "active"
+copies = []
+
+[terms.instrument_abi_epoch]
+term = "Instrument ABI epoch"
+summary = "The integer version of Instrument ABI, which combines `abi.h` with the UI-stack pin. It is 4. Caliper App refuses a library instrument with a different epoch before it loads any instrument code."
+source = "sdk/instrument/include/caliper/abi.h defines `CALIPER_ABI_EPOCH`."
+status = "active"
+copies = []
+
+[terms.job]
+term = "job"
+summary = "Background work in Caliper App that reports progress and that a person can cancel."
+source = "Decided vocabulary. `src/core/jobs/job_system.h` already uses the name, and no public name uses job for a run."
+status = "active"
+copies = []
+
+[terms.manifest]
+term = "manifest"
+summary = "The `<stem>.caliper.toml` file of an instrument. It states the instrument identity, kind (`library` or `blueprint`), oldest supported host, and for library instruments the Instrument ABI epoch and required services. Caliper App checks it before it opens the instrument. See [Manifest](../instruments/manifest.md)."
+source = "src/runtime/instrument_host/instrument_manifest.cpp reads and checks the manifest."
+status = "active"
+copies = []
+
+[terms.pane]
+term = "pane"
+summary = "A fixed area of the Caliper App window, such as the Builder pane or the chat pane."
+source = "Decided vocabulary. The word panel keeps one meaning, the region of an instrument, and the type `BuilderPane` already says pane."
+status = "active"
+copies = []
+
+[terms.panel]
+term = "panel"
+summary = "One region of an instrument that shows data in one panel kind."
+source = "Decided vocabulary. Weights and Biases and Grafana call a display region a panel."
+status = "active"
+copies = []
+
+[terms.panel_kind]
+term = "panel kind"
+summary = "What a panel draws: series, heatmap, points, histogram, table, image, text, scene or ui."
+source = "Decided vocabulary. The word primitive also names the geometry of a scene, thus the form of a panel takes its own name."
+status = "active"
+copies = []
+
+[terms.part]
+term = "part"
+summary = "One batch of points, lines, arrows, boxes, a mesh, an image or a surface in an entity."
+source = "Decided vocabulary. Caliper Py and the wire already call this batch a part. glTF says primitive, but that word clashes with the panel kind."
+status = "active"
+copies = []
+
+[terms.piece]
+term = "piece"
+summary = "A versioned folder of WGSL code, with an optional Luau interface script, that instruments reuse."
+source = "Decided vocabulary. One type (`src/compute/programs/piece.h`) holds every piece, thus the qualified names UI piece, stock piece and draw piece go."
+status = "active"
+copies = []
+
+[terms.program]
+term = "program"
+summary = "The GPU work of a blueprint: one WGSL pass, or a piece with its inputs bound."
+source = "Decided vocabulary. The name follows the OpenGL shader program, and an operating-system program is an executable."
+status = "active"
+copies = []
+
+[terms.quarantine]
+term = "quarantine"
+summary = "The state of a library instrument after a fault in one of its calls. Caliper App does not call a quarantined instrument again, and it keeps the library loaded. See [Trust Model](../instruments/trust-model.md)."
+source = "src/runtime/instrument_host/host_services.cpp quarantines an instrument after a fault."
+status = "active"
+copies = []
+
+[terms.revision]
+term = "revision"
+summary = "An additive version of a service, published as a new id with a suffix such as `.v1_1`. Its table starts as a copy of the previous table and adds entries. The older ids continue to work. See [Compatibility and Epochs](../development/compatibility-and-epochs.md)."
+source = "sdk/instrument/include/caliper/services/tensor_bridge_v1_1.h is a revision of `caliper.tensor_bridge.v1`."
+status = "active"
+copies = []
+
+[terms.run]
+term = "run"
+summary = "One process of a script that streams to Caliper, whether Caliper started it or a person attached it."
+source = "Decided vocabulary. Weights and Biases and MLflow call one process of a script that logs data a run, and the `run.*` commands already use the word."
+status = "active"
+copies = []
+
+[terms.service]
+term = "service"
+summary = "A named, immutable C function table that Caliper App provides through `get_service(\"caliper.x.vN\")`. The [Service Catalog](../instruments/services/service-catalog.md) lists all services."
+source = "sdk/instrument/include/caliper/abi.h defines `get_service` on `CaliperHost`."
+status = "active"
+copies = []
+
+[terms.session]
+term = "session"
+summary = "The state of one open workspace in Caliper App."
+source = "Decided vocabulary. `caliper_builder::Session` and `session/state.json` already give the word this meaning, and a script process that streams is a run."
+status = "active"
+copies = []
+
+[terms.stream]
+term = "stream"
+summary = "A named series of tensor values, such as `loss`, that a script publishes."
+source = "Decided vocabulary. Every comparable tool uses view for a display, thus the named data of a script takes another name."
+status = "active"
+copies = []
+
+[terms.sugar]
+term = "sugar"
+summary = "The header-only C++ layer in `caliper.hpp` over Instrument ABI. It turns a class and the `CALIPER_INSTRUMENT` macro into the descriptor, and it catches exceptions at the contract edge. It is optional. See [C++ Sugar](../instruments/cpp-sugar.md)."
+source = "sdk/instrument/include/caliper/caliper.hpp defines the sugar and the `CALIPER_INSTRUMENT` macro."
+status = "active"
+copies = []
+
+[terms.tensor_bridge]
+term = "tensor bridge"
+summary = "The service `caliper.tensor_bridge`. It turns a `CaliperTensor` into a texture that the instrument shows in the current frame, on the GPU where the backend allows it. See [`caliper.tensor_bridge.v1`](../instruments/services/caliper-tensor-bridge-v1.md)."
+source = "sdk/instrument/include/caliper/services/tensor_bridge_v1.h defines the service table."
+status = "active"
+copies = []
+
+[terms.ui_stack]
+term = "UI stack"
+summary = "The pinned ImGui, ImPlot, ImPlot3D, and ImGuiFileDialog sources. Caliper App and every library instrument build against them. The exact versions are part of the Instrument ABI epoch because library instruments write raw ImGui."
+source = "The Instrument ABI epoch includes the UI-stack pin, because library instruments call ImGui directly."
+status = "active"
+copies = []
+
+[terms.workspace]
+term = "workspace"
+summary = "A folder that Caliper App opens, with its instruments, pieces and saved state."
+source = "Decided vocabulary. The CLI flag `--workspace` and `CALIPER_WORKSPACE` already use the word, and Visual Studio Code and Weights and Biases use workspace."
+status = "active"
+copies = []
+
+# ---------------------------------------------------------------------------
 # Retired Terms
 # ---------------------------------------------------------------------------
+#
+# Each entry names a retired word and its replacement. `tools/registry.py --check` fails when a
+# file outside allowed_paths uses the word, and when a listed file no longer uses it. Thus a
+# pull request that renames also shortens the list. `tools/registry.py --refresh-retired` writes
+# each allowed_paths list from the tree, and no person edits a list by hand. An absent list
+# means that no file uses the word. The optional names list holds the exact names that the scan
+# looks for in place of the word itself.
 
 [retired.applet]
 term = "applet"
@@ -505,6 +759,7 @@ case_sensitive = false
 allowed_paths = [
     "src/core/blueprint/tests/test_codec.cpp",
     "src/core/blueprint/tests/test_schema.cpp",
+    "tests/commands/tools/test_site_lists.py",
 ]
 summary = "Former name for an instrument before the unified library and blueprint contract."
 source = "Caliper replaced this term with `instrument`, and blueprint tests verify refusal of legacy `[applet]` keys."
@@ -517,16 +772,11 @@ copies = [
 
 [retired.spec]
 term = "spec"
+names = ["caliper_builder_spec", "caliper-spec-v"]
 retired_on = "2026-11-28"
-case_sensitive = false
-allowed_paths = [
-    "sdk/python/caliper/_controls_interventions.py",
-    "sdk/python/caliper/interp/_hosted_service.py",
-    "src/core/commands/command_table.cpp",
-    "src/core/commands/command_table.json",
-]
+case_sensitive = true
 summary = "Former name for a blueprint document."
-source = "Caliper replaced this term with `blueprint` across documents and builder commands, while four files keep internal variable names."
+source = "Caliper replaced this term with `blueprint` across documents and builder commands. The word spec stays for Python module specs, Jupyter kernel specs, Playwright specs, CTest resource specs, pip requirement specs and intervention specs, thus the scan finds the names of the former format: its library `caliper_builder_spec` and its schema files `caliper-spec-v*.schema.json`."
 status = "retired"
 replaced_by = "blueprint"
 copies = []
@@ -535,7 +785,10 @@ copies = []
 term = "Caliper LIB"
 retired_on = "2026-11-28"
 case_sensitive = true
-allowed_paths = []
+allowed_paths = [
+    "src/app/builder/tests/test_runs_pane.cpp",
+    "src/core/runner/tests/test_model_runner.cpp",
+]
 summary = "Former name for the Caliper Py package."
 source = "Documentation uses `Caliper Py` instead of the `LIB` acronym."
 status = "retired"
@@ -546,7 +799,9 @@ copies = []
 term = "Browser View"
 retired_on = "2026-11-28"
 case_sensitive = false
-allowed_paths = []
+allowed_paths = [
+    "web/wasm/README.md",
+]
 summary = "Former name for the Caliper JS browser package."
 source = "Documentation uses `Caliper JS` for the browser elements and WebAssembly views."
 status = "retired"
@@ -557,7 +812,37 @@ copies = []
 term = "the host"
 retired_on = "2026-11-28"
 case_sensitive = false
-allowed_paths = []
+allowed_paths = [
+    "examples/embed_host/main.mm",
+    "examples/embed_host/main_win32.cpp",
+    "registry/devices.toml",
+    "src/agent/mcp/tests/test_acceptance_mcp.cpp",
+    "src/compute/programs/library/pieces/lines/1/piece.toml",
+    "src/compute/programs/library/pieces/points/1/piece.toml",
+    "src/compute/programs/library/pieces/surface/1/piece.toml",
+    "src/compute/programs/tests/test_pieces.cpp",
+    "src/core/jobs/tests/test_jobs.cpp",
+    "src/core/session/tests/test_acceptance.cpp",
+    "src/runtime/blueprint_runtime/tests/test_panel_render.cpp",
+    "src/runtime/draw/tests/test_draw_runtime.cpp",
+    "src/runtime/interface_engine/tests/test_ui_private_context.cpp",
+    "tests/commands/test_app_session.cpp",
+    "tests/commands/tools/test_doc_generators.py",
+    "tests/interface/draw_parity/dashboard/panels/digits.json",
+    "tests/interface/draw_parity/dashboard/panels/samples.json",
+    "tests/interface/draw_parity/draw_parity_app.mm",
+    "tests/interface/draw_parity/line_pieces.h",
+    "tests/interface/test_gfx_layer.cpp",
+    "tests/interface/test_live.cpp",
+    "tests/interface/test_live_net.cpp",
+    "tests/interface/test_ui_recovery.cpp",
+    "tests/support/draw_parity/surface_fixture.h",
+    "tools/bench/README-net.md",
+    "tools/check_app_names_no_instrument.py",
+    "tools/site_vram_figures.py",
+    "web/wasm/README.md",
+    "web/wasm/src/draw_parity.cpp",
+]
 summary = "Informal phrase that replaces `Caliper App` in prose."
 source = "Product documentation names `Caliper App` directly rather than an ambiguous generic phrase."
 status = "retired"
@@ -566,9 +851,11 @@ copies = []
 
 [retired.dev_caliper_prefix]
 term = "dev.caliper."
+names = ["dev.caliper."]
 retired_on = "2026-11-28"
 case_sensitive = false
 allowed_paths = [
+    "docs/assets/animations/zero-copy-handoff/record.py",
     "src/runtime/instrument_host/tests/test_loader.cpp",
     "src/runtime/instrument_host/tests/test_manifest.cpp",
 ]
@@ -585,7 +872,6 @@ copies = [
 term = "Caliper Instrument SDK"
 retired_on = "2026-12-01"
 case_sensitive = true
-allowed_paths = []
 summary = "Former name for the Caliper SDK."
 source = "The founder chose the shorter name, and Caliper C++ remains the separate client library."
 status = "retired"
@@ -596,7 +882,6 @@ copies = []
 term = "Caliper HTTP API"
 retired_on = "2026-12-01"
 case_sensitive = true
-allowed_paths = []
 summary = "Former name for the Caliper API."
 source = "The code already used \"Caliper API\" and the product name now matches it."
 status = "retired"
@@ -607,7 +892,6 @@ copies = []
 term = "Caliper Embed"
 retired_on = "2026-12-01"
 case_sensitive = true
-allowed_paths = []
 summary = "Former product title for the shared C library of Caliper C++."
 source = "The founder folded the library into Caliper C++, and the identifiers `caliper/embed.h`, `Caliper::Embed`, and `caliper_embed` stay valid."
 status = "retired"
@@ -618,7 +902,6 @@ copies = []
 term = "Caliper Wire Protocol"
 retired_on = "2026-12-01"
 case_sensitive = true
-allowed_paths = []
 summary = "Former product title for the Caliper Net wire protocol."
 source = "The founder shortened the title and later renamed the product to Caliper Net. The format keeps its identifiers, version `3.2`, and the `/v3/stream` path."
 status = "retired"
@@ -629,7 +912,6 @@ copies = []
 term = "Caliper Platform"
 retired_on = "2026-12-01"
 case_sensitive = true
-allowed_paths = []
 summary = "Former title for Caliper Hub."
 source = "The offering took the title Caliper Hub."
 status = "retired"
@@ -640,7 +922,6 @@ copies = []
 term = "Caliper Agent"
 retired_on = "2026-12-02"
 case_sensitive = true
-allowed_paths = []
 summary = "Former title for Caliper AI, the agent executable (`caliper-agent`)."
 source = "The founder renamed the product to Caliper AI; `caliper-agent` and `caliper.agent` keep their code names."
 status = "retired"
@@ -651,7 +932,6 @@ copies = []
 term = "Caliper Python"
 retired_on = "2026-12-02"
 case_sensitive = true
-allowed_paths = []
 summary = "Former title for Caliper Py, the `caliper` Python package."
 source = "The founder shortened the title to Caliper Py; the `caliper` package and `import caliper` keep their code names."
 status = "retired"
@@ -662,9 +942,1736 @@ copies = []
 term = "Caliper Protocol"
 retired_on = "2026-12-02"
 case_sensitive = true
-allowed_paths = []
 summary = "Former title for Caliper Net, the wire protocol for live views."
 source = "The founder renamed the product to Caliper Net. The WebSocket wire protocol keeps its identifiers, version `3.2`, and the `/v3/stream` path."
 status = "retired"
 replaced_by = "Caliper Net"
+copies = []
+
+# The entries below retire the words of the decided vocabulary of 21 December 2026. An entry
+# with no names list is a word or phrase with no meaning that stays, and the scan finds it in
+# prose and interface text. An entry with a names list is a word that keeps another meaning,
+# such as view or session. The scan finds it only through these exact public and stored names,
+# because a match on the word itself would flag the meanings that stay. A stored key that
+# carries a retired meaning and also meanings that stay, such as `view`, `views` and
+# `session`, has no names entry: the format, command and wire items rename those keys under
+# their schema and codec tests.
+
+[retired.live_view]
+term = "live view"
+retired_on = "2026-12-21"
+case_sensitive = false
+allowed_paths = [
+    "README.md",
+    "docs/agents/gpu-programs.md",
+    "docs/agents/run-control-and-events.md",
+    "docs/builder/builder-pane.md",
+    "docs/builder/operators.md",
+    "docs/builder/time-cursor.md",
+    "docs/cpp/cmake-setup.md",
+    "docs/cpp/embed-views.md",
+    "docs/cpp/embedding-api.md",
+    "docs/cpp/index.md",
+    "docs/cpp/model-watching.md",
+    "docs/cpp/network-streaming.md",
+    "docs/development/compatibility-and-epochs.md",
+    "docs/development/data-flow-and-threads.md",
+    "docs/development/graphics-and-pieces.md",
+    "docs/development/index.md",
+    "docs/development/module-map.md",
+    "docs/development/panel-kind-addition.md",
+    "docs/development/system-architecture.md",
+    "docs/index.md",
+    "docs/instruments/index.md",
+    "docs/instruments/mnist-example.md",
+    "docs/introduction/architecture.md",
+    "docs/introduction/getting-started.md",
+    "docs/python/caliper-lib-api.md",
+    "docs/python/data-view-calls.md",
+    "docs/python/data-views.md",
+    "docs/python/native-modules.md",
+    "docs/python/network-streaming-calls.md",
+    "docs/python/network-streaming.md",
+    "docs/python/run-control-calls.md",
+    "docs/python/scene-calls.md",
+    "docs/python/script-attachment.md",
+    "docs/python/stream-links.md",
+    "docs/python/view-calls.md",
+    "docs/reference/data-messages.md",
+    "docs/reference/glossary.md",
+    "docs/reference/mcp-commands.md",
+    "docs/reference/wire-protocol-3-2.md",
+    "docs/reference/wire-protocol.md",
+    "docs/roadmap/plan.md",
+    "docs/web/browser-elements.md",
+    "docs/web/getting-started.md",
+    "docs/web/index.md",
+    "docs/web/live-page-embed.md",
+    "examples/mnist/train.cpp",
+    "registry/limits.toml",
+    "registry/versions.toml",
+    "sdk/cpp/tests/test_cpp_embed.cpp",
+    "sdk/python/caliper/agent/prompt.py",
+    "sdk/python/src/_native.mm",
+    "sdk/python/tests/conftest.py",
+    "src/app/builder/tests/fixtures/agent_summary.md",
+    "src/core/blueprint/validate.cpp",
+    "src/core/catalog/tests/test_catalog.cpp",
+    "src/core/commands/command_table.cpp",
+    "src/core/commands/command_table.json",
+    "src/runtime/catalog_providers/live_catalog.cpp",
+    "src/runtime/catalog_providers/tests/test_catalog_providers.cpp",
+    "src/runtime/live/live_core.cpp",
+    "src/runtime/live/live_views.cpp",
+    "src/runtime/renderer/vulkan_slot.cpp",
+    "tests/interface/test_embed.cpp",
+    "tests/interface/test_live_net.cpp",
+    "tests/interface/test_live_views.cpp",
+    "tests/support/headless/README.md",
+    "tools/shared_colors.py",
+    "web/build.mjs",
+    "web/wasm/README.md",
+]
+summary = "Former name for the named data that a script publishes."
+source = "Decided vocabulary: a stream. View names a display in every comparable tool."
+status = "retired"
+replaced_by = "stream"
+copies = []
+
+[retired.view_stream]
+term = "view (named data from a script)"
+names = [
+    "VIEWS", "VIEW_REQUEST", "VIEW_REPLY",
+    "CALIPER_NET_MSG_VIEWS", "CALIPER_NET_MSG_VIEW_REQUEST", "CALIPER_NET_MSG_VIEW_REPLY",
+    "view_request", "view_reply", "\"unknown_view\"", "CALIPER_NET_ERR_UNKNOWN_VIEW",
+    "CALIPER_NET_MAX_VIEWS", "MAX_VIEWS", "ViewEntry", "ViewsMsg", "ViewRequestMsg", "ViewReplyMsg",
+    "CALIPER_LIVE_MAX_VIEWS", "CaliperLiveViewEntry", "CaliperLiveViewDesc", "CaliperLiveViewStatus",
+    "CaliperLiveViewInfo", "CALIPER_EMBED_HAVE_LIVE_VIEWS",
+    "caliper_live_client_add_view", "caliper_live_client_remove_view",
+    "caliper_core_live_view_status", "caliper_core_live_view_info", "caliper_core_live_view_remove",
+    "caliper_core_live_view_count", "caliper_core_live_view_read_done",
+    "caliper_core_live_view_readback", "caliper_core_live_view_values",
+    "max_views", "view_id", "view_count",
+    "live_view_info", "live_view_values", "live_view_readback", "live_view_read_done",
+    "live_view_remove", "live_view_count", "remove_live_view", "HAVE_LIVE_VIEWS",
+    "kViewNameMaxBytes", "ViewKind", "view_name", "view_names",
+    "wire_max_views", "live_shm_max_views", "py_cadence_views_share",
+]
+retired_on = "2026-12-21"
+case_sensitive = true
+allowed_paths = [
+    "docs/assets/animations/zero-copy-handoff/record.py",
+    "docs/cpp/caliper-cpp-api.md",
+    "docs/cpp/embed-calls.md",
+    "docs/cpp/embed-views.md",
+    "docs/cpp/embedded-views.md",
+    "docs/cpp/embedding-api.md",
+    "docs/cpp/view-calls.md",
+    "docs/development/piece-interfaces.md",
+    "docs/development/platform-and-memory.md",
+    "docs/instruments/rendering.md",
+    "docs/python/caliper-lib-api.md",
+    "docs/python/data-views.md",
+    "docs/python/routes-and-inspection.md",
+    "docs/python/scene-calls.md",
+    "docs/python/script-attachment.md",
+    "docs/python/stream-links.md",
+    "docs/reference/data-messages.md",
+    "docs/reference/data-view-messages.md",
+    "docs/reference/linked-selection-messages.md",
+    "docs/reference/run-control-messages.md",
+    "docs/reference/wire-protocol-3-2.md",
+    "docs/reference/wire-protocol.md",
+    "docs/web/live-page-embed.md",
+    "docs/web/recording-replay.md",
+    "docs/web/webgpu-and-renderers.md",
+    "examples/mnist/train.cpp",
+    "registry/limits.toml",
+    "sdk/c/include/caliper/live.h",
+    "sdk/c/include/caliper/live_net.h",
+    "sdk/c/include/caliper/live_views.h",
+    "sdk/cpp/include/caliper/caliper.hpp",
+    "sdk/cpp/include/caliper/embed.hpp",
+    "sdk/cpp/include/caliper/torch.hpp",
+    "sdk/cpp/src/controls_state.h",
+    "sdk/cpp/src/local_shm.cpp",
+    "sdk/cpp/src/program_runtime.h",
+    "sdk/cpp/src/run_impl.cpp",
+    "sdk/cpp/src/run_impl.h",
+    "sdk/cpp/tests/test_cpp_audio.cpp",
+    "sdk/cpp/tests/test_cpp_embed.cpp",
+    "sdk/cpp/tests/test_cpp_producer.cpp",
+    "sdk/cpp/tests/test_cpp_sending.cpp",
+    "sdk/cpp/tests/test_cpp_torch.cpp",
+    "sdk/cpp/tests/test_cpp_wire.cpp",
+    "sdk/python/caliper/__init__.py",
+    "sdk/python/caliper/_audio.py",
+    "sdk/python/caliper/_dataview.py",
+    "sdk/python/caliper/_net.py",
+    "sdk/python/caliper/_net_controls.py",
+    "sdk/python/caliper/_net_dataview.py",
+    "sdk/python/caliper/_net_native.py",
+    "sdk/python/caliper/_net_ring.py",
+    "sdk/python/caliper/_net_scene.py",
+    "sdk/python/caliper/_programs.py",
+    "sdk/python/caliper/_programs_cadence.py",
+    "sdk/python/caliper/_scene.py",
+    "sdk/python/caliper/_watch_eval.py",
+    "sdk/python/caliper/_wire_controls.py",
+    "sdk/python/caliper/_wire_dataview.py",
+    "sdk/python/caliper/_wire_frame.py",
+    "sdk/python/caliper/_wire_messages.py",
+    "sdk/python/caliper/_wire_recordings.py",
+    "sdk/python/caliper/_wire_scenes.py",
+    "sdk/python/caliper/live.py",
+    "sdk/python/src/_live.cpp",
+    "sdk/python/src/_native.mm",
+    "sdk/python/src/_netio.cpp",
+    "sdk/python/tests/net_helpers.py",
+    "sdk/python/tests/test_audio_api.py",
+    "sdk/python/tests/test_controls.py",
+    "sdk/python/tests/test_kinds_offscreen.py",
+    "sdk/python/tests/test_live_run.py",
+    "sdk/python/tests/test_net.py",
+    "sdk/python/tests/test_net_attach_order.py",
+    "sdk/python/tests/test_net_controls.py",
+    "sdk/python/tests/test_net_dataview.py",
+    "sdk/python/tests/test_net_forced_order.py",
+    "sdk/python/tests/test_net_native_liveness.py",
+    "sdk/python/tests/test_net_scene.py",
+    "sdk/python/tests/test_net_scene_pieces.py",
+    "sdk/python/tests/test_programs_first_snapshot.py",
+    "sdk/python/tests/test_show_cpu.py",
+    "sdk/python/tests/test_step_stamps_senders.py",
+    "sdk/python/tests/test_watch_eval.py",
+    "sdk/python/tests/test_wire.py",
+    "sdk/python/tests/test_wire_32.py",
+    "src/app/alive/alive_host.cpp",
+    "src/app/alive/freshness.cpp",
+    "src/app/alive/freshness.h",
+    "src/app/builder/app_providers.cpp",
+    "src/app/pages/landing_screen.cpp",
+    "src/compute/live/live_client.cpp",
+    "src/compute/live/live_run.cpp",
+    "src/compute/live/live_source.h",
+    "src/compute/live/tests/test_live_posix.cpp",
+    "src/core/blueprint/control.h",
+    "src/core/runner/run_connection.cpp",
+    "src/core/runner/run_connection.h",
+    "src/core/runner/tests/test_model_runner.cpp",
+    "src/core/session/camera_commands.cpp",
+    "src/core/session/history.cpp",
+    "src/protocol/base/tests/test_machine_budget.cpp",
+    "src/protocol/net/hub.cpp",
+    "src/protocol/net/hub.h",
+    "src/protocol/net/hub_flow.cpp",
+    "src/protocol/net/hub_internal.h",
+    "src/protocol/net/hub_producer.cpp",
+    "src/protocol/net/hub_viewer.cpp",
+    "src/protocol/net/net_sender.cpp",
+    "src/protocol/net/net_sender.h",
+    "src/protocol/net/tests/test_net_hub_32.cpp",
+    "src/protocol/net/tests/test_net_wire.cpp",
+    "src/protocol/net/tests/test_net_wire_32.cpp",
+    "src/protocol/net/wire.cpp",
+    "src/protocol/net/wire.h",
+    "src/protocol/net/wire_scene.cpp",
+    "src/runtime/blueprint_runtime/blueprint_entities.cpp",
+    "src/runtime/catalog_providers/live_catalog.cpp",
+    "src/runtime/catalog_providers/tests/test_catalog_providers.cpp",
+    "src/runtime/live/live_attach.cpp",
+    "src/runtime/live/live_attach.h",
+    "src/runtime/live/live_controls.cpp",
+    "src/runtime/live/live_controls.h",
+    "src/runtime/live/live_core.cpp",
+    "src/runtime/live/live_net_source.h",
+    "src/runtime/live/live_net_source.mm",
+    "src/runtime/live/live_scene.cpp",
+    "src/runtime/live/live_scene.h",
+    "src/runtime/live/live_unsupported.cpp",
+    "src/runtime/live/live_views.cpp",
+    "src/runtime/live/live_views_scene.cpp",
+    "src/runtime/live/live_views_scene.h",
+    "src/runtime/live/live_views_state.h",
+    "src/runtime/live/viewer_main.mm",
+    "tests/commands/test_audio_wire.cpp",
+    "tests/commands/test_net_hub.cpp",
+    "tests/commands/tools/test_check_api_reference.py",
+    "tests/install/cpp_install/with_embed/main.cpp",
+    "tests/interface/gfx/gfx_points_view.mm",
+    "tests/interface/gfx/gfx_scene_view.cpp",
+    "tests/interface/gfx/gfx_texture_path.mm",
+    "tests/interface/test_live.cpp",
+    "tests/interface/test_live_net.cpp",
+    "tests/interface/test_live_views.cpp",
+    "tests/support/draw_parity/serve_fixture.py",
+    "tests/support/fixtures/wire_v3/error.json",
+    "tests/support/fixtures/wire_v3/gen_v3_2.py",
+    "tests/support/fixtures/wire_v3/generate.py",
+    "tests/support/fixtures/wire_v3/v3_2/view_reply_scene.json",
+    "tests/support/fixtures/wire_v3/view_reply.json",
+    "tests/support/fixtures/wire_v3/view_reply_error.json",
+    "tests/support/fixtures/wire_v3/view_request.json",
+    "tools/bench/README-net.md",
+    "tools/bench/bench_show.py",
+    "tools/bench/net_client.py",
+    "tools/bench/render_frames.py",
+    "tools/check_doc_references.py",
+    "web/src/client/replay.ts",
+    "web/src/client/socket.ts",
+    "web/src/client/stream.ts",
+    "web/src/element.ts",
+    "web/src/mock/mock.ts",
+    "web/src/mock/static.ts",
+    "web/src/page/viewer.ts",
+    "web/src/protocol/codec.ts",
+    "web/src/protocol/messages.ts",
+    "web/src/protocol/scenes.ts",
+    "web/src/protocol/timelines.ts",
+    "web/src/views/picker.ts",
+    "web/test/audio-codec.node.ts",
+    "web/test/codec32.spec.ts",
+    "web/test/mock_server.py",
+    "web/test/replay.node.ts",
+    "web/test/replay.spec.ts",
+    "web/test/socket.node.ts",
+    "web/test/wasm.spec.ts",
+    "web/wasm/README.md",
+    "web/wasm/caliper-views-loader.js",
+    "web/wasm/src/main.cpp",
+    "web/wasm/src/net_source.h",
+    "web/wasm/src/source_poll.cpp",
+    "web/wasm/test/check.mjs",
+    "web/wasm/test/stream_server.py",
+]
+summary = "Former name for a stream in the wire, the C headers, Caliper Py, Caliper C++ and Caliper JS."
+source = "Decided vocabulary: a stream. The word view stays in data view, in camera mathematics and in WGSL names, thus the scan finds only these names."
+status = "retired"
+replaced_by = "stream"
+copies = []
+
+[retired.view_panel]
+term = "view (display region)"
+names = [
+    "caliper-view", "--caliper-view-height", "caliper-views", "caliper-views-loader",
+    "ViewHost", "LiveView", "HeatmapView", "HistogramView", "PointsView", "SeriesView", "ViewFacts",
+    "element_view", "ELEMENT_VIEW",
+    "CALIPER_EMBED_HAVE_VIEWS", "CALIPER_VIEW_FLAG_RAW", "CALIPER_VIEW_FLAG_WAIT_GPU",
+    "caliper_core_view_tensor", "CaliperViewDesc", "caliper_core_view_info", "CaliperViewInfo",
+    "caliper_core_view_remove", "caliper_core_view_count", "caliper_core_view_readback",
+    "EmbedViewOptions", "view_tensor", "remove_view", "view_info", "view_readback", "view_remove",
+    "HAVE_VIEWS", "VIEW_FLAG_RAW", "VIEW_FLAG_WAIT_GPU",
+    "CALIPER_VIEWS_DEBUG", "CALIPER_VIEWS_REFERENCE", "CALIPER_VIEWS_COMPAT",
+    "CALIPER_REQUIRE_WEB_VIEWS", "CALIPER_GFX_SCENE_VIEW_BENCH",
+    "live_view_resize_hysteresis_px", "live_view_max_target_px", "live_view_hover_budget",
+    "live_view_click_slop_px",
+    "###caliper.view.",
+    "View Loading", "View Stopped", "View Frame Cache Unavailable", "No view given", "No view named",
+    "No views yet", "\"Views\"", "%d view", "%d views",
+]
+retired_on = "2026-12-21"
+case_sensitive = true
+allowed_paths = [
+    ".github/workflows/build.yml",
+    ".github/workflows/web.yml",
+    "docs-theme/hooks/c_reference.py",
+    "docs-theme/hooks/replay_assets.py",
+    "docs/agents/http-api.md",
+    "docs/assets/animations/zero-copy-handoff/index.html",
+    "docs/assets/animations/zero-copy-handoff/record.py",
+    "docs/assets/animations/zero-copy-handoff/trace.json",
+    "docs/cpp/embed-calls.md",
+    "docs/cpp/embed-views.md",
+    "docs/cpp/embedded-views.md",
+    "docs/cpp/embedding-api.md",
+    "docs/cpp/frame-loop.md",
+    "docs/cpp/windowless-mode.md",
+    "docs/cpp/zero-copy-tensors.md",
+    "docs/development/ci.md",
+    "docs/development/code-conventions.md",
+    "docs/development/module-map.md",
+    "docs/development/piece-interfaces.md",
+    "docs/development/setup-and-build.md",
+    "docs/development/testing.md",
+    "docs/instruments/rendering.md",
+    "docs/python/caliper-lib-api.md",
+    "docs/python/native-modules.md",
+    "docs/python/network-streaming.md",
+    "docs/python/routes-and-inspection.md",
+    "docs/python/viewer.md",
+    "docs/reference/folders-and-environment.md",
+    "docs/reference/glossary.md",
+    "docs/reference/wire-protocol-3-2.md",
+    "docs/web/browser-elements.md",
+    "docs/web/getting-started.md",
+    "docs/web/hub-streaming.md",
+    "docs/web/index.md",
+    "docs/web/live-page-embed.md",
+    "docs/web/recording-replay.md",
+    "docs/web/webgpu-and-renderers.md",
+    "pyproject.toml",
+    "registry/env.toml",
+    "registry/limits.toml",
+    "sdk/c/include/caliper/embed.h",
+    "sdk/c/include/caliper/live_views.h",
+    "sdk/cpp/include/caliper/embed.hpp",
+    "sdk/cpp/src/local_shm.cpp",
+    "sdk/cpp/src/local_shm.h",
+    "sdk/cpp/src/program_runtime.cpp",
+    "sdk/cpp/src/program_runtime.h",
+    "sdk/cpp/src/run_impl.cpp",
+    "sdk/cpp/tests/test_cpp_embed.cpp",
+    "sdk/python/CMakeLists.txt",
+    "sdk/python/caliper/__init__.py",
+    "sdk/python/caliper/_assets.py",
+    "sdk/python/caliper/_wire.py",
+    "sdk/python/caliper/live.py",
+    "sdk/python/check_web_views.cmake",
+    "sdk/python/src/_live.cpp",
+    "sdk/python/src/_native.mm",
+    "sdk/python/tests/fixtures/web_placeholder/build.mjs",
+    "sdk/python/tests/fixtures/web_placeholder/src/index.html",
+    "sdk/python/tests/fixtures/web_placeholder/src/view.js",
+    "sdk/python/tests/fixtures/web_placeholder/src/widget.js",
+    "sdk/python/tests/test_assets.py",
+    "sdk/python/tests/test_image_rgba.py",
+    "sdk/python/tests/test_import.py",
+    "sdk/python/tests/test_kinds_offscreen.py",
+    "sdk/python/tests/test_live_run.py",
+    "sdk/python/tests/test_net.py",
+    "sdk/python/tests/test_ramp_reference.py",
+    "sdk/python/tests/test_show_cpu.py",
+    "sdk/python/tests/test_show_mps.py",
+    "sdk/python/tests/test_wasm_scripts.py",
+    "sdk/python/tests/test_watch.py",
+    "sdk/python/tests/test_widget.py",
+    "sdk/python/tests/test_window_real.py",
+    "sdk/python/tests/test_window_transport.py",
+    "site/loading-gate.js",
+    "src/app/alive/alive_shot_main.cpp",
+    "src/app/alive/tests/test_alive.cpp",
+    "src/app/api/api_server.h",
+    "src/app/api/tests/test_api.cpp",
+    "src/app/builder/tests/test_runs_pane.cpp",
+    "src/app/main.cpp",
+    "src/app/pages/landing_screen.cpp",
+    "src/compute/live/tests/test_live_posix.cpp",
+    "src/core/source_gate.h",
+    "src/runtime/blueprint_runtime/tests/test_blueprint_draw.cpp",
+    "src/runtime/embed/embed_core.h",
+    "src/runtime/embed/embed_views.cpp",
+    "src/runtime/embed/render_stats.h",
+    "src/runtime/interface_engine/tests/test_ui_private_context.cpp",
+    "src/runtime/interface_engine/ui_imgui.cpp",
+    "src/runtime/interface_engine/ui_live.cpp",
+    "src/runtime/live/live_core.cpp",
+    "src/runtime/live/live_views.cpp",
+    "src/runtime/live/live_views_draw.cpp",
+    "src/runtime/live/live_views_state.h",
+    "src/runtime/live/viewer_main.mm",
+    "src/runtime/loading/load_progress.h",
+    "src/runtime/renderer/host_renderer.h",
+    "src/runtime/renderer/metal_renderer.mm",
+    "tests/acceptance/piece_interface_instrument.py",
+    "tests/acceptance/programmable_graphics/viewer_driver.py",
+    "tests/commands/test_api_commands.cpp",
+    "tests/commands/test_net_hub.cpp",
+    "tests/commands/tools/test_site_examples.py",
+    "tests/commands/tools/test_site_lists.py",
+    "tests/interface/gfx/gfx_scene_view.cpp",
+    "tests/interface/gfx/gfx_texture_path.mm",
+    "tests/interface/interface_engine/test_spatial_robustness.cpp",
+    "tests/interface/interp_pieces/browser.ts",
+    "tests/interface/test_embed.cpp",
+    "tests/interface/test_live.cpp",
+    "tests/interface/test_live_net.cpp",
+    "tests/interface/test_live_views.cpp",
+    "tests/support/gfx/references/texture_path.txt",
+    "tests/support/headless/README.md",
+    "tests/support/headless/browser.py",
+    "tests/support/headless/screenshot.py",
+    "tests/support/headless/views.py",
+    "tools/bench/bench_inproc.py",
+    "tools/bench/bench_show.py",
+    "tools/build_wasm.py",
+    "tools/build_web.py",
+    "tools/check_doc_references.py",
+    "tools/check_public_output.py",
+    "tools/fetch_wasm.py",
+    "tools/generate_packages_reference.py",
+    "tools/package_macos.py",
+    "tools/registry.py",
+    "tools/wasm_views.py",
+    "web/build.mjs",
+    "web/package.json",
+    "web/src/blueprint/page.ts",
+    "web/src/client/replay.ts",
+    "web/src/client/socket.ts",
+    "web/src/client/stream.ts",
+    "web/src/controls.ts",
+    "web/src/controls/run.ts",
+    "web/src/docs-embed.ts",
+    "web/src/element.ts",
+    "web/src/index.ts",
+    "web/src/page/main.ts",
+    "web/src/page/viewer.ts",
+    "web/src/views/base.ts",
+    "web/src/views/heatmap.ts",
+    "web/src/views/histogram.ts",
+    "web/src/views/info.ts",
+    "web/src/views/points.ts",
+    "web/src/views/series.ts",
+    "web/src/wasm.ts",
+    "web/src/widget.ts",
+    "web/test/audio.spec.ts",
+    "web/test/blueprint-mock.ts",
+    "web/test/blueprint-page.spec.ts",
+    "web/test/controls.spec.ts",
+    "web/test/draw_parity.spec.ts",
+    "web/test/e2e.spec.ts",
+    "web/test/edges.spec.ts",
+    "web/test/fallback.spec.ts",
+    "web/test/gpu_marks.spec.ts",
+    "web/test/harness.html",
+    "web/test/harness.ts",
+    "web/test/linked.spec.ts",
+    "web/test/mock_server.py",
+    "web/test/pages.ts",
+    "web/test/perf.spec.ts",
+    "web/test/points3d.html",
+    "web/test/points3d.spec.ts",
+    "web/test/renderer.spec.ts",
+    "web/test/replay.spec.ts",
+    "web/test/scenes.spec.ts",
+    "web/test/session-page.ts",
+    "web/test/socket.node.ts",
+    "web/test/stub-loader.js",
+    "web/test/ui_parity.spec.ts",
+    "web/test/util.ts",
+    "web/test/views.spec.ts",
+    "web/test/wasm.spec.ts",
+    "web/wasm/CMakeLists.txt",
+    "web/wasm/README.md",
+    "web/wasm/caliper-views-loader.js",
+    "web/wasm/demo.html",
+    "web/wasm/src/main.cpp",
+    "web/wasm/src/net_source.cpp",
+    "web/wasm/src/page_style.h",
+    "web/wasm/test/cross_origin.mjs",
+    "web/wasm/test/multi.mjs",
+    "web/wasm/test/pages/multi.html",
+    "web/wasm/test/scene.mjs",
+]
+summary = "Former name for a panel in Caliper JS, the embed headers, the environment variables and the interface text."
+source = "Decided vocabulary: a panel, as in Weights and Biases and Grafana. The TypeScript class `CaliperView` has no entry, because the WGSL struct `CaliperView` of the view matrix stays."
+status = "retired"
+replaced_by = "panel"
+copies = []
+
+[retired.view_camera]
+term = "view (saved viewpoint of a scene)"
+names = [
+    "view_camera", "view_camera_json", "blueprint_max_saved_views",
+    "camera.unknown_view", "CAMERA_UNKNOWN_VIEW", "kCameraUnknownView",
+]
+retired_on = "2026-12-21"
+case_sensitive = true
+allowed_paths = [
+    "docs/agents/pieces.md",
+    "docs/agents/scene-and-state-tools.md",
+    "docs/builder/blueprint-format.md",
+    "docs/builder/scene-entities.md",
+    "docs/cpp/scene-calls.md",
+    "docs/python/scene-calls.md",
+    "docs/reference/mcp-commands.md",
+    "docs/reference/wire-protocol-3-2.md",
+    "registry/codes.toml",
+    "registry/limits.toml",
+    "sdk/c/include/caliper/live_net.h",
+    "sdk/cpp/include/caliper/caliper.hpp",
+    "sdk/cpp/src/run_impl.cpp",
+    "sdk/cpp/src/scene_packer.cpp",
+    "sdk/cpp/src/scene_packer.h",
+    "sdk/cpp/tests/test_cpp_sending.cpp",
+    "sdk/python/caliper/__init__.py",
+    "sdk/python/caliper/_net_scene.py",
+    "sdk/python/caliper/_scene.py",
+    "sdk/python/caliper/_wire_scenes.py",
+    "sdk/python/tests/test_net_scene.py",
+    "sdk/python/tests/test_net_scene_hub.py",
+    "sdk/python/tests/test_net_scene_parts.py",
+    "sdk/python/tests/test_wire_32.py",
+    "src/app/builder/blueprint_page.cpp",
+    "src/core/blueprint/blueprint.cpp",
+    "src/core/blueprint/blueprint.h",
+    "src/core/blueprint/common.cpp",
+    "src/core/blueprint/control.cpp",
+    "src/core/blueprint/control.h",
+    "src/core/blueprint/json_form.cpp",
+    "src/core/blueprint/schema/caliper-blueprint-v4.schema.json",
+    "src/core/blueprint/tests/fixtures/instruments.blueprint.toml",
+    "src/core/blueprint/tests/test_codec.cpp",
+    "src/core/blueprint/tests/test_codec_interactive.cpp",
+    "src/core/blueprint/tests/test_schema.cpp",
+    "src/core/blueprint/tests/test_validate.cpp",
+    "src/core/blueprint/validate.cpp",
+    "src/core/commands/command_table.cpp",
+    "src/core/commands/command_table.json",
+    "src/protocol/net/tests/test_net_wire_32.cpp",
+    "src/protocol/net/wire.h",
+    "src/protocol/net/wire_scene.cpp",
+    "src/runtime/blueprint_runtime/blueprint_entities.cpp",
+    "src/runtime/blueprint_runtime/blueprint_prepare.h",
+    "src/runtime/blueprint_runtime/blueprint_runtime.cpp",
+    "src/runtime/blueprint_runtime/tests/test_blueprint_entities.cpp",
+    "src/runtime/blueprint_runtime/tests/test_blueprint_scene.cpp",
+    "src/runtime/live/live_scene.cpp",
+    "src/runtime/live/live_scene.h",
+    "src/runtime/live/live_views_scene.cpp",
+    "src/runtime/live/live_views_scene.h",
+    "src/runtime/scene/camera.cpp",
+    "src/runtime/scene/camera.h",
+    "tests/interface/gfx/gfx_pieces.cpp",
+    "tests/support/fixtures/wire_v3/gen_v3_2.py",
+    "tests/support/fixtures/wire_v3/v3_2/views_scene_camera.json",
+    "web/src/protocol/messages.ts",
+    "web/src/protocol/scenes.ts",
+    "web/test/blueprint-programs.spec.ts",
+    "web/test/codec32.spec.ts",
+    "web/wasm/caliper-views-loader.js",
+    "web/wasm/src/main.cpp",
+]
+summary = "Former name for a camera in the blueprint, the commands and Caliper C++."
+source = "Decided vocabulary: a camera, as in Blender and three.js."
+status = "retired"
+replaced_by = "camera"
+copies = []
+
+[retired.saved_view]
+term = "saved view"
+retired_on = "2026-12-21"
+case_sensitive = false
+allowed_paths = [
+    "docs/agents/pieces.md",
+    "docs/agents/scene-and-state-tools.md",
+    "docs/builder/blueprint-format.md",
+    "docs/builder/scene-entities.md",
+    "docs/reference/mcp-commands.md",
+    "src/app/builder/blueprint_page.cpp",
+    "src/core/blueprint/json_form.cpp",
+    "src/core/blueprint/tests/test_entities_blueprint.cpp",
+    "src/core/blueprint/validate_entities.cpp",
+    "src/core/commands/command_table.cpp",
+    "src/core/commands/command_table.json",
+    "src/core/session/tests/test_entity_commands.cpp",
+    "src/runtime/blueprint_runtime/tests/test_blueprint_entities.cpp",
+]
+summary = "Former name for a camera of a scene panel."
+source = "Decided vocabulary: a camera, as in Blender and three.js."
+status = "retired"
+replaced_by = "camera"
+copies = []
+
+[retired.view_type]
+term = "view type"
+names = ["view_type"]
+retired_on = "2026-12-21"
+case_sensitive = true
+allowed_paths = [
+    "src/core/catalog/catalog_entry.cpp",
+    "src/core/catalog/catalog_entry.h",
+    "src/core/catalog/tests/test_catalog_entry.cpp",
+    "src/core/commands/command_table.cpp",
+    "src/core/commands/command_table.json",
+    "src/core/runner/model_runner.cpp",
+    "src/core/runner/tests/test_model_runner.cpp",
+    "src/runtime/blueprint_runtime/tests/test_blueprint_pixels.cpp",
+    "src/runtime/catalog_providers/live_catalog.cpp",
+    "src/runtime/catalog_providers/live_catalog.h",
+    "src/runtime/catalog_providers/tests/test_catalog_providers.cpp",
+]
+summary = "Former name for the panel kind in the catalog commands."
+source = "Decided vocabulary: a panel kind. The phrase itself has no entry, because its only use names the type of a `TensorView`, which stays."
+status = "retired"
+replaced_by = "panel kind"
+copies = []
+
+[retired.primitive]
+term = "primitive (panel and scene)"
+names = [
+    "\"primitive\"", "'primitive'", "primitive =", "primitive: '", "primitive: \"",
+    "blueprint.unknown_primitive", "BLUEPRINT_UNKNOWN_PRIMITIVE", "kBlueprintUnknownPrimitive",
+    "\"Primitives\"", "\"Primitive\"",
+]
+retired_on = "2026-12-21"
+case_sensitive = true
+allowed_paths = [
+    "docs/agents/http-api.md",
+    "docs/agents/interpretation.md",
+    "docs/agents/pieces.md",
+    "docs/builder/blueprint-format.md",
+    "docs/builder/bound-text.md",
+    "docs/builder/controls.md",
+    "docs/builder/scene-entities.md",
+    "docs/builder/state-and-references.md",
+    "docs/development/control-kind-addition.md",
+    "docs/development/panel-kind-addition.md",
+    "docs/development/piece-interfaces.md",
+    "examples/mnist/instruments/class_separation/class_separation.blueprint.toml",
+    "examples/mnist/instruments/decision_boundary/decision_boundary.blueprint.toml",
+    "examples/mnist/instruments/digit_occlusion/digit_occlusion.blueprint.toml",
+    "examples/mnist/instruments/spatial_robustness/spatial_robustness.blueprint.toml",
+    "examples/mnist/instruments/stroke_evidence/stroke_evidence.blueprint.toml",
+    "registry/codes.toml",
+    "sdk/python/tests/test_scene_events.py",
+    "site/attribution-log.js",
+    "src/agent/mcp/tests/test_acceptance_mcp.cpp",
+    "src/agent/mcp/tests/test_app_e2e.cpp",
+    "src/agent/mcp/tests/test_server.cpp",
+    "src/agent/mcp/tests/test_tools.cpp",
+    "src/agent/sidecar/conformance/conformance_main.cpp",
+    "src/agent/sidecar/conformance/tasks.json",
+    "src/agent/sidecar/tests/conftest.py",
+    "src/agent/sidecar/tests/test_acp_schema.py",
+    "src/agent/sidecar/tests/test_dashboard_e2e.cpp",
+    "src/agent/sidecar/tests/test_harness_e2e.py",
+    "src/agent/sidecar/tests/test_loop.py",
+    "src/app/alive/tests/test_alive.cpp",
+    "src/app/builder/blueprint_page.cpp",
+    "src/app/builder/builder_pane.cpp",
+    "src/app/builder/builder_pane.h",
+    "src/app/builder/builder_pane_draw.cpp",
+    "src/app/builder/builder_pane_edits.h",
+    "src/app/builder/chat_shot_main.cpp",
+    "src/app/builder/diff_card.cpp",
+    "src/app/builder/node_editor_draw.cpp",
+    "src/app/builder/node_editor_edit.cpp",
+    "src/app/builder/node_editor_model.cpp",
+    "src/app/builder/tests/chat_stub_agent.cpp",
+    "src/app/builder/tests/node_editor_mnist_acceptance.py",
+    "src/app/builder/tests/test_approval_cards.cpp",
+    "src/app/builder/tests/test_approval_cards_app.cpp",
+    "src/app/builder/tests/test_builder_app.cpp",
+    "src/app/builder/tests/test_builder_pane.cpp",
+    "src/app/builder/tests/test_chat_app.cpp",
+    "src/app/builder/tests/test_chat_pane.cpp",
+    "src/app/builder/tests/test_chat_shot.cpp",
+    "src/app/builder/tests/test_inline_chat_app.cpp",
+    "src/app/builder/tests/test_inline_chat_targets.cpp",
+    "src/app/builder/tests/test_node_editor.cpp",
+    "src/app/builder/tests/test_node_editor_live.cpp",
+    "src/app/builder/tests/test_side_chat.cpp",
+    "src/core/blueprint/blueprint.cpp",
+    "src/core/blueprint/blueprint.h",
+    "src/core/blueprint/json_form.cpp",
+    "src/core/blueprint/schema/caliper-blueprint-v4.schema.json",
+    "src/core/blueprint/tests/fixtures/attention-entropy.blueprint.toml",
+    "src/core/blueprint/tests/fixtures/dashboard.blueprint.toml",
+    "src/core/blueprint/tests/fixtures/every-primitive.blueprint.toml",
+    "src/core/blueprint/tests/fixtures/instruments.blueprint.toml",
+    "src/core/blueprint/tests/fixtures/piece-interface.blueprint.toml",
+    "src/core/blueprint/tests/fixtures/programs.blueprint.toml",
+    "src/core/blueprint/tests/test_annotations_blueprint.cpp",
+    "src/core/blueprint/tests/test_codec.cpp",
+    "src/core/blueprint/tests/test_codec_interactive.cpp",
+    "src/core/blueprint/tests/test_entities_blueprint.cpp",
+    "src/core/blueprint/tests/test_patch.cpp",
+    "src/core/blueprint/tests/test_program_blueprint.cpp",
+    "src/core/blueprint/tests/test_schema.cpp",
+    "src/core/blueprint/tests/test_validate.cpp",
+    "src/core/blueprint/toml_form.cpp",
+    "src/core/blueprint/validate.cpp",
+    "src/core/blueprint/validate_annotations.cpp",
+    "src/core/commands/command_table.cpp",
+    "src/core/commands/command_table.json",
+    "src/core/commands/tests/test_command_table.cpp",
+    "src/core/error.h",
+    "src/core/session/event.cpp",
+    "src/core/session/panel_data.cpp",
+    "src/core/session/panel_data.h",
+    "src/core/session/panel_data_viewer.cpp",
+    "src/core/session/panel_snapshot.cpp",
+    "src/core/session/panel_snapshot.h",
+    "src/core/session/piece_commands.cpp",
+    "src/core/session/resolve.cpp",
+    "src/core/session/resolve.h",
+    "src/core/session/selection_commands.cpp",
+    "src/core/session/session_blueprint.cpp",
+    "src/core/session/session_page_snapshot.cpp",
+    "src/core/session/tests/test_agent_modes.cpp",
+    "src/core/session/tests/test_blueprint_edit.cpp",
+    "src/core/session/tests/test_command_server.cpp",
+    "src/core/session/tests/test_content_review.cpp",
+    "src/core/session/tests/test_context_bundle.cpp",
+    "src/core/session/tests/test_control_edit.cpp",
+    "src/core/session/tests/test_entity_commands.cpp",
+    "src/core/session/tests/test_events.cpp",
+    "src/core/session/tests/test_history_refusal.cpp",
+    "src/core/session/tests/test_intervene_commands.cpp",
+    "src/core/session/tests/test_page_snapshot.cpp",
+    "src/core/session/tests/test_panel_data.cpp",
+    "src/core/session/tests/test_panel_data_viewer.cpp",
+    "src/core/session/tests/test_panel_snapshot.cpp",
+    "src/core/session/tests/test_piece_commands.cpp",
+    "src/core/session/tests/test_preview.cpp",
+    "src/core/session/tests/test_program_commands.cpp",
+    "src/core/session/tests/test_references.cpp",
+    "src/core/session/tests/test_resolve.cpp",
+    "src/core/session/tests/test_review.cpp",
+    "src/core/session/tests/test_served_sources.cpp",
+    "src/core/session/tests/test_session.cpp",
+    "src/core/session/tests/test_state.cpp",
+    "src/core/session/tests/test_step_history.cpp",
+    "src/core/session/tests/test_table_conformance.cpp",
+    "src/core/session/ui_lint.cpp",
+    "src/runtime/blueprint_runtime/blueprint_annotations.cpp",
+    "src/runtime/blueprint_runtime/blueprint_mirror.cpp",
+    "src/runtime/blueprint_runtime/blueprint_offscreen.cpp",
+    "src/runtime/blueprint_runtime/blueprint_prepare.cpp",
+    "src/runtime/blueprint_runtime/blueprint_prepare.h",
+    "src/runtime/blueprint_runtime/blueprint_runtime.cpp",
+    "src/runtime/blueprint_runtime/tests/blueprint_test_data.h",
+    "src/runtime/blueprint_runtime/tests/exemplar_test_support.h",
+    "src/runtime/blueprint_runtime/tests/test_blueprint_annotations.cpp",
+    "src/runtime/blueprint_runtime/tests/test_blueprint_audio.cpp",
+    "src/runtime/blueprint_runtime/tests/test_blueprint_controls.cpp",
+    "src/runtime/blueprint_runtime/tests/test_blueprint_draw.cpp",
+    "src/runtime/blueprint_runtime/tests/test_blueprint_entities.cpp",
+    "src/runtime/blueprint_runtime/tests/test_blueprint_generation.cpp",
+    "src/runtime/blueprint_runtime/tests/test_blueprint_layout.cpp",
+    "src/runtime/blueprint_runtime/tests/test_blueprint_mirror.cpp",
+    "src/runtime/blueprint_runtime/tests/test_blueprint_pixels.cpp",
+    "src/runtime/blueprint_runtime/tests/test_blueprint_prepare.cpp",
+    "src/runtime/blueprint_runtime/tests/test_blueprint_scene.cpp",
+    "src/runtime/blueprint_runtime/tests/test_blueprint_shot.cpp",
+    "src/runtime/blueprint_runtime/tests/test_blueprint_transport.cpp",
+    "src/runtime/blueprint_runtime/tests/test_component_kit.cpp",
+    "src/runtime/blueprint_runtime/tests/test_gallery_free_layout.cpp",
+    "src/runtime/blueprint_runtime/tests/test_gallery_gpu_marks.cpp",
+    "src/runtime/blueprint_runtime/tests/test_gallery_linked_picks.cpp",
+    "src/runtime/blueprint_runtime/tests/test_gallery_motion.cpp",
+    "src/runtime/blueprint_runtime/tests/test_gallery_source_views.cpp",
+    "src/runtime/blueprint_runtime/tests/test_gesture_replay_gallery.cpp",
+    "src/runtime/blueprint_runtime/tests/test_panel_frame_model.cpp",
+    "src/runtime/blueprint_runtime/tests/test_panel_render.cpp",
+    "src/runtime/blueprint_runtime/tests/test_panel_snapshot_prepare.cpp",
+    "src/runtime/blueprint_runtime/tests/test_ui_scene_views.cpp",
+    "src/runtime/catalog_providers/bench/bench_live_entropy.cpp",
+    "src/runtime/catalog_providers/tests/test_catalog_providers.cpp",
+    "src/runtime/catalog_providers/tests/test_live_catalog_audio.cpp",
+    "src/runtime/catalog_providers/tests/test_live_catalog_steps.cpp",
+    "src/runtime/draw/scene_pieces.cpp",
+    "src/runtime/draw/scene_pieces.h",
+    "src/runtime/live/live_points.cpp",
+    "src/runtime/live/live_scene.cpp",
+    "src/runtime/live/live_scene.h",
+    "src/runtime/live/scene_legacy.cpp",
+    "src/runtime/live/ui_scene_host.cpp",
+    "src/runtime/scene/labels.cpp",
+    "src/runtime/scene/labels.h",
+    "src/runtime/scene/pick.h",
+    "src/runtime/scene/scene.h",
+    "src/runtime/scene/scene_tree.cpp",
+    "src/runtime/scene/tests/test_scene_matrices.cpp",
+    "tests/acceptance/agent_instrument.py",
+    "tests/acceptance/gpu_programs/transcript.jsonl",
+    "tests/acceptance/hosted_runs/transcript.jsonl",
+    "tests/acceptance/instrument_building/driver.py",
+    "tests/acceptance/instruments/driver.py",
+    "tests/acceptance/instruments/transcript.jsonl",
+    "tests/acceptance/piece_interface_instrument.py",
+    "tests/acceptance/piece_path/driver.py",
+    "tests/acceptance/programmable_graphics/driver.py",
+    "tests/acceptance/programmable_graphics/viewer_driver.py",
+    "tests/commands/test_api_commands.cpp",
+    "tests/commands/test_app_session.cpp",
+    "tests/commands/test_blueprint_instrument_session.cpp",
+    "tests/commands/test_cli.cpp",
+    "tests/interface/arrows_match/test_arrows_match.mm",
+    "tests/interface/boxes_match/match_rig.h",
+    "tests/interface/boxes_match/test_boxes_match.mm",
+    "tests/interface/draw_parity/dashboard/blueprint.json",
+    "tests/interface/draw_parity/dashboard/blueprint.toml",
+    "tests/interface/draw_parity/dashboard/panels/ablate.json",
+    "tests/interface/draw_parity/dashboard/panels/acc_curve.json",
+    "tests/interface/draw_parity/dashboard/panels/class_scores.json",
+    "tests/interface/draw_parity/dashboard/panels/digits.json",
+    "tests/interface/draw_parity/dashboard/panels/loss_curve.json",
+    "tests/interface/draw_parity/dashboard/panels/samples.json",
+    "tests/interface/draw_parity/dashboard_parity_app.cpp",
+    "tests/interface/draw_parity/scene_parity.h",
+    "tests/interface/draw_parity/session/grand_tour.json",
+    "tests/interface/gfx/gfx_scene_piece_form.cpp",
+    "tests/interface/gfx/gfx_scene_view.cpp",
+    "tests/interface/image_match/image_match_rig.h",
+    "tests/interface/interp_pieces/test_gpu.mm",
+    "tests/interface/lines_match/test_lines_match.mm",
+    "tests/interface/mesh_match/test_mesh_match.mm",
+    "tests/interface/path_match/test_path_match.mm",
+    "tests/interface/points_match/test_points_cues.mm",
+    "tests/interface/surface_match/test_surface_match.mm",
+    "tests/interface/test_app_live.cpp",
+    "tests/interface/test_app_route.cpp",
+    "tests/interface/test_live_net.cpp",
+    "tests/interface/ui_parity/ui_parity_app.cpp",
+    "tests/support/blueprint_instrument_fixture.h",
+    "tests/support/fixtures/component_kit/slider_showcase.blueprint.toml",
+    "tests/support/fixtures/mnist_dashboard/mnist_dashboard.blueprint.toml",
+    "tests/support/fixtures/signal_gain_explorer/signal_gain_explorer.blueprint.toml",
+    "tests/support/gallery/free_layout/free_layout.blueprint.toml",
+    "tests/support/gallery/furniture/constant_data.blueprint.toml",
+    "tests/support/gallery/furniture/empty.blueprint.toml",
+    "tests/support/gallery/furniture/nan_data.blueprint.toml",
+    "tests/support/gallery/furniture/oversized_data.blueprint.toml",
+    "tests/support/gallery/gesture_replay/gesture_replay.blueprint.toml",
+    "tests/support/gallery/gpu_mark_selection/gpu_lasso_1m.blueprint.toml",
+    "tests/support/gallery/host_gestures/host_gestures.blueprint.toml",
+    "tests/support/gallery/linked_picks/linked_picks.blueprint.toml",
+    "tests/support/gallery/loading_gate/loading_gate.blueprint.toml",
+    "tests/support/gallery/motion/motion.blueprint.toml",
+    "tests/support/gallery/source_views/activation_1024.blueprint.toml",
+    "tests/support/gallery/source_views/points_1m.blueprint.toml",
+    "tests/support/gallery/unified_drawing/unified_drawing.blueprint.toml",
+    "tests/support/match_references/arrows/metadata.json",
+    "tests/support/match_references/boxes/metadata.json",
+    "tests/support/match_references/lines/metadata.json",
+    "tests/support/match_references/mesh/metadata.json",
+    "tests/support/match_references/path/metadata.json",
+    "tests/support/match_references/points/metadata.json",
+    "tests/support/match_references/surface/metadata.json",
+    "tests/support/scene/scene_fixtures.h",
+    "tests/support/scene/surface_row_fixture.h",
+    "web/test/audio.spec.ts",
+    "web/test/blueprint-controls.spec.ts",
+    "web/test/blueprint-dashboard.spec.ts",
+    "web/test/blueprint-page.spec.ts",
+    "web/test/blueprint-programs.spec.ts",
+    "web/test/gpu_marks.spec.ts",
+    "web/test/session_page_switch.spec.ts",
+    "web/test/ui_parity.spec.ts",
+    "web/wasm/src/page_runtime.cpp",
+]
+summary = "Former name for the panel kind of a blueprint panel and for the part of a scene entity."
+source = "Decided vocabulary: a panel kind, or a part for scene geometry. The stored key `primitive` carries both meanings, and no text can tell them apart. Arrow format strings, canvas primitives and the WebGPU `primitive` state keep the word, thus the scan finds only the key forms with their quotes or a value, the code and the interface labels."
+status = "retired"
+replaced_by = "panel kind or part"
+copies = []
+
+[retired.runs_panel]
+term = "Runs panel"
+retired_on = "2026-12-21"
+case_sensitive = false
+allowed_paths = [
+    "docs/agents/http-api.md",
+    "docs/agents/managed-runs.md",
+    "src/app/api/tests/test_api.cpp",
+    "src/app/builder/tests/test_runs_pane.cpp",
+    "tests/commands/test_api_commands.cpp",
+]
+summary = "Former name for the Runs pane of the app window."
+source = "Decided vocabulary: a pane. The app-area panel has no public or stored name, and the identifier item renames its code names."
+status = "retired"
+replaced_by = "Runs pane"
+copies = []
+
+[retired.ui_piece]
+term = "UI piece"
+retired_on = "2026-12-21"
+case_sensitive = false
+allowed_paths = [
+    "docs/agents/instrument-design.md",
+    "docs/agents/pieces.md",
+    "docs/agents/run-control-and-events.md",
+    "docs/builder/blueprint-format.md",
+    "docs/builder/bound-text.md",
+    "docs/builder/controls.md",
+    "docs/builder/time-cursor.md",
+    "docs/cpp/embedding-api.md",
+    "docs/development/compatibility-and-epochs.md",
+    "docs/development/control-kind-addition.md",
+    "docs/development/data-flow-and-threads.md",
+    "docs/development/index.md",
+    "docs/development/panel-kind-addition.md",
+    "docs/development/piece-interfaces.md",
+    "docs/development/setup-and-build.md",
+    "docs/development/system-architecture.md",
+    "docs/development/testing.md",
+    "docs/examples/mnist.md",
+    "docs/introduction/getting-started.md",
+    "docs/reference/mcp-commands.md",
+    "docs/reference/piece-format.md",
+    "docs/reference/ui-call-card.md",
+    "registry/codes.toml",
+    "registry/limits.toml",
+    "registry/versions.toml",
+    "sdk/python/caliper/agent/prompt.py",
+    "src/agent/sidecar/tests/test_dashboard_e2e.cpp",
+    "src/agent/sidecar/tests/test_harness_e2e.py",
+    "src/app/alive/tests/test_alive.cpp",
+    "src/app/builder/approval_cards.cpp",
+    "src/app/builder/tests/test_approval_cards.cpp",
+    "src/app/builder/tests/test_node_editor.cpp",
+    "src/compute/programs/tests/test_pieces.cpp",
+    "src/core/blueprint/tests/fixtures/piece-interface.blueprint.toml",
+    "src/core/blueprint/validate.cpp",
+    "src/core/commands/command_table.cpp",
+    "src/core/commands/command_table.json",
+    "src/core/session/tests/test_piece_commands.cpp",
+    "src/core/session/tests/test_program_commands.cpp",
+    "src/runtime/blueprint_runtime/blueprint_runtime.cpp",
+    "src/runtime/blueprint_runtime/tests/test_blueprint_draw.cpp",
+    "src/runtime/blueprint_runtime/tests/test_blueprint_entities.cpp",
+    "src/runtime/blueprint_runtime/tests/test_blueprint_shot.cpp",
+    "src/runtime/blueprint_runtime/tests/test_panel_render.cpp",
+    "src/runtime/interface_engine/tests/test_interface_engine.cpp",
+    "src/runtime/interface_engine/ui_audio_vm.cpp",
+    "src/runtime/interface_engine/ui_imgui.cpp",
+    "src/runtime/interface_engine/ui_imgui.h",
+    "src/runtime/interface_engine/ui_lint.cpp",
+    "src/runtime/interface_engine/ui_vm.cpp",
+    "tests/acceptance/class_separation_instrument.py",
+    "tests/acceptance/demo_run_again.py",
+    "tests/acceptance/mnist_exemplars.py",
+    "tests/acceptance/piece_interface_instrument.py",
+    "tests/acceptance/piece_interface_viewer.mjs",
+    "tests/commands/tools/test_sanitizer_expectations.py",
+    "tests/interface/ui_parity/ui_parity_app.cpp",
+    "tests/support/fixtures/mnist_dashboard/mnist_dashboard.caliper.toml",
+    "tests/support/fixtures/signal_gain_explorer/pieces/signal_explorer/1/piece.toml",
+    "tests/support/fixtures/signal_gain_explorer/signal_gain_explorer.blueprint.toml",
+    "tests/support/fixtures/signal_gain_explorer/signal_gain_explorer.caliper.toml",
+    "tools/generate_packages_reference.py",
+    "tools/generate_piece_reference.py",
+    "web/test/audio.spec.ts",
+    "web/test/session_ui_parity.spec.ts",
+    "web/test/ui_parity.spec.ts",
+    "web/wasm/src/web_interface_engine.cpp",
+]
+summary = "Former name for a piece with a Luau interface script."
+source = "Decided vocabulary: a piece. One type holds every piece."
+status = "retired"
+replaced_by = "piece"
+copies = []
+
+[retired.stock_piece]
+term = "stock piece"
+retired_on = "2026-12-21"
+case_sensitive = false
+allowed_paths = [
+    "docs/builder/controls.md",
+    "docs/development/panel-kind-addition.md",
+    "docs/development/piece-interfaces.md",
+]
+summary = "Former name for a piece of the built-in library."
+source = "Decided vocabulary: a piece. One type holds every piece."
+status = "retired"
+replaced_by = "piece"
+copies = []
+
+[retired.draw_piece]
+term = "draw piece"
+retired_on = "2026-12-21"
+case_sensitive = false
+allowed_paths = [
+    "docs/agents/instrument-design.md",
+    "docs/development/piece-interfaces.md",
+    "src/app/builder/tests/test_node_editor.cpp",
+]
+summary = "Former name for a piece that draws."
+source = "Decided vocabulary: a piece. One type holds every piece."
+status = "retired"
+replaced_by = "piece"
+copies = []
+
+[retired.piece_instance]
+term = "piece instance"
+retired_on = "2026-12-21"
+case_sensitive = false
+allowed_paths = [
+    "docs/agents/http-api.md",
+    "docs/agents/mcp-server.md",
+    "docs/builder/node-editor.md",
+    "docs/development/graphics-and-pieces.md",
+    "docs/reference/mcp-commands.md",
+    "registry/limits.toml",
+    "src/app/builder/node_editor_model.cpp",
+    "src/core/commands/command_table.cpp",
+    "src/core/commands/command_table.json",
+    "tools/generate_mcp_reference.py",
+]
+summary = "Former name for a program that binds the inputs of a piece."
+source = "Decided vocabulary: a program, the GPU work of a blueprint."
+status = "retired"
+replaced_by = "program"
+copies = []
+
+[retired.piece_chunk]
+term = "piece (chunk of a split wire message)"
+names = ["CALIPER_NET_MAX_PIECES", "MAX_PIECES", "wire_max_pieces", "split.pieces", "split.piece"]
+retired_on = "2026-12-21"
+case_sensitive = true
+allowed_paths = [
+    "docs/reference/wire-protocol-3-2.md",
+    "registry/limits.toml",
+    "sdk/c/include/caliper/live_net.h",
+    "sdk/python/caliper/_wire_scenes.py",
+    "sdk/python/tests/test_wire_32.py",
+    "src/protocol/net/tests/test_net_wire_32.cpp",
+    "src/protocol/net/wire.h",
+    "src/protocol/net/wire_scene.cpp",
+    "web/src/protocol/messages.ts",
+    "web/src/protocol/scenes.ts",
+    "web/test/codec32.spec.ts",
+]
+summary = "Former name for a chunk of a split scene update on the wire."
+source = "Decided vocabulary: a piece is only the reusable graphics package. The words piece and pieces stay for it, thus the scan finds only these names."
+status = "retired"
+replaced_by = "chunk"
+copies = []
+
+[retired.program_executable]
+term = "program (executable)"
+names = [
+    "PROGRAM_APP", "PROGRAM_VIEWER", "PROGRAM_MCP", "PROGRAM_AGENT",
+    "kFixedProgramApp", "kFixedProgramViewer", "kFixedProgramMcp", "kFixedProgramAgent",
+]
+retired_on = "2026-12-21"
+case_sensitive = true
+allowed_paths = [
+    "sdk/python/caliper/agent/cli.py",
+    "sdk/python/caliper/agent/loop.py",
+    "sdk/python/caliper/live.py",
+]
+summary = "Former name for an executable in the generated name constants."
+source = "Decided vocabulary: program means the GPU work of a blueprint. The category `program` of [fixed] in this file generates these names, and the item that renames it changes them together."
+status = "retired"
+replaced_by = "executable"
+copies = []
+
+[retired.scene_primitive]
+term = "scene primitive"
+retired_on = "2026-12-21"
+case_sensitive = false
+allowed_paths = [
+    "src/agent/mcp/resources.cpp",
+]
+summary = "Former name for an entity."
+source = "Decided vocabulary: an entity, as in Rerun."
+status = "retired"
+replaced_by = "entity"
+copies = []
+
+[retired.scene_item]
+term = "scene item"
+retired_on = "2026-12-21"
+case_sensitive = false
+summary = "Former name for an entity."
+source = "Decided vocabulary: an entity, as in Rerun."
+status = "retired"
+replaced_by = "entity"
+copies = []
+
+[retired.project]
+term = "project"
+names = [
+    "recent-projects.json", "\"projects\"", "\"Projects\"",
+    "New Project", "Open Project", "Recent Projects", "Search Projects", "Project instruments",
+    "No recent projects",
+]
+retired_on = "2026-12-21"
+case_sensitive = true
+allowed_paths = [
+    "docs/instruments/hello-world.md",
+    "docs/reference/folders-and-environment.md",
+    "src/app/builder/blueprint_ui_driver.h",
+    "src/app/builder/tests/test_builder_app.cpp",
+    "src/app/main.cpp",
+    "src/app/pages/landing_screen.cpp",
+    "src/app/pages/landing_screen.h",
+    "src/app/pages/recent_workspaces.cpp",
+    "src/app/pages/recent_workspaces.h",
+    "src/app/pages/tests/test_recent_workspaces.cpp",
+    "src/app/pages/workspace_tabs.cpp",
+    "src/app/platform/desktop_menu_mac.mm",
+    "src/app/platform/folder_picker.h",
+    "src/runtime/ui/file_dialog_config.h",
+    "tests/install/test_no_builder_workspace.py",
+]
+summary = "Former name for a workspace in the user data and the interface text."
+source = "Decided vocabulary: a workspace. The word project stays in CMake, `pyproject.toml` and the project owner, thus the scan finds only these names."
+status = "retired"
+replaced_by = "workspace"
+copies = []
+
+[retired.live_session]
+term = "live session"
+retired_on = "2026-12-21"
+case_sensitive = false
+allowed_paths = [
+    "README.md",
+    "docs/agents/http-api.md",
+    "docs/agents/side-chat.md",
+    "docs/assets/animations/snapshot-ring/compose.py",
+    "docs/builder/workspace.md",
+    "docs/cpp/embed-views.md",
+    "docs/cpp/embedded-views.md",
+    "docs/cpp/embedding-api.md",
+    "docs/cpp/frame-loop.md",
+    "docs/cpp/index.md",
+    "docs/cpp/live-streaming.md",
+    "docs/cpp/transport-calls.md",
+    "docs/development/code-conventions.md",
+    "docs/development/platform-and-memory.md",
+    "docs/development/system-architecture.md",
+    "docs/development/testing.md",
+    "docs/index.md",
+    "docs/instruments/hello-world.md",
+    "docs/introduction/getting-started.md",
+    "docs/python/caliper-lib-api.md",
+    "docs/python/data-view-calls.md",
+    "docs/python/index.md",
+    "docs/python/live-streaming.md",
+    "docs/python/native-modules.md",
+    "docs/python/network-streaming.md",
+    "docs/python/routes-and-inspection.md",
+    "docs/python/scene-calls.md",
+    "docs/python/script-attachment.md",
+    "docs/python/stream-links.md",
+    "docs/python/viewer.md",
+    "docs/reference/folders-and-environment.md",
+    "docs/reference/glossary.md",
+    "docs/reference/mcp-commands.md",
+    "docs/reference/wire-protocol.md",
+    "docs/roadmap/plan.md",
+    "docs/web/hub-streaming.md",
+    "examples/mnist/train.cpp",
+    "registry/env.toml",
+    "registry/limits.toml",
+    "sdk/python/caliper/__init__.py",
+    "sdk/python/caliper/live.py",
+    "sdk/python/src/_live.cpp",
+    "src/app/alive/tests/test_alive.cpp",
+    "src/app/pages/landing_screen.cpp",
+    "src/compute/live/live_run.cpp",
+    "src/compute/live/tests/test_live_posix.cpp",
+    "src/core/commands/command_table.cpp",
+    "src/core/commands/command_table.json",
+    "src/protocol/net/hub_producer.cpp",
+    "src/runtime/catalog_providers/live_catalog.cpp",
+    "src/runtime/catalog_providers/tests/test_catalog_providers.cpp",
+    "src/runtime/live/live_activity.mm",
+    "src/runtime/live/live_attach.cpp",
+    "src/runtime/live/live_core.cpp",
+    "src/runtime/live/live_net_source.mm",
+    "src/runtime/live/viewer_main.mm",
+    "tests/acceptance/gfx/vulkan_slot.cpp",
+    "tests/commands/hub/e2e.py",
+    "tests/commands/test_net_hub.cpp",
+    "tests/interface/test_live.cpp",
+    "tests/interface/test_live_net.cpp",
+    "tools/bench/README-net.md",
+    "tools/bench/README.md",
+    "tools/bench/bench_live.py",
+    "web/test/blueprint-page.spec.ts",
+]
+summary = "Former name for a run."
+source = "Decided vocabulary: a run, as in Weights and Biases and MLflow."
+status = "retired"
+replaced_by = "run"
+copies = []
+
+[retired.session_run]
+term = "session (script process that streams)"
+names = [
+    "SESSIONS", "CALIPER_NET_MSG_SESSIONS", "\"sessions\"", "\"unknown_session\"",
+    "CALIPER_NET_ERR_UNKNOWN_SESSION", "CALIPER_NET_SESSION_LIVE", "CALIPER_NET_SESSION_ENDED",
+    "CALIPER_NET_SESSION_ID_MAX", "SessionsMsg", "SessionIdentity", "isSessionId", "onSession",
+    "CaliperLiveSessionInfo", "CaliperLiveSessionState", "CALIPER_LIVE_SESSION_OPEN",
+    "CALIPER_LIVE_SESSION_CLOSED", "CALIPER_LIVE_SESSION_MAX", "CALIPER_LIVE_CLIENT_NO_SESSION_FILE",
+    "caliper_live_list_sessions", "caliper_live_list_sessions_in", "caliper_live_client_session",
+    "caliper_live_client_session_file", "CALIPER_EMBED_HAVE_LIVE_SESSIONS", "sessions_listed",
+    "caliper::Session", "default_session", "WeakSession", "SessionLease", "SessionImpl",
+    "local_session", "local_session_file", "write_session_file", "attach_session", "session_file",
+    "caliper.session", "SessionTransport", "list_sessions",
+    "CALIPER_SESSION", "--session",
+    "hub_ended_session_ttl_ms", "wire_session_id_max", "live_shm_session_max", "hub_max_ended_sessions",
+    "Attach Session", "Previous Session", "\"Sessions\"",
+]
+retired_on = "2026-12-21"
+case_sensitive = true
+allowed_paths = [
+    ".github/workflows/build.yml",
+    "README.md",
+    "docs/assets/animations/snapshot-ring/record.py",
+    "docs/cpp/caliper-cpp-api.md",
+    "docs/cpp/embed-calls.md",
+    "docs/cpp/embed-views.md",
+    "docs/cpp/embedded-views.md",
+    "docs/cpp/embedding-api.md",
+    "docs/cpp/index.md",
+    "docs/cpp/live-streaming.md",
+    "docs/cpp/network-streaming.md",
+    "docs/cpp/run-control-calls.md",
+    "docs/cpp/run-control-procedure.md",
+    "docs/cpp/scene-calls.md",
+    "docs/cpp/stream-links.md",
+    "docs/cpp/torch-calls.md",
+    "docs/cpp/transport-calls.md",
+    "docs/cpp/view-calls.md",
+    "docs/development/platform-and-memory.md",
+    "docs/development/testing.md",
+    "docs/examples/mnist.md",
+    "docs/instruments/hello-world.md",
+    "docs/introduction/installation.md",
+    "docs/python/caliper-lib-api.md",
+    "docs/python/live-streaming.md",
+    "docs/python/native-modules.md",
+    "docs/python/routes-and-inspection.md",
+    "docs/python/script-attachment.md",
+    "docs/python/stream-links.md",
+    "docs/python/viewer.md",
+    "docs/reference/folders-and-environment.md",
+    "docs/reference/wire-protocol-3-2.md",
+    "docs/reference/wire-protocol.md",
+    "examples/mnist/attach_rule.hpp",
+    "examples/mnist/train.cpp",
+    "registry/env.toml",
+    "registry/limits.toml",
+    "sdk/c/include/caliper/live.h",
+    "sdk/c/include/caliper/live_net.h",
+    "sdk/cpp/include/caliper/caliper.hpp",
+    "sdk/cpp/include/caliper/embed.hpp",
+    "sdk/cpp/include/caliper/torch.hpp",
+    "sdk/cpp/src/local_shm.cpp",
+    "sdk/cpp/src/local_shm.h",
+    "sdk/cpp/src/run_impl.cpp",
+    "sdk/cpp/src/run_impl.h",
+    "sdk/cpp/tests/test_cpp_audio.cpp",
+    "sdk/cpp/tests/test_cpp_embed.cpp",
+    "sdk/cpp/tests/test_cpp_producer.cpp",
+    "sdk/cpp/tests/test_cpp_sending.cpp",
+    "sdk/cpp/tests/test_cpp_torch.cpp",
+    "sdk/cpp/tests/test_cpp_wire.cpp",
+    "sdk/python/caliper/__init__.py",
+    "sdk/python/caliper/_net.py",
+    "sdk/python/caliper/_net_native.py",
+    "sdk/python/caliper/_wire.py",
+    "sdk/python/caliper/_wire_frame.py",
+    "sdk/python/caliper/_wire_messages.py",
+    "sdk/python/caliper/examples/mnist.py",
+    "sdk/python/caliper/live.py",
+    "sdk/python/src/_live.cpp",
+    "sdk/python/tests/test_assets.py",
+    "sdk/python/tests/test_audio_api.py",
+    "sdk/python/tests/test_bench_landscape.py",
+    "sdk/python/tests/test_controls.py",
+    "sdk/python/tests/test_live_run.py",
+    "sdk/python/tests/test_managed_fork.py",
+    "sdk/python/tests/test_managed_run.py",
+    "sdk/python/tests/test_net.py",
+    "sdk/python/tests/test_net_attach_order.py",
+    "sdk/python/tests/test_net_controls.py",
+    "sdk/python/tests/test_net_dataview.py",
+    "sdk/python/tests/test_net_forced_order.py",
+    "sdk/python/tests/test_net_native_liveness.py",
+    "sdk/python/tests/test_net_scene.py",
+    "sdk/python/tests/test_net_scene_hub.py",
+    "sdk/python/tests/test_net_scene_parts.py",
+    "sdk/python/tests/test_net_scene_pieces.py",
+    "sdk/python/tests/test_programs.py",
+    "sdk/python/tests/test_routing.py",
+    "sdk/python/tests/test_scene_app.py",
+    "sdk/python/tests/test_scene_events.py",
+    "sdk/python/tests/test_scene_pieces_app.py",
+    "sdk/python/tests/test_watch.py",
+    "sdk/python/tests/test_watch_eval.py",
+    "sdk/python/tests/test_widget.py",
+    "src/app/builder/blueprint_ui_driver.h",
+    "src/app/main.cpp",
+    "src/app/pages/landing_screen.cpp",
+    "src/app/pages/landing_screen.h",
+    "src/app/pages/tests/test_recent_workspaces.cpp",
+    "src/app/platform/desktop_menu.h",
+    "src/app/platform/desktop_menu_mac.mm",
+    "src/compute/live/live_client.cpp",
+    "src/compute/live/live_run.cpp",
+    "src/compute/live/live_shm.h",
+    "src/compute/live/live_source.h",
+    "src/compute/live/tests/test_live_posix.cpp",
+    "src/core/runner/run_connection.h",
+    "src/protocol/net/hub.h",
+    "src/protocol/net/hub_producer.cpp",
+    "src/protocol/net/hub_viewer.cpp",
+    "src/protocol/net/net_sender.cpp",
+    "src/protocol/net/net_sender.h",
+    "src/protocol/net/tests/test_net_wire.cpp",
+    "src/protocol/net/wire.cpp",
+    "src/protocol/net/wire.h",
+    "src/protocol/net/wire_internal.h",
+    "src/runtime/live/live_attach.cpp",
+    "src/runtime/live/live_attach.h",
+    "src/runtime/live/live_core.cpp",
+    "src/runtime/live/live_net_source.h",
+    "src/runtime/live/live_net_source.mm",
+    "src/runtime/live/viewer_main.mm",
+    "tests/acceptance/gfx/vulkan_slot.py",
+    "tests/acceptance/programmable_graphics/CMakeLists.txt",
+    "tests/acceptance/programmable_graphics/viewer_driver.py",
+    "tests/acceptance/programmable_graphics/viewer_page.mjs",
+    "tests/commands/hub/e2e.py",
+    "tests/commands/hub/viewer.py",
+    "tests/commands/interp/test_command_sidecar.py",
+    "tests/commands/interp/test_hosted.py",
+    "tests/commands/test_audio_wire.cpp",
+    "tests/commands/test_net_hub.cpp",
+    "tests/commands/tools/test_check_api_reference.py",
+    "tests/install/cpp_install/sending_only/main.cpp",
+    "tests/install/cpp_install/with_embed/main.cpp",
+    "tests/interface/test_live.cpp",
+    "tests/interface/test_live_net.cpp",
+    "tests/support/draw_parity/serve_fixture.py",
+    "tests/support/fixtures/wire_v3/generate.py",
+    "tests/support/fixtures/wire_v3/sessions.json",
+    "tests/support/fixtures/wire_v3/v3_2/sessions_recording.json",
+    "tools/bench/README-net.md",
+    "tools/bench/bench_call_cost.py",
+    "tools/bench/bench_landscape.py",
+    "tools/bench/bench_live.py",
+    "tools/bench/bench_net.py",
+    "tools/bench/bench_net_pairs.py",
+    "tools/bench/bench_show.py",
+    "tools/generate_examples_docs.py",
+    "web/src/client/replay.ts",
+    "web/src/client/socket.ts",
+    "web/src/client/stream.ts",
+    "web/src/controls.ts",
+    "web/src/element.ts",
+    "web/src/mock/mock.ts",
+    "web/src/mock/static.ts",
+    "web/src/page/viewer.ts",
+    "web/src/protocol/codec.ts",
+    "web/src/protocol/frame.ts",
+    "web/src/protocol/messages.ts",
+    "web/src/protocol/timelines.ts",
+    "web/wasm/src/net_source.cpp",
+    "web/wasm/src/net_source.h",
+    "web/wasm/test/scene_server.py",
+]
+summary = "Former name for a run in the wire, the C headers, Caliper Py, Caliper C++, Caliper JS and the interface text."
+source = "Decided vocabulary: a run. Session keeps one meaning, the state of an open workspace, thus the scan finds only these names."
+status = "retired"
+replaced_by = "run"
+copies = []
+
+[retired.session_token]
+term = "session token"
+retired_on = "2026-12-21"
+case_sensitive = false
+allowed_paths = [
+    "docs/agents/agent-roles.md",
+    "docs/agents/http-api.md",
+    "docs/agents/index.md",
+    "docs/agents/mcp-server.md",
+    "docs/agents/side-chat.md",
+    "docs/cpp/network-streaming.md",
+    "docs/cpp/transport-calls.md",
+    "docs/development/data-flow-and-threads.md",
+    "docs/development/platform-and-memory.md",
+    "docs/introduction/getting-started.md",
+    "docs/python/network-streaming.md",
+    "docs/python/run-control.md",
+    "docs/python/script-attachment.md",
+    "docs/python/script-control.md",
+    "docs/python/stream-links.md",
+    "docs/python/viewer.md",
+    "docs/reference/cli.md",
+    "docs/reference/folders-and-environment.md",
+    "docs/reference/run-control-messages.md",
+    "docs/reference/shot-and-serve-commands.md",
+    "docs/reference/wire-protocol.md",
+    "docs/web/browser-elements.md",
+    "docs/web/getting-started.md",
+    "registry/limits.toml",
+    "sdk/cpp/src/local_shm.cpp",
+    "sdk/python/caliper/agent/caliper_api.py",
+    "src/agent/mcp/api_file.cpp",
+    "src/agent/mcp/app_client.cpp",
+    "src/agent/mcp/tests/test_process.cpp",
+    "src/agent/sidecar/tests/conftest.py",
+    "src/app/api/api_server.cpp",
+    "src/app/api/app_api.cpp",
+    "src/app/api/tests/test_api.cpp",
+    "src/app/builder/tests/test_builder_app.cpp",
+    "src/app/builder/tests/test_chat_app.cpp",
+    "src/compute/live/live_client.cpp",
+    "src/core/session/command_server.cpp",
+    "src/protocol/net/hub.cpp",
+    "src/runtime/live/live_net_source.mm",
+    "tests/acceptance/m17_demo.py",
+    "tests/commands/test_cli.cpp",
+    "tests/interface/test_app_live.cpp",
+    "tools/bench/bench_net.py",
+    "web/test/blueprint-mock.ts",
+]
+summary = "Former name for an access token."
+source = "Decided vocabulary: an access token. Session keeps one meaning, the state of an open workspace."
+status = "retired"
+replaced_by = "access token"
+copies = []
+
+[retired.session_access]
+term = "session (server secret)"
+names = ["/v0/session"]
+retired_on = "2026-12-21"
+case_sensitive = true
+allowed_paths = [
+    "docs/agents/http-api.md",
+    "registry/limits.toml",
+    "src/app/api/api_server.cpp",
+    "src/app/api/api_server.h",
+    "src/app/api/tests/test_api.cpp",
+    "src/app/builder/tests/test_builder_app.cpp",
+    "tests/acceptance/programmable_graphics/viewer_page.mjs",
+    "tests/commands/test_api_commands.cpp",
+    "tests/commands/test_audio_wire.cpp",
+    "web/src/audio/player.ts",
+    "web/src/blueprint/client.ts",
+    "web/test/audio.spec.ts",
+    "web/test/blueprint-mock.ts",
+    "web/test/blueprint-page.spec.ts",
+]
+summary = "Former name of the Caliper API path that exchanges a launch code for an access token."
+source = "Decided vocabulary: an access token. Session keeps one meaning, the state of an open workspace."
+status = "retired"
+replaced_by = "access token"
+copies = []
+
+[retired.widget_session]
+term = "widget session"
+retired_on = "2026-12-21"
+case_sensitive = false
+allowed_paths = [
+    "docs/agents/agent-roles.md",
+    "docs/agents/inline-chat-conformance.md",
+    "docs/agents/inline-chat-protocol.md",
+    "docs/agents/inline-chat-startup.md",
+    "docs/agents/inline-chat.md",
+    "docs/agents/inline-prompt.md",
+    "docs/reference/glossary.md",
+    "registry/codes.toml",
+    "registry/limits.toml",
+    "sdk/python/caliper/agent/cli.py",
+    "sdk/python/caliper/agent/inline_chat.py",
+    "sdk/python/caliper/agent/loop.py",
+    "sdk/python/caliper/agent/prompt.py",
+    "src/agent/acp/tests/test_acp_client.cpp",
+    "src/agent/sidecar/tests/test_inline_chat.py",
+    "src/agent/sidecar/tests/test_inline_chat_e2e.cpp",
+    "src/app/builder/inline_chat_agent.cpp",
+]
+summary = "Former name for an inline chat."
+source = "Decided vocabulary: an inline chat, as in Visual Studio Code."
+status = "retired"
+replaced_by = "inline chat"
+copies = []
+
+[retired.widget_agent]
+term = "widget agent"
+retired_on = "2026-12-21"
+case_sensitive = false
+allowed_paths = [
+    "src/app/builder/blueprint_ui_driver.h",
+    "src/app/builder/tests/test_agent_settings_app.cpp",
+    "src/app/builder/tests/test_inline_chat_acp.cpp",
+    "src/core/session/tests/test_agent_modes.cpp",
+]
+summary = "Former name for the Caliper AI agent of an inline chat."
+source = "Decided vocabulary: an inline chat, as in Visual Studio Code."
+status = "retired"
+replaced_by = "inline chat"
+copies = []
+
+[retired.inline_widget]
+term = "inline widget"
+retired_on = "2026-12-21"
+case_sensitive = false
+allowed_paths = [
+    "docs/reference/glossary.md",
+    "registry/limits.toml",
+    "sdk/python/caliper/agent/prompt.py",
+    "src/agent/sidecar/tests/test_inline_chat.py",
+]
+summary = "Former name for an inline chat."
+source = "Decided vocabulary: an inline chat, as in Visual Studio Code."
+status = "retired"
+replaced_by = "inline chat"
+copies = []
+
+[retired.widget]
+term = "widget (agent edit surface)"
+names = [
+    "\"widget\"", "widget-agent.json", "widget_scopes.json", "agent.bad_widget", "AGENT_BAD_WIDGET",
+    "kAgentBadWidget", "WidgetError", "WidgetSpec", "parse_widget_meta", "widget_tools",
+    "WIDGET_MAX_REQUESTS", "WIDGET_MAX_TOOL_CALLS", "WIDGET_MAX_TOKENS", "WIDGET_SYSTEM_PROMPT",
+    "widget_limit_text", "widget_outcome",
+    "widget_max_requests", "widget_model", "widget_effort", "widget_requests",
+    "--widget-scopes", "--widget-requests", "caliper-widget-shot", "CALIPER_WIDGET_SHOT_EXE",
+    "widget_surface_max_reply_chars", "agent_widget_meta_max_bytes", "agent_widget_meta_max_depth",
+    "agent_widget_max_scope", "agent_widget_max_catalog_ids", "agent_widget_max_prompt_images",
+    "agent_widget_max_handoff_reason", "agent_widget_turn_requests", "agent_widget_turn_tool_calls",
+    "agent_widget_turn_tokens",
+]
+retired_on = "2026-12-21"
+case_sensitive = true
+allowed_paths = [
+    "CMakeLists.txt",
+    "docs/agents/inline-chat-protocol.md",
+    "docs/agents/inline-chat-setup.md",
+    "docs/agents/inline-chat-startup.md",
+    "docs/agents/inline-chat.md",
+    "docs/agents/inline-prompt.md",
+    "docs/reference/folders-and-environment.md",
+    "registry/codes.toml",
+    "registry/env.toml",
+    "registry/limits.toml",
+    "sdk/python/CMakeLists.txt",
+    "sdk/python/caliper/__init__.py",
+    "sdk/python/caliper/agent/agent.py",
+    "sdk/python/caliper/agent/cli.py",
+    "sdk/python/caliper/agent/inline_chat.py",
+    "sdk/python/caliper/agent/loop.py",
+    "sdk/python/caliper/agent/ollama_native.py",
+    "sdk/python/caliper/agent/openai_compat.py",
+    "sdk/python/caliper/agent/presets.json",
+    "sdk/python/caliper/agent/presets.py",
+    "sdk/python/caliper/agent/prompt.py",
+    "sdk/python/caliper/agent/provider.py",
+    "src/agent/acp/tests/test_acp_client.cpp",
+    "src/agent/acp/tests/test_harness.cpp",
+    "src/agent/sidecar/conformance/conformance_main.cpp",
+    "src/agent/sidecar/key_store.cpp",
+    "src/agent/sidecar/tests/conftest.py",
+    "src/agent/sidecar/tests/test_acp_schema.py",
+    "src/agent/sidecar/tests/test_inline_chat.py",
+    "src/agent/sidecar/tests/test_inline_chat_e2e.cpp",
+    "src/agent/sidecar/tests/test_ollama_native.py",
+    "src/agent/sidecar/tests/test_probe.py",
+    "src/agent/sidecar/tests/test_units.py",
+    "src/app/api/api_server.h",
+    "src/app/api/app_api.h",
+    "src/app/builder/agent_settings.cmake",
+    "src/app/builder/agent_settings.cpp",
+    "src/app/builder/agent_settings.h",
+    "src/app/builder/agent_settings_shot_main.cpp",
+    "src/app/builder/app_hooks.h",
+    "src/app/builder/blueprint_ui_driver.h",
+    "src/app/builder/inline_chat_acp.cpp",
+    "src/app/builder/inline_chat_app.cpp",
+    "src/app/builder/inline_chat_app.h",
+    "src/app/builder/inline_chat_shot_main.cpp",
+    "src/app/builder/inline_chat_surface.cmake",
+    "src/app/builder/tests/test_agent_settings.cpp",
+    "src/app/builder/tests/test_agent_settings_app.cpp",
+    "src/app/builder/tests/test_approval_cards.cpp",
+    "src/app/builder/tests/test_inline_chat_acp.cpp",
+    "src/app/builder/tests/test_inline_chat_shot.cpp",
+    "src/app/main.cpp",
+    "src/core/commands/command.h",
+    "src/core/commands/permissions.h",
+    "src/core/commands/tests/test_permissions.cpp",
+    "src/core/session/context_bundle.cpp",
+    "src/core/session/context_bundle.h",
+    "src/core/session/tests/test_agent_modes.cpp",
+    "src/core/session/tests/test_context_bundle.cpp",
+    "src/core/session/tests/test_runner_commands.cpp",
+    "tests/commands/test_api_commands.cpp",
+    "tests/install/acceptance_packaged_install.py",
+    "tests/install/test_install_script.py",
+    "tools/codebase-structure-rules.txt",
+    "tools/install.sh",
+]
+summary = "Former name for an inline chat in Caliper AI, its files, its flags and its limits."
+source = "Decided vocabulary: an inline chat. `caliper.widget()` keeps the word as the only allowed use, because Jupyter defines it, and ImGui widgets keep it, thus the scan finds only these names."
+status = "retired"
+replaced_by = "inline chat"
+copies = []
+
+[retired.run_verb]
+term = "run (verb in a command name)"
+names = ["loader.run", "trace.run", "loader_run", "trace_run"]
+retired_on = "2026-12-21"
+case_sensitive = true
+allowed_paths = [
+    "docs/agents/agent-roles.md",
+    "docs/agents/interpretation.md",
+    "docs/agents/side-chat.md",
+    "docs/development/command-addition.md",
+    "docs/development/data-flow-and-threads.md",
+    "docs/development/model-family-addition.md",
+    "docs/reference/mcp-commands.md",
+    "sdk/python/caliper/_interpret_protocol.py",
+    "sdk/python/caliper/interp/_hosted_service.py",
+    "sdk/python/caliper/interp/_service.py",
+    "sdk/python/tests/test_net_controls.py",
+    "sdk/python/tests/test_wire_interpretation.py",
+    "sdk/python/tests/test_wire_standalone.py",
+    "src/agent/mcp/tests/test_acceptance_mcp.cpp",
+    "src/agent/sidecar/tests/test_dashboard_e2e.cpp",
+    "src/agent/sidecar/tests/test_inline_chat.py",
+    "src/agent/sidecar/tests/test_units.py",
+    "src/app/alive/agent_presence.cpp",
+    "src/app/alive/tests/test_alive.cpp",
+    "src/app/api/tests/test_api.cpp",
+    "src/app/builder/app_session.cpp",
+    "src/app/builder/app_session.h",
+    "src/app/builder/approval_cards.cpp",
+    "src/app/builder/tests/test_approval_cards.cpp",
+    "src/core/commands/command_table.cpp",
+    "src/core/commands/command_table.json",
+    "src/core/commands/permissions.cpp",
+    "src/core/commands/permissions.h",
+    "src/core/commands/queue.h",
+    "src/core/commands/tests/test_command_table.cpp",
+    "src/core/commands/tests/test_journal.cpp",
+    "src/core/commands/tests/test_permissions.cpp",
+    "src/core/runner/tests/test_model_runner.cpp",
+    "src/core/session/intervene_commands.cpp",
+    "src/core/session/session.cpp",
+    "src/core/session/session.h",
+    "src/core/session/session_catalog.cpp",
+    "src/core/session/session_internal.h",
+    "src/core/session/session_permissions.cpp",
+    "src/core/session/tests/test_acceptance.cpp",
+    "src/core/session/tests/test_agent_modes.cpp",
+    "src/core/session/tests/test_command_server.cpp",
+    "src/core/session/tests/test_context_bundle.cpp",
+    "src/core/session/tests/test_intervene_commands.cpp",
+    "src/core/session/tests/test_panel_data.cpp",
+    "src/core/session/tests/test_session.cpp",
+    "src/protocol/net/tests/test_net_wire.cpp",
+    "src/protocol/net/wire_controls.cpp",
+    "tests/commands/interp/test_command_sidecar.py",
+    "tests/commands/interp/test_hosted.py",
+    "tests/commands/interp/test_publication.py",
+    "tests/commands/interp/test_service.py",
+    "tests/commands/interp/test_service_ownership.py",
+    "tests/commands/interp/test_text_params.py",
+    "tests/commands/interp/test_trace_labels.py",
+    "tests/commands/interp/test_watch_publication.py",
+    "tests/commands/test_api_commands.cpp",
+    "tests/commands/test_app_session.cpp",
+    "tests/commands/test_net_hub.cpp",
+    "tests/interface/test_app_live.cpp",
+    "tests/interface/test_live_net.cpp",
+    "tests/support/fixtures/wire_v3/generate.py",
+    "tests/support/fixtures/wire_v3/replication_trace.json",
+    "web/src/protocol/controls.ts",
+    "web/src/protocol/messages.ts",
+    "web/test/interpretation.node.ts",
+    "web/test/socket.node.ts",
+]
+summary = "Former verb of the commands that start a loader and a trace."
+source = "Decided vocabulary: run is a noun in every command name, thus these commands take the verb start."
+status = "retired"
+replaced_by = "start"
 copies = []

@@ -8,22 +8,15 @@ Every product surface uses one canonical name in documentation: `Caliper <Surfac
 
 Acronyms appear only inside their canonical surface names. The acronyms `SDK`, `ABI`, `MCP`, and `CLI` appear only in **Caliper SDK**, **Instrument ABI**, **Caliper MCP**, and **Caliper CLI**. The acronym `API` appears only in **Caliper API**, and `LIB` never appears in prose, headings, titles, or diagrams. Code identifiers keep the convention of each language rather than the prose name.
 
-The repository defines canonical names once in `registry/names.toml`. [Naming](../reference/naming.md) is the generated reference for product surface names, code names, identifier separator rules, shared constants, and retired terms. `tools/registry.py` validates every entry, checks listed copies, and generates constant files and documentation tables from that registry.
+The repository defines canonical names once in `registry/names.toml`. [Naming](../reference/naming.md) is the generated reference for product surface names, code names, identifier separator rules, shared constants, and retired words. `tools/registry.py` validates every entry, checks listed copies, and generates constant files and documentation tables from that registry.
 
-One term names one concept in code, commands, formats, docs and the interface. `registry/names.toml` and the [Glossary](../reference/glossary.md) decide each term, and they win over every other page. A new term goes into the registry or the glossary before code uses it. The thing that a person opens in Caliper App is an instrument, and its kind is `library` or `blueprint`. `tools/registry.py --check` rejects each retired term, such as the old word for an instrument. An instrument id has the form `ai.caliperapp.<name>`, and Caliper Py keeps the import name `import caliper`.
+One term names one concept in code, commands, formats, docs and the interface. `registry/names.toml` decides each term, and `tools/registry.py` generates the Terms table of the [Glossary](../reference/glossary.md#terms) from it. A new term goes into the registry before code uses it. The thing that a person opens in Caliper App is an instrument, and its kind is `library` or `blueprint`. An instrument id has the form `ai.caliperapp.<name>`, and Caliper Py keeps the import name `import caliper`.
+
+Each retired word in the registry has the term that replaces it and the list of files that still use it. `tools/registry.py --check` fails when a file outside that list uses the word, tests included, and when a listed file no longer uses it. A pull request that renames runs `tools/registry.py --refresh-retired`, which writes each list from the tree, and the list becomes shorter. A list grows only when a file must keep an old public name until the pull request that renames it.
 
 ## Domain Vocabulary
 
-Every header, command descriptor, schema, and documentation page uses one term per concept. Never mix these five core names in interfaces, identifiers, or prose.
-
-| Term | Exact Scope | Primary Definition |
-|---|---|---|
-| `piece` | Reusable programmable-graphics folder (`piece.toml` plus up to three WGSL files: `common.wgsl`, `derive.wgsl`, `draw.wgsl`) with typed inputs, parameters, and resources | `src/compute/programs/piece.h`, [Pieces](../agents/pieces.md) |
-| `program` | Blueprint instance of a piece (pinned by name, version, and hash with bound inputs and parameters) or a one-pass WGSL compute shader in a blueprint | `src/compute/programs/program.h` |
-| `entity` | Named 3D scene primitive (`points`, `lines`, or `surface`) declared under `panel.entity` or held in `SceneTree` with a slash-separated path and optional pose | `src/runtime/scene/scene.h`, [Scene Entities](../builder/scene-entities.md) |
-| `panel` | Tiled rectangular display region inside an instrument written as a blueprint (`[[panel]]`), backed by one `blueprint::Primitive` (`series`, `heatmap`, `points`, `histogram`, `table`, `image`, `text`, or `scene`) | `src/core/blueprint/blueprint.h`, `src/runtime/blueprint_runtime/` |
-| `view` | Live streaming display consumer (`heatmap`, `image`, `points`, `series`, `histogram`, or `scene`) fed from shared memory (`ShmSource`) or Caliper Net (`NetSource`) | `sdk/c/include/caliper/live_views.h`, `src/runtime/live/` |
-
+Every header, command descriptor, schema, and documentation page uses one term per concept. The [Glossary](../reference/glossary.md#terms) gives the one name and the meaning of each concept, such as piece, program, entity, panel, stream and camera. Its Terms table comes from `registry/names.toml`, thus this page holds no copy of it.
 
 ### `FeedStore` and `DrawFeed`
 
