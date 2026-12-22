@@ -105,7 +105,7 @@ Approval behavior depends on the mode set for Caliper MCP clients in app setting
 - Ask (default) holds blueprint edits, run commands, and destructive commands for your approval card.
 - Accept edits applies open blueprint edits at once while keeping them journaled and undoable. Run commands still ask for a card.
 - Read only allows reads, dry runs, and preview edits, and refuses every other change with `command.denied`.
-- Allow all runs every command without a card, run commands and Python runs included. An overwrite of a saved instrument and the replacement of a blueprint with unsaved changes still wait for your card. The status bar shows `allow all for MCP clients` while this mode stays active.
+- Allow all runs every command without a card, run commands and Python runs included. An overwrite of a saved instrument and the replacement of a blueprint with unsaved changes still wait for your card. The status bar shows `allow all for MCP clients` while this mode stays active. `run_fork` refuses with `run.fork_unavailable` in every mode, Allow all included, and starts no run. Allow all permits run starts, not forks.
 
 The app saves the mode across restarts until you choose another. An approval card can also allow its command for the rest of the run or always until revoked in settings. The mode belongs to the app, and the command layer applies it to the token in `api.json`. No client request can choose or change it. Tool annotations always reflect the descriptor table flags.
 

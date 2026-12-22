@@ -166,7 +166,7 @@ The HTTP interface ignores `X-Caliper-Origin` for every token except the viewer 
 - Ask: the default review rules above.
 - Accept edits: edits of the open blueprint apply at once while staying journaled and undoable.
 - Read only: reads, dry runs, and preview edits run. Every other change answers `command.denied` with an explanation.
-- Allow all: commands that would wait for an approval card run at once. An overwrite of a saved instrument and the replacement of a blueprint with unsaved changes still wait for your card. The app saves the mode until you choose another.
+- Allow all: commands that would wait for an approval card run at once. An overwrite of a saved instrument and the replacement of a blueprint with unsaved changes still wait for your card. The app saves the mode until you choose another. `run.fork` refuses in every mode, Allow all included, with `run.fork_unavailable`, and shows no card. Allow all permits run starts, not forks.
 
 Modes do not govern Caliper AI in its widget role, your session token, or the viewer token. No endpoint and no command reads or sets a mode or rule. In every mode, an overwrite of a saved instrument and the replacement of a blueprint with unsaved changes still wait for your card, and no saved rule lets a Python loader run.
 
