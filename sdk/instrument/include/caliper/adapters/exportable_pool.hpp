@@ -102,7 +102,7 @@ struct MpsStorageRef {
 // §1  Self-contained CUDA driver VMM mini-loader
 // ===========================================================================
 // Structs/enums mirror the stable driver ABI in cuda.h (VMM APIs, CUDA 10.2+),
-// same reserved-padding style as src/protocol/base/cuda_driver.h but self-contained: the
+// same reserved-padding style as src/compute/device/cuda/cuda_driver.h but self-contained: the
 // SDK must not include host-internal headers. Only the layouts the pool uses.
 // (Includes for this section are hoisted above the namespace — see top.)
 

@@ -69,7 +69,7 @@ The move completes the top-level layout. It rewrites no test and deletes no code
 
 The tools that [System Architecture](../development/system-architecture.md#layers) names check every include, import and link, and they replace the boundary check scripts of the project. The build fails on a dependency against the layer order. [Source Boundaries](../development/ci.md#source-boundaries) checks include and import direction. CMake checks some links.
 
-Each file holds a cohesive area that a maintainer works on as a unit. The main application file goes first because it combines independent areas, such as workspace selection and the live session. A count on 19 December 2026 found 28 product files and 23 test files with more than 2,000 lines. This count sets no limit and has no effect on the split list.
+Each file holds a cohesive area that a maintainer works on as a unit. Caliper App now separates workspace selection and the live session in `src/app/application/`. A count on 19 December 2026 found 28 product files and 23 test files with more than 2,000 lines. This count sets no limit and has no effect on the split list.
 
 GPU code for one vendor moves behind the device adapter interface of [System Architecture](../development/system-architecture.md#device-adapters). The Metal and CUDA adapters now supply memory operations to the live client, producer and renderer. A count on 20 December 2026 found 854 conditions on an OS or a GPU in 178 shared files. Each condition moves into a platform file, a backend file or an adapter folder.
 
