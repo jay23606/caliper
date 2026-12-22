@@ -3356,7 +3356,7 @@ copies = [{ file = "src/env_use.cpp", pattern = "CALIPER_SINGLE" }]
         scanned = {rel for _, rel in registry._iter_retired_scan_files(self.root)}
         self.assertNotIn("registry/names.toml", scanned)
         self.assertNotIn(registry.NAMES_DOC_REL, scanned)
-        self.assertIn("web/src/element.ts", scanned)
+        self.assertIn("sdk/js/element.ts", scanned)
 
     def test_examples_add_executable_exempted_while_root_and_src_fail(self):
         code, _, stderr = self._run_main(["--root", str(self.root), "--write", "names"])
