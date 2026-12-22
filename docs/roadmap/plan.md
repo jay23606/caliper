@@ -32,7 +32,7 @@ The table gives the entries in the order of the work, with the state of each ent
 | 2 | [Ordered Layers](#ordered-layers) | In progress | One Reference | | 2 weeks |
 | 3 | [Enforced Boundaries](#enforced-boundaries) | In progress | Ordered Layers | One Command Path | 7 weeks |
 | 4 | [One Command Path](#one-command-path) | In progress | Enforced Boundaries. The work starts after the split of the main application file. | The rest of Enforced Boundaries, Remote Run | 5 weeks |
-| 5 | [One Name per Concept](#one-name-per-concept) | Not started | One Command Path | Remote Run | 3 weeks |
+| 5 | [One Name per Concept](#one-name-per-concept) | In progress | One Command Path | Remote Run | 3 weeks |
 | 6 | [Watch](#watch) | Not started | One Name per Concept | Control from Any Window | 2 weeks |
 | 7 | [Control from Any Window](#control-from-any-window) | Not started | One Command Path | Watch | 2 weeks |
 | 8 | [Ask and Approve](#ask-and-approve) | Not started | Control from Any Window | | 1 week |
@@ -176,15 +176,15 @@ When a behavior gets a command-level test, the same pull request removes its old
 
 ### One Name per Concept
 
-Each concept gets one name in the code, the commands, the formats, the docs and the interface. Workspace replaces project, and session means only the state of one open workspace. The terms panel, view, piece, program, entity and primitive overlap, and they become fewer concepts. Blueprint format 5 comes with a reader for format 4. Today `tools/registry.py` checks product names and retired terms in the listed copies, but older names such as project and widget remain in files and types.
+Each concept gets one name in the code, the commands, the formats, the docs and the interface. Workspace replaces project, and session means only the state of one open workspace. The terms panel, view, piece, program, entity and primitive overlap, and they become fewer concepts. Blueprint format 5 comes with a reader for format 4. The names registry defines each term. The command `python tools/registry.py --retired-uses` lists the remaining uses of retired words in code, tests and documentation.
 
-Each MNIST piece keeps one version in the tree, and the demo blueprints pin that version. Blueprint format 5 rewrites the pins in the same step. Test names state behaviors in the words of the [Glossary](../reference/glossary.md). Today jscpd finds 37,600 repeated lines, and about 29,000 of them are in the numbered copies of the MNIST pieces.
+Each MNIST piece folder holds one version. The demo blueprints keep format 4 and pin the newest version of each piece. Test names state behaviors in the words of the [Glossary](../reference/glossary.md).
 
 - **A Person Can.** A person meets the same word for workspace, instrument and run in Caliper App, Caliper Web, Caliper CLI and the docs.
 - **Source.** Architecture properties 5 and 9.
 - **Done When.** Workspace, instrument and run have one meaning in the app, the browser, the CLI help and the docs. The scan for retired words passes in CI and covers tests. Each piece folder holds one version. jscpd runs over product code and tests in CI and lists each new repeated block in its pull request. Each repeated block that the scan finds on `main` is in one shared place or has a stated reason to stay.
 - **Pull Requests.**
-    1. **Vocabulary in the Registry.** `registry/names.toml` gets each decided term and each retired phrase, and `registry.py` generates the Terms table of the [Glossary](../reference/glossary.md). Each retired phrase starts with the list of files that still use it, and the scan covers tests.
+    1. **Vocabulary in the Registry.** `registry/names.toml` gets each decided term and each retired phrase, and `registry.py` generates the Terms table of the [Glossary](../reference/glossary.md). The scan includes tests and compares the count for each retired phrase with the base commit. A move preserves the count. An increase fails the check.
     2. **Command Names.** The command table takes the new names, and the generated surfaces follow in the same pull request.
     3. **Blueprint Format 5.** The format, its schema and the reader for format 4 arrive. A script converts the blueprints of the repository. Every format 4 file of the repository and a copy of a real saved workspace open with no hash error.
     4. **One Version per Piece.** Each MNIST piece keeps its newest version, and the demo blueprints pin that version. A search first shows that no blueprint, test or document binds an older version.
@@ -192,7 +192,7 @@ Each MNIST piece keeps one version in the tree, and the demo blueprints pin that
     6. **Public Call Names.** Caliper Py, Caliper C++, the C headers and Caliper JS take the new names. A CI check compares the public names of each public Python module with its `__all__`.
     7. **User Data.** The recent list, the manifest kind, the permission rules and the environment variables take the new names. An app-data folder of the current release opens with its recent list and its rules.
     8. **Code Identifiers.** A script renames the types and functions. Merges stop from the last script run to the merge, and a second script run on the base gives the same tree.
-    9. **Interface Text, Docs and Test Names.** The interface strings, the docs and the test names take the words of the Glossary, and the file lists of the retired phrases become empty.
+    9. **Interface Text, Docs and Test Names.** The interface strings, the docs and the test names take the words of the Glossary, and each retired phrase loses its last use. The registry then forbids every use of that phrase.
     10. **Repeated-Code Scan.** jscpd runs in CI over product code and tests and lists each new repeated block in its pull request, with no numeric threshold. The repeated blocks that remain after One Version per Piece get one shared place each, or a stated reason to stay.
 
 ### Watch
