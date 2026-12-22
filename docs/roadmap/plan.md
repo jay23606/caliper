@@ -56,7 +56,7 @@ The source tree moves into the eight layer folders of [System Architecture](../d
 
 - **A Person Can.** A contributor finds each module in the folder of its layer and knows from the folder what the module can use.
 - **Source.** Architecture property 2.
-- **Done When.** The folder list on `main` equals the layer table, and the MNIST demo runs as before on the Mac and on the DGX Spark. No test file sits outside a module tests folder, the test folders of Caliper Py and Caliper JS, or the named `tests/` folders.
+- **Done When.** The folder list on `main` equals the layer table, and the MNIST demo runs as before on the Mac and on the DGX Spark. No test file sits outside the folders that [Test Structure](../development/testing.md#test-structure) names.
 - **Pull Requests.**
     1. **Move Preparation.** The move script, its rules file and the path map go to `tools/`. The workflows read the base-commit scripts from the new path first and then from the old path. This page gets the Pull Requests lists.
     2. **Workflow Time Limits.** Every `timeout-minutes` of a job or a step leaves the workflows, as [Time Limits](../development/ci.md#time-limits) states. The compiler cache saves directly after the build step. A later test failure thus does not discard it. This item comes before the move, because the move changes every source path. Its pull request run, its merge queue run and the next build of `main` thus compile with an empty cache.
