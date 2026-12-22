@@ -3,6 +3,7 @@ examples/mnist/attach_rule.hpp
 examples/mnist/mnist_common.hpp
 examples/mnist/train.cpp
 sdk/cpp/include/caliper/caliper.hpp
+sdk/cpp/include/caliper/detail/torch_tensor.hpp
 sdk/cpp/include/caliper/torch.hpp
 sdk/cpp/src/local_shm.cpp
 sdk/cpp/src/local_shm.h
@@ -73,7 +74,7 @@ src/app/pages/tests/test_recent_workspaces.cpp
 src/app/pages/workspace_tabs.cpp
 src/app/shell/demo_workspace.cpp
 src/app/shell/desktop_settings.cpp
-src/cli/cli.h
+src/cli/cli.cpp
 src/cli/cli_build.cpp
 src/cli/cli_demo.cpp
 src/cli/cli_setup.cpp
@@ -163,6 +164,7 @@ src/runtime/instrument_host/instrument_loader.h
 src/runtime/instrument_host/tests/test_loader.cpp
 src/runtime/interface_engine/tests/test_ui_audio.cpp
 src/runtime/interface_engine/ui_clock.h
+src/runtime/interface_engine/ui_frame.h
 src/runtime/interface_engine/ui_imgui.cpp
 src/runtime/interface_engine/ui_imgui.h
 src/runtime/interface_engine/ui_render_owner.h
