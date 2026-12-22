@@ -29,11 +29,11 @@ The table gives the entries in the order of the work, with the state of each ent
 | # | Entry | Status | Needs First | Runs Beside | Estimate |
 |---|---|---|---|---|---|
 | 1 | [One Reference](#one-reference) | Done, 20 December 2026 | Nothing | | 1 week |
-| 2 | [Ordered Layers](#ordered-layers) | Not started | One Reference | | 2 weeks |
-| 3 | [Enforced Boundaries](#enforced-boundaries) | Not started | Ordered Layers | One Command Path | 7 weeks |
-| 4 | [One Command Path](#one-command-path) | Not started | Enforced Boundaries. The work starts after the split of the main application file. | The rest of Enforced Boundaries, Remote Run | 5 weeks |
-| 5 | [One Name per Concept](#one-name-per-concept) | Not started | One Command Path | Remote Run | 3 weeks |
-| 6 | [Watch](#watch) | Not started | One Name per Concept | Control from Any Window | 2 weeks |
+| 2 | [Ordered Layers](#ordered-layers) | In progress | One Reference | | 2 weeks |
+| 3 | [Enforced Boundaries](#enforced-boundaries) | In progress | Ordered Layers | One Command Path | 7 weeks |
+| 4 | [One Command Path](#one-command-path) | In progress | Enforced Boundaries. The work starts after the split of the main application file. | The rest of Enforced Boundaries, Remote Run | 5 weeks |
+| 5 | [One Name per Concept](#one-name-per-concept) | In progress | One Command Path | Remote Run | 3 weeks |
+| 6 | [Watch](#watch) | In progress | One Name per Concept | Control from Any Window | 2 weeks |
 | 7 | [Control from Any Window](#control-from-any-window) | Not started | One Command Path | Watch | 2 weeks |
 | 8 | [Ask and Approve](#ask-and-approve) | Not started | Control from Any Window | | 1 week |
 | 9 | [Keep and Reuse](#keep-and-reuse) | Not started | Ask and Approve | | 1 week |
