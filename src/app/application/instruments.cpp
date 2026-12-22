@@ -16,7 +16,7 @@
 #include "runtime/instrument_host/host_services.h"
 #include "runtime/instrument_host/instrument_loader.h"
 #include "runtime/instrument_host/instrument_manifest.h"
-#include "runtime/instrument_process/surface.h"
+#include "runtime/instrument_host/surface_session.h"
 #include "runtime/ui/ui_recovery.h"
 #include <GLFW/glfw3.h>
 #include <cstdint>
