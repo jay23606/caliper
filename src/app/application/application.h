@@ -52,7 +52,6 @@
 #include "core/session/runner_commands.h"
 #include "core/session/session.h"
 #include "runtime/live/live_programs.h"
-#include <map>
 #include <optional>
 #include <set>
 #endif
@@ -87,27 +86,12 @@ public:
     void cleanup();
 
 private:
+    struct FrameTrace;
 #if defined(__APPLE__) && CALIPER_WITH_BUILDER
-    std::string pen_frame(int width, int height, std::int64_t submit_ns);
+    std::string pen_frame(const FrameTrace& trace, int width, int height, std::int64_t submit_ns);
 #endif
-    // CALIPER_FRAME_LOG: the columns of each frame's line (kFrameLogHeader), after the frame is
-    // rendered. Times are milliseconds of the monotonic clock; frame_ms is the time since the
-    // last frame began, work_ms the time this frame took after its start, wait_ms the live page's
-    // wait for its 60 Hz tick (wait names it), poll_ms the time in glfwPollEvents, drawable_ms the
-    // renderer's wait for the window's drawable and drawable 0 a frame that got none. moves,
-    // buttons, wheel and other count the input events that ImGui handled in this frame, and popup
-    // is 1 while a popup is open, which takes the press that would start a drag elsewhere. The
-    // panel columns describe the blueprint page's scene panel that holds a drag, else the one under
-    // the pointer: whether it holds a drag, whether a pick waits for its readback, its scene
-    // view's frame count, whether it redrew since the last line, its programs' frame count, the
-    // newest step of the resources they drew, whether its last frame drew the camera it has now,
-    // and that camera. The last column gives the scene height in window points.
-    // "-" stands for a value that does not apply.
-    static constexpr const char* kFrameLogHeader =
-        "frame\tt_ms\tframe_ms\twork_ms\twait_ms\twait\tpoll_ms\tdrawable_ms\tdrawable\tpage\tfocused\toccluded\t"
-        "moves\tbuttons\twheel\tother\tmouse_x\tmouse_y\tmouse_down\tpopup\tpanel\tpanel_down\tpick_pending\t"
-        "scene_frames\tredrew\tprogram_frames\tstep\tdrawn_is_now\tcamera\tsources\tscene_height";
-    void log_frame();
+    void start_frame_log();
+    void log_frame(FrameTrace& trace);
 
     void set_workspace(std::string dir);
     void reopen_at_launch();
@@ -130,6 +114,7 @@ private:
 
     void sync_alive_host();
     void note_failed_jobs(const std::vector<caliper_host::JobSystem::JobView>& views);
+    void start_ui_drivers();
     void platform_button(int button, bool down, float x, float y);
     void feed_blueprint_ui();
     void give_ui_driver_blueprint_hooks();
@@ -309,9 +294,7 @@ private:
     mutable caliper_host::DemoScriptCheck demo_script_check_;
     double demo_refresh_at_ = 0;
     std::vector<caliper_host::BuiltInDemo> builtin_demos_;  // discovered from shipped_examples_dir()
-    std::map<std::string, DemoFeatureProbe> demo_feature_probes_;  // keyed by external runner Python path
-    std::map<std::string, std::string> demo_active_pythons_;       // keyed by demo.id
-    int demo_agent_revision_ = -1;                          // agent_settings_.revision() when last checked
+    DemoPythonState demo_python_;
 #endif
     std::string pending_demo_instrument_;
     std::string pending_demo_launch_id_;                    // built-in demo id to launch after save prompt
@@ -367,16 +350,6 @@ private:
     // line said of its scene panel.
     caliper_host::FrameLog frame_log_;
     std::filesystem::path pen_dir_;
-    struct FrameTimes {
-        double top = 0.0, wait_ms = 0.0, poll_ms = 0.0;
-        const char* wait = "none";
-        std::int64_t input_ns = 0, cpu_us = -1;
-        std::string phase, image, pen;
-    } frame_times_;
-    double last_frame_top_ = -1.0;
-    unsigned long long frame_no_ = 0;
-    std::string log_panel_;
-    std::uint64_t log_scene_frames_ = 0;
     int autoattach_pid_ = 0;          // CALIPER_AUTOATTACH, until attached
     std::unique_ptr<caliper_live::UiDriver> ui_driver_;   // CALIPER_TEST_UI with --hidden
     std::unique_ptr<caliper_host::BlueprintUiDriver> blueprint_ui_;   // CALIPER_TEST_BLUEPRINT_UI with --hidden
