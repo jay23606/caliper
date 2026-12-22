@@ -12,7 +12,7 @@ The repository defines canonical names once in `registry/names.toml`. [Naming](.
 
 One term names one concept in code, commands, formats, docs and the interface. `registry/names.toml` decides each term, and `tools/registry.py` generates the Terms table of the [Glossary](../reference/glossary.md#terms) from it. A new term goes into the registry before code uses it. The thing that a person opens in Caliper App is an instrument, and its kind is `library` or `blueprint`. An instrument id has the form `ai.caliperapp.<name>`, and Caliper Py keeps the import name `import caliper`.
 
-Each retired word in the registry has the term that replaces it and the list of files that still use it. `tools/registry.py --check` fails when a file outside that list uses the word, tests included, and when a listed file no longer uses it. A pull request that renames runs `tools/registry.py --refresh-retired`, which writes each list from the tree, and the list becomes shorter. A list grows only when a file must keep an old public name until the pull request that renames it.
+Each retired word in the registry has the term that replaces it and the list of files that still use it. `tools/registry.py --check` fails when a file outside that list uses the word, tests included, and when a listed file no longer uses it. A pull request that renames runs `tools/registry.py --refresh-retired`, which writes each list from the tree, and the list becomes shorter. A list grows only when a file must keep an old public name until the pull request that renames it. A use that stays by design, such as a test that checks the refusal of an old key, is a registered copy of the entry in the registry and is not on the list.
 
 ## Domain Vocabulary
 

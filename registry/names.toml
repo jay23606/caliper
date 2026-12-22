@@ -750,15 +750,14 @@ copies = []
 # pull request that renames also shortens the list. `tools/registry.py --refresh-retired` writes
 # each allowed_paths list from the tree, and no person edits a list by hand. An absent list
 # means that no file uses the word. The optional names list holds the exact names that the scan
-# looks for in place of the word itself.
+# looks for in place of the word itself. A copy of a retired entry registers a use that stays by
+# design, such as a test that checks the refusal of an old key, and the scan skips its text.
 
 [retired.applet]
 term = "applet"
 retired_on = "2026-11-28"
 case_sensitive = false
 allowed_paths = [
-    "src/core/blueprint/tests/test_codec.cpp",
-    "src/core/blueprint/tests/test_schema.cpp",
     "tests/commands/tools/test_site_lists.py",
 ]
 summary = "Former name for an instrument before the unified library and blueprint contract."
@@ -856,8 +855,6 @@ retired_on = "2026-11-28"
 case_sensitive = false
 allowed_paths = [
     "docs/assets/animations/zero-copy-handoff/record.py",
-    "src/runtime/instrument_host/tests/test_loader.cpp",
-    "src/runtime/instrument_host/tests/test_manifest.cpp",
 ]
 summary = "Former reverse-domain prefix for instrument identifiers before `ai.caliperapp.`."
 source = "Loader and manifest tests keep `Dev.Caliper.*` fixtures only to verify refusal of uppercase IDs."
@@ -2535,7 +2532,6 @@ allowed_paths = [
     "registry/env.toml",
     "registry/limits.toml",
     "sdk/python/CMakeLists.txt",
-    "sdk/python/caliper/__init__.py",
     "sdk/python/caliper/agent/agent.py",
     "sdk/python/caliper/agent/cli.py",
     "sdk/python/caliper/agent/inline_chat.py",
@@ -2591,10 +2587,12 @@ allowed_paths = [
     "tools/install.sh",
 ]
 summary = "Former name for an inline chat in Caliper AI, its files, its flags and its limits."
-source = "Decided vocabulary: an inline chat. `caliper.widget()` keeps the word as the only allowed use, because Jupyter defines it, and ImGui widgets keep it, thus the scan finds only these names."
+source = "Decided vocabulary: an inline chat. `caliper.widget()` keeps the word as the only allowed use, because Jupyter defines it, and ImGui widgets keep it, thus the scan finds only these names. The copy registers the `__all__` entry of `caliper.widget()`, which stays."
 status = "retired"
 replaced_by = "inline chat"
-copies = []
+copies = [
+    { file = "sdk/python/caliper/__init__.py", pattern = '__all__ \+= \["widget"\]' },
+]
 
 [retired.run_verb]
 term = "run (verb in a command name)"

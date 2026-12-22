@@ -1881,6 +1881,8 @@ def render_names_doc(data: dict[str, Any]) -> str:
                 "the registry tests. "
                 "The check fails when a file uses a retired word and is not on the file list of that word "
                 "in `registry/names.toml`. It also fails when a listed file no longer uses the word. "
+                "A use that stays by design, such as a test that checks the refusal of an old key, "
+                "is a registered copy of the entry and is not on the list. "
                 "`tools/registry.py --refresh-retired` writes each file list from the tree, "
                 "thus a pull request that renames runs it and the list becomes shorter. "
                 "[Naming](../development/code-conventions.md#naming) in Code Conventions gives the rule."
@@ -2072,6 +2074,21 @@ def _retired_name_positions(text: str, name: str, *, case_sensitive: bool) -> li
     ]
 
 
+def _mask_copies(text: str, patterns: list[re.Pattern[str]]) -> str:
+    """Replace each letter and digit of the text that a copy pattern matches with a space.
+
+    The quotes, the brackets and the line breaks stay, thus the strings and the line numbers
+    of the file stay as they were.
+    """
+    chars = list(text)
+    for rx in patterns:
+        for match in rx.finditer(text):
+            for i in range(match.start(), match.end()):
+                if chars[i].isalnum():
+                    chars[i] = " "
+    return "".join(chars)
+
+
 def _retired_skip_rel() -> frozenset[str]:
     # A file that the registry generates follows its source, which the scan reads.
     generated = {target.rel for handler in HANDLERS.values() for target in handler.full_targets}
@@ -2223,20 +2240,34 @@ def _scan_retired_uses(
         rx = None if names else _compile_retired_term_regex(entry["term"], case_sensitive=case_sensitive)
         rules.append((entry_id, rx, texts, quick, case_sensitive))
 
+    # A copy of a retired entry registers a use that stays by design, such as a test that checks
+    # the refusal of the old key. The scan masks the text of each copy, thus the file list holds
+    # only the uses that a rename removes.
+    copy_patterns: dict[tuple[str, str], list[re.Pattern[str]]] = {}
+    for entry_id, entry in retired.items():
+        for copy_spec in entry["copies"]:
+            copy_patterns.setdefault((entry_id, copy_spec["file"]), []).append(
+                re.compile(copy_spec["pattern"], re.MULTILINE)
+            )
+
     uses: dict[str, dict[str, str]] = {entry_id: {} for entry_id in retired}
     for path, rel_file in _iter_retired_scan_files(root):
-        text = path.read_text(encoding="utf-8", errors="replace")
-        prose_lines: list[tuple[int, str]] | None = None
-        interface: list[str] | None = None
+        file_text = path.read_text(encoding="utf-8", errors="replace")
+        file_prose_lines: list[tuple[int, str]] | None = None
+        file_interface: list[str] | None = None
         line_starts: list[int] | None = None
-        folded: str | None = None
+        file_folded: str | None = None
         for entry_id, rx, texts, quick, case_sensitive in rules:
+            patterns = copy_patterns.get((entry_id, rel_file))
+            text = _mask_copies(file_text, patterns) if patterns else file_text
             if case_sensitive:
                 haystack = text
+            elif patterns:
+                haystack = text.casefold()
             else:
-                if folded is None:
-                    folded = text.casefold()
-                haystack = folded
+                if file_folded is None:
+                    file_folded = file_text.casefold()
+                haystack = file_folded
             present = [name for name, plain in zip(texts, quick) if plain in haystack]
             if not present:
                 continue
@@ -2261,14 +2292,22 @@ def _scan_retired_uses(
                         f"{_format_line_list(line_numbers)}"
                     )
             elif path.suffix in NAMES_RETIRED_MARKDOWN_SUFFIXES:
-                if prose_lines is None:
+                if patterns:
                     prose_lines = _markdown_prose_lines(text)
+                else:
+                    if file_prose_lines is None:
+                        file_prose_lines = _markdown_prose_lines(text)
+                    prose_lines = file_prose_lines
                 line_numbers = [num for num, line in prose_lines if rx.search(line)]
                 if line_numbers:
                     uses[entry_id][rel_file] = f"line {_format_line_list(line_numbers)}"
             else:
-                if interface is None:
+                if patterns:
                     interface = _interface_strings(path, rel_file, text)
+                else:
+                    if file_interface is None:
+                        file_interface = _interface_strings(path, rel_file, text)
+                    interface = file_interface
                 count = sum(1 for lit in interface if rx.search(lit))
                 if count:
                     uses[entry_id][rel_file] = f"{count} interface string(s)"

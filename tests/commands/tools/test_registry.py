@@ -3231,6 +3231,39 @@ copies = [{ file = "src/env_use.cpp", pattern = "CALIPER_SINGLE" }]
         self.assertEqual(code, 2)
         self.assertIn("--refresh-retired applies only to the names registry", stderr)
 
+    def test_registered_copy_of_retired_word_stays_off_the_file_list(self):
+        applet_block = SAMPLE_NAMES_TOML[SAMPLE_NAMES_TOML.index("[retired.applet]") :]
+        applet_block = applet_block[: applet_block.index("copies = []")]
+        names_toml = SAMPLE_NAMES_TOML.replace(
+            applet_block + "copies = []",
+            applet_block
+            + "copies = [{ file = \"src/legacy_test.cpp\", pattern = '\\[applet\\] is refused' }]",
+        )
+        self.assertNotEqual(names_toml, SAMPLE_NAMES_TOML)
+        self._stage_names_repo(self.root, names_toml=names_toml)
+        self._write(self.root, "src/legacy_test.cpp", 'const char* kOld = "[applet] is refused";\n')
+        code, _, stderr = self._run_main(["--root", str(self.root), "--write", "names"])
+        self.assertEqual(code, 0, stderr)
+        # The registered copy is a use that stays, so the file needs no place on the list.
+        code, _, stderr = self._run_main(["--root", str(self.root), "--check", "names"])
+        self.assertEqual(code, 0, stderr)
+
+        # A second use in the same file is not part of the copy, and it fails the check.
+        self._write(
+            self.root,
+            "src/legacy_test.cpp",
+            'const char* kOld = "[applet] is refused";\nconst char* kNew = "Open the applet page";\n',
+        )
+        code, _, stderr = self._run_main(["--root", str(self.root), "--check", "names"])
+        self.assertEqual(code, 1)
+        self.assertIn(
+            "retired word 'applet' (-> 'instrument') in src/legacy_test.cpp: 1 interface string(s)", stderr
+        )
+        self.assertEqual(
+            registry._mask_copies('x = "[applet] is refused"\n', [re.compile(r"\[applet\] is")]),
+            'x = "[      ]    refused"\n',
+        )
+
     def test_retired_names_match_whole_tokens_only(self):
         positions = registry._retired_name_positions
         # A name that ends in a letter does not match where a letter, digit, underscore or dash continues it.
