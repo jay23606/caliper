@@ -77,7 +77,7 @@ static void zoom_shortcuts(sternbild::DesktopZoom& zoom) {
         zoom.half_steps = std::max(zoom.minimum, zoom.half_steps - 1);
 }
 
-void CaliperApp::run() {
+void CaliperApp::run(const volatile std::sig_atomic_t& stop_requested) {
 #ifdef __APPLE__
     std::unique_ptr<caliper_host::DesktopMenu> menu;
     if (!hidden_) {
@@ -97,7 +97,7 @@ void CaliperApp::run() {
     while (!glfwWindowShouldClose(window_) || loader_->close_processes_for_quit() || recent_updates_pending()) {
         if (exit_after > 0.0 && glfwGetTime() - t0 >= exit_after)
             glfwSetWindowShouldClose(window_, GLFW_TRUE);
-        if (g_app_stop) glfwSetWindowShouldClose(window_, GLFW_TRUE);
+        if (stop_requested) glfwSetWindowShouldClose(window_, GLFW_TRUE);
         if (hidden_) {
             // A safety net: nothing in the app shows the window, but a
             // window that became visible is hidden again at once.

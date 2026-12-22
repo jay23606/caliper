@@ -65,9 +65,6 @@ namespace caliper_app {
 // An empty detail gives the product name. The caller owns the title.
 std::string app_window_title(const std::string& detail = {});
 
-// SIGTERM requests normal teardown and a checkpoint flush. The hidden app also handles SIGINT.
-inline volatile std::sig_atomic_t g_app_stop = 0;
-
 enum class AppPage {
     Landing,
     Instrument,
@@ -81,11 +78,15 @@ public:
     // the window is never shown (--hidden, CALIPER_HIDDEN=1), a testing aid.
     explicit CaliperApp(std::vector<std::string> instrument_dirs, bool hidden = false);
 
+    void choose_launch_workspace(const caliper_host::CommandLine& cl);
     bool initialize();
+    void start_session(const caliper_host::CommandLine& cl);
+    void start_api(const caliper_host::CommandLine& cl);
     void attach_at_start(const std::string& link);
+    void run(const volatile std::sig_atomic_t& stop_requested);
     void cleanup();
 
-    void run();
+private:
 #if defined(__APPLE__) && CALIPER_WITH_BUILDER
     std::string pen_frame(int width, int height, std::int64_t submit_ns);
 #endif
@@ -109,12 +110,9 @@ public:
     void log_frame();
 
     void set_workspace(std::string dir);
-    void choose_launch_workspace(const caliper_host::CommandLine& cl);
     void reopen_at_launch();
-    void start_session(const caliper_host::CommandLine& cl);
     void configure_workspace_session(caliper_host::AppSession::Options so);
 
-    void start_api(const caliper_host::CommandLine& cl);
     // Who uses a Caliper API that the app started without --api: the side
     // chat's agent, or Open in browser.
     enum class ApiUser { chat, browser };
@@ -123,7 +121,6 @@ public:
     std::string open_in_browser(const std::string& instrument);
     void take_back_from_browser();
 
-private:
     bool create_window_and_init(int ww, int wh);
 #ifdef __APPLE__
     bool desktop_menu_enabled(caliper_host::DesktopMenu::Action action);
