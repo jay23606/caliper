@@ -2,10 +2,13 @@
 """Validate, generate, and check copies for Caliper TOML registries under registry/.
 
 Usage:
-    python3 tools/registry.py [--check | --write | --refresh-retired] [--root <repo>] [registry]
+    python3 tools/registry.py [--check | --write] [--root <repo>] [registry]
+    python3 tools/registry.py --check-retired [--base <commit>] [--root <repo>]
+    python3 tools/registry.py --retired-uses [--root <repo>]
 
 Exit status: 0 when all selected registries match (or after --write), 1 on drift,
-2 on bad input.
+2 on bad input. --check-retired exits 1 when a retired word has more uses than at
+the base commit, and 2 when it cannot read the base commit.
 """
 from __future__ import annotations
 
@@ -22,7 +25,8 @@ import re
 import subprocess
 import sys
 import tomllib
-from collections.abc import Callable
+from collections import Counter
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from typing import Any
 
@@ -284,6 +288,7 @@ NAMES_RETIRED_KEYS: frozenset[str] = frozenset(
     {
         "term",
         "names",
+        "renaming",
         "retired_on",
         "case_sensitive",
         "allowed_paths",
@@ -346,6 +351,8 @@ NAMES_RETIRED_SKIP_REL: frozenset[str] = frozenset(
         "web/docs-embed/caliper-replay.js",
         NAMES_REGISTRY_REL,  # The source of every retired word.
         NAMES_DOC_REL,  # Generated from the registry, and it lists every retired word.
+        # The tests of tools/site_lists.py hold a copy of registry/names.toml as a fixture.
+        "tests/commands/tools/test_site_lists.py",
     }
 )
 # The tests of tools/registry.py and its registry modules hold retired words in their fixtures,
@@ -1607,6 +1614,11 @@ def validate_names(data: dict[str, Any]) -> None:
             if len(set(names)) != len(names):
                 raise ValueError(f"{ctx}.names repeats a name")
 
+        # renaming = true: the rename items still remove uses, and --check-retired fails only
+        # when a count rises against the base. Without it, every use outside allowed_paths fails.
+        if "renaming" in entry and type(entry["renaming"]) is not bool:
+            raise ValueError(f"{ctx}.renaming must be a boolean, got {entry['renaming']!r}")
+
         retired_on = entry.get("retired_on")
         if not isinstance(retired_on, str) or not NAMES_DATE_RE.fullmatch(retired_on):
             raise ValueError(f"{ctx}.retired_on must match YYYY-MM-DD, got {retired_on!r}")
@@ -1621,7 +1633,8 @@ def validate_names(data: dict[str, Any]) -> None:
         if type(case_sensitive) is not bool:
             raise ValueError(f"{ctx}.case_sensitive must be a boolean, got {case_sensitive!r}")
 
-        # An absent list means that no file may use the retired word.
+        # The files that keep the word by design, such as a test of the refusal of an old key.
+        # An absent list means that no file keeps it.
         allowed_paths = entry.get("allowed_paths", [])
         if not isinstance(allowed_paths, list):
             raise ValueError(f"{ctx}.allowed_paths must be a list of relative path strings")  # noqa: TRY004
@@ -1876,15 +1889,18 @@ def render_names_doc(data: dict[str, Any]) -> str:
             "",
             (
                 "A retired word has a replacement, and new text uses the replacement. "
-                "`tools/registry.py --check` scans the text files that Git tracks, tests included. "
+                "The scan reads the text files that Git tracks, tests included. "
                 "It skips third-party code, generated files, `registry/names.toml` and the fixtures of "
                 "the registry tests. "
-                "The check fails when a file uses a retired word and is not on the file list of that word "
-                "in `registry/names.toml`. It also fails when a listed file no longer uses the word. "
-                "A use that stays by design, such as a test that checks the refusal of an old key, "
-                "is a registered copy of the entry and is not on the list. "
-                "`tools/registry.py --refresh-retired` writes each file list from the tree, "
-                "thus a pull request that renames runs it and the list becomes shorter. "
+                "For a word with the rule No Use, `tools/registry.py --check` fails on each use outside "
+                "the allowed paths, which keep the word by design."
+            ),
+            "",
+            (
+                "For a word with the rule No New Use, the rename items of the plan still remove uses. "
+                "`tools/registry.py --check-retired` counts the uses of each name at the base commit and "
+                "in the tree, and it fails when a count rises. Thus a move, a split or a removal passes. "
+                "`tools/registry.py --retired-uses` lists the remaining uses. "
                 "[Naming](../development/code-conventions.md#naming) in Code Conventions gives the rule."
             ),
             "",
@@ -1896,8 +1912,8 @@ def render_names_doc(data: dict[str, Any]) -> str:
                 "file, code and comments included."
             ),
             "",
-            "| Retired Word | Replacement | Retired Date | Scanned As | Files | Reason |",
-            "|---|---|---|---|---|---|",
+            "| Retired Word | Replacement | Retired Date | Scanned As | Rule | Allowed Paths | Reason |",
+            "|---|---|---|---|---|---|---|",
         ]
     )
     for entry in data["retired"].values():
@@ -1906,10 +1922,12 @@ def render_names_doc(data: dict[str, Any]) -> str:
         date_col = md_cell(entry["retired_on"])
         names = entry.get("names")
         scan_col = ", ".join(md_code(name) for name in names) if names else "Prose and interface text"
-        files_col = str(len(entry.get("allowed_paths", [])))
+        rule_col = "No New Use" if entry.get("renaming") else "No Use"
+        allowed = entry.get("allowed_paths", [])
+        allowed_col = ", ".join(md_code(path) for path in allowed) if allowed else "—"
         reason_col = md_cell(entry["summary"])
         lines.append(
-            f"| {term_col} | {repl_col} | {date_col} | {scan_col} | {files_col} | {reason_col} |"
+            f"| {term_col} | {repl_col} | {date_col} | {scan_col} | {rule_col} | {allowed_col} | {reason_col} |"
         )
 
     return "\n".join(lines) + "\n"
@@ -2051,8 +2069,8 @@ def _retired_name_positions(text: str, name: str, *, case_sensitive: bool) -> li
     """Return the start of each use of an exact name as a whole token.
 
     A name that starts or ends with a letter, a digit or an underscore does not match where one
-    of these characters or a dash continues it, thus `caliper-view` does not match
-    `--caliper-view-height`. A name that starts or ends with another character, such as a quote,
+    of these characters or a dash continues it, thus `old-name` does not match
+    `--old-name-height`. A name that starts or ends with another character, such as a quote,
     a dash or a dot, matches as written.
     """
     head = name[0].isalnum() or name[0] == "_"
@@ -2074,19 +2092,13 @@ def _retired_name_positions(text: str, name: str, *, case_sensitive: bool) -> li
     ]
 
 
-def _mask_copies(text: str, patterns: list[re.Pattern[str]]) -> str:
-    """Replace each letter and digit of the text that a copy pattern matches with a space.
-
-    The quotes, the brackets and the line breaks stay, thus the strings and the line numbers
-    of the file stay as they were.
-    """
-    chars = list(text)
-    for rx in patterns:
-        for match in rx.finditer(text):
-            for i in range(match.start(), match.end()):
-                if chars[i].isalnum():
-                    chars[i] = " "
-    return "".join(chars)
+def _path_is_allowed(rel_file: str, allowed_paths: list[str]) -> bool:
+    """Return whether an allowed path, a file or a folder, covers the file."""
+    for allowed in allowed_paths:
+        norm = allowed.replace("\\", "/").rstrip("/")
+        if rel_file == norm or rel_file.startswith(norm + "/"):
+            return True
+    return False
 
 
 def _retired_skip_rel() -> frozenset[str]:
@@ -2124,8 +2136,7 @@ def _retired_scan_rel_ok(rel_file: str, skip_rel: frozenset[str]) -> bool:
 def _git_listed_files(root: pathlib.Path) -> list[str] | None:
     """Return the files that Git tracks or would track under root, or None outside a Git checkout.
 
-    The scan reads these files, so that ignored local output, such as a built page, never enters
-    a file list that CI then finds stale.
+    The scan reads these files, thus ignored local output, such as a built page, is never a use.
     """
     if not (root / ".git").exists():
         return None
@@ -2155,9 +2166,47 @@ def _iter_retired_scan_files(root: pathlib.Path) -> list[tuple[pathlib.Path, str
     files: list[tuple[pathlib.Path, str]] = []
     for rel_file in sorted(listed):
         path = root / rel_file
-        if _retired_scan_rel_ok(rel_file, skip_rel) and path.is_file():
+        # A link is not text of its own, and the base side skips links too.
+        if _retired_scan_rel_ok(rel_file, skip_rel) and path.is_file() and not path.is_symlink():
             files.append((path, rel_file))
     return files
+
+
+def _iter_retired_tree_texts(root: pathlib.Path) -> Iterator[tuple[str, str]]:
+    """Yield (relative path, text) of each file that the retired scan reads in the working tree."""
+    for path, rel_file in _iter_retired_scan_files(root):
+        # The same decode as the base side, with no newline translation, thus both sides match.
+        yield rel_file, path.read_bytes().decode("utf-8", errors="replace")
+
+
+def _run_git(root: pathlib.Path, *args: str, stdin: bytes | None = None) -> bytes:
+    return subprocess.run(
+        ["git", "-C", str(root), *args], input=stdin, capture_output=True, check=True
+    ).stdout
+
+
+def _iter_retired_base_texts(root: pathlib.Path, base_sha: str) -> Iterator[tuple[str, str]]:
+    """Yield (relative path, text) of each file that the retired scan reads in a commit."""
+    skip_rel = _retired_skip_rel()
+    blobs: list[tuple[str, bytes]] = []
+    for record in _run_git(root, "ls-tree", "-r", "-z", "--full-tree", base_sha).split(b"\0"):
+        if not record:
+            continue
+        meta, _, rel = record.partition(b"\t")
+        mode, kind, obj = meta.split(b" ")
+        rel_file = rel.decode("utf-8", errors="replace")
+        # 120000 is a link and a commit entry is a submodule. Neither is text of the repository.
+        if kind == b"blob" and mode != b"120000" and _retired_scan_rel_ok(rel_file, skip_rel):
+            blobs.append((rel_file, obj))
+    # One git process reads every blob, because one process per file is slow on a large tree.
+    data = _run_git(root, "cat-file", "--batch", stdin=b"".join(obj + b"\n" for _, obj in blobs))
+    pos = 0
+    for rel_file, _ in blobs:
+        header_end = data.index(b"\n", pos)
+        size = int(data[pos:header_end].split(b" ")[2])
+        start = header_end + 1
+        yield rel_file, data[start : start + size].decode("utf-8", errors="replace")
+        pos = start + size + 1
 
 
 def _markdown_prose_lines(text: str) -> list[tuple[int, str]]:
@@ -2203,9 +2252,8 @@ def _toml_strings(value: Any) -> list[str]:
     return []
 
 
-def _interface_strings(path: pathlib.Path, rel_file: str, text: str) -> list[str]:
+def _interface_strings(suffix: str, rel_file: str, text: str) -> list[str]:
     """Return the strings with a space of a code or data file: the text that a person reads."""
-    suffix = path.suffix
     if suffix == ".py":
         try:
             literals = _extract_python_strings(text.encode("utf-8"), rel_file)
@@ -2224,10 +2272,18 @@ def _interface_strings(path: pathlib.Path, rel_file: str, text: str) -> list[str
     return [lit for lit in literals if _is_user_facing_literal(lit)]
 
 
-def _scan_retired_uses(
-    root: pathlib.Path, retired: dict[str, Any]
-) -> dict[str, dict[str, str]]:
-    """Return, for each retired entry, the files that use it with the place of each use."""
+@dataclass
+class _RetiredHit:
+    """The uses of one retired entry in one file."""
+
+    counts: Counter[str]  # Uses by name, or by the word itself for an entry with no names.
+    detail: str  # The place of the uses, for a person.
+
+
+def _scan_retired_texts(
+    files: Iterable[tuple[str, str]], retired: dict[str, Any]
+) -> dict[str, dict[str, _RetiredHit]]:
+    """Return, for each retired entry, the files that use it. Both sides of a comparison use it."""
     # Each rule is (entry id, prose pattern or None for a names entry, texts, folded texts,
     # case-sensitive). A rule reads a file only when the file holds one of its texts, because a
     # substring test costs far less than a pattern and the extraction of strings.
@@ -2240,34 +2296,20 @@ def _scan_retired_uses(
         rx = None if names else _compile_retired_term_regex(entry["term"], case_sensitive=case_sensitive)
         rules.append((entry_id, rx, texts, quick, case_sensitive))
 
-    # A copy of a retired entry registers a use that stays by design, such as a test that checks
-    # the refusal of the old key. The scan masks the text of each copy, thus the file list holds
-    # only the uses that a rename removes.
-    copy_patterns: dict[tuple[str, str], list[re.Pattern[str]]] = {}
-    for entry_id, entry in retired.items():
-        for copy_spec in entry["copies"]:
-            copy_patterns.setdefault((entry_id, copy_spec["file"]), []).append(
-                re.compile(copy_spec["pattern"], re.MULTILINE)
-            )
-
-    uses: dict[str, dict[str, str]] = {entry_id: {} for entry_id in retired}
-    for path, rel_file in _iter_retired_scan_files(root):
-        file_text = path.read_text(encoding="utf-8", errors="replace")
-        file_prose_lines: list[tuple[int, str]] | None = None
-        file_interface: list[str] | None = None
+    uses: dict[str, dict[str, _RetiredHit]] = {entry_id: {} for entry_id in retired}
+    for rel_file, text in files:
+        suffix = pathlib.PurePosixPath(rel_file).suffix
+        prose_lines: list[tuple[int, str]] | None = None
+        interface: list[str] | None = None
         line_starts: list[int] | None = None
-        file_folded: str | None = None
+        folded: str | None = None
         for entry_id, rx, texts, quick, case_sensitive in rules:
-            patterns = copy_patterns.get((entry_id, rel_file))
-            text = _mask_copies(file_text, patterns) if patterns else file_text
             if case_sensitive:
                 haystack = text
-            elif patterns:
-                haystack = text.casefold()
             else:
-                if file_folded is None:
-                    file_folded = file_text.casefold()
-                haystack = file_folded
+                if folded is None:
+                    folded = text.casefold()
+                haystack = folded
             present = [name for name, plain in zip(texts, quick) if plain in haystack]
             if not present:
                 continue
@@ -2287,113 +2329,123 @@ def _scan_retired_uses(
                             for pos in starts
                         }
                     )
-                    uses[entry_id][rel_file] = (
+                    uses[entry_id][rel_file] = _RetiredHit(
+                        Counter({name: len(starts) for name, starts in positions.items()}),
                         f"{', '.join(repr(name) for name in sorted(positions))} at line "
-                        f"{_format_line_list(line_numbers)}"
+                        f"{_format_line_list(line_numbers)}",
                     )
-            elif path.suffix in NAMES_RETIRED_MARKDOWN_SUFFIXES:
-                if patterns:
+            elif suffix in NAMES_RETIRED_MARKDOWN_SUFFIXES:
+                if prose_lines is None:
                     prose_lines = _markdown_prose_lines(text)
-                else:
-                    if file_prose_lines is None:
-                        file_prose_lines = _markdown_prose_lines(text)
-                    prose_lines = file_prose_lines
-                line_numbers = [num for num, line in prose_lines if rx.search(line)]
-                if line_numbers:
-                    uses[entry_id][rel_file] = f"line {_format_line_list(line_numbers)}"
+                found = [(num, len(rx.findall(line))) for num, line in prose_lines]
+                found = [(num, count) for num, count in found if count]
+                if found:
+                    uses[entry_id][rel_file] = _RetiredHit(
+                        Counter({texts[0]: sum(count for _, count in found)}),
+                        f"line {_format_line_list([num for num, _ in found])}",
+                    )
             else:
-                if patterns:
-                    interface = _interface_strings(path, rel_file, text)
-                else:
-                    if file_interface is None:
-                        file_interface = _interface_strings(path, rel_file, text)
-                    interface = file_interface
-                count = sum(1 for lit in interface if rx.search(lit))
-                if count:
-                    uses[entry_id][rel_file] = f"{count} interface string(s)"
+                if interface is None:
+                    interface = _interface_strings(suffix, rel_file, text)
+                found_counts = [len(rx.findall(lit)) for lit in interface]
+                strings = sum(1 for count in found_counts if count)
+                if strings:
+                    uses[entry_id][rel_file] = _RetiredHit(
+                        Counter({texts[0]: sum(found_counts)}), f"{strings} interface string(s)"
+                    )
     return uses
 
 
 def check_retired_names(root: pathlib.Path, retired: dict[str, Any]) -> list[str]:
-    """Fail on a retired word outside its file list, and on a listed file that no longer uses it."""
+    """Fail on a use of a retired word outside its allowed paths, for an entry with no rename."""
+    final = {entry_id: entry for entry_id, entry in retired.items() if not entry.get("renaming")}
+    uses = _scan_retired_texts(_iter_retired_tree_texts(root), final)
     issues: list[str] = []
-    uses = _scan_retired_uses(root, retired)
-    for entry_id, entry in retired.items():
-        listed = set(entry.get("allowed_paths", []))
-        found = uses[entry_id]
-        for rel_file in sorted(set(found) - listed):
+    for entry_id, entry in final.items():
+        for rel_file, hit in sorted(uses[entry_id].items()):
+            if not _path_is_allowed(rel_file, entry.get("allowed_paths", [])):
+                issues.append(
+                    f"retired word {entry['term']!r} (-> {entry['replaced_by']!r}) in "
+                    f"{rel_file}: {hit.detail}"
+                )
+    return issues
+
+
+def resolve_retired_base(root: pathlib.Path, base: str | None) -> str:
+    """Return the commit that --check-retired compares with: --base, or the merge base with origin/main."""
+    if base is None:
+        try:
+            base = _run_git(root, "merge-base", "HEAD", "origin/main").decode().strip()
+        except (OSError, subprocess.CalledProcessError):
+            raise ValueError(
+                "--check-retired cannot find its base: HEAD has no merge base with origin/main. "
+                "Run `git fetch origin main`, or pass --base <commit>."
+            ) from None
+    try:
+        return _run_git(root, "rev-parse", "--verify", "--quiet", f"{base}^{{commit}}").decode().strip()
+    except (OSError, subprocess.CalledProcessError):
+        raise ValueError(
+            f"--check-retired cannot find the base commit {base!r} in this checkout. "
+            f"Run `git fetch origin {base}`, or check out with the full history (fetch-depth: 0)."
+        ) from None
+
+
+def _retired_totals(found: dict[str, _RetiredHit], allowed_paths: list[str]) -> Counter[str]:
+    totals: Counter[str] = Counter()
+    for rel_file, hit in found.items():
+        if not _path_is_allowed(rel_file, allowed_paths):
+            totals.update(hit.counts)
+    return totals
+
+
+def check_retired_against_base(root: pathlib.Path, retired: dict[str, Any], base_sha: str) -> list[str]:
+    """Fail when a name or a word of an entry in rename has more uses than at the base commit.
+
+    The check counts uses, not files, thus a move, a split or a removal of a use passes.
+    """
+    renaming = {entry_id: entry for entry_id, entry in retired.items() if entry.get("renaming")}
+    now = _scan_retired_texts(_iter_retired_tree_texts(root), renaming)
+    then = _scan_retired_texts(_iter_retired_base_texts(root, base_sha), renaming)
+    issues: list[str] = []
+    for entry_id, entry in renaming.items():
+        allowed = entry.get("allowed_paths", [])
+        now_totals = _retired_totals(now[entry_id], allowed)
+        then_totals = _retired_totals(then[entry_id], allowed)
+        for key in sorted(now_totals):
+            if now_totals[key] <= then_totals[key]:
+                continue
+            grew = [
+                f"{rel_file} ({hit.detail})"
+                for rel_file, hit in sorted(now[entry_id].items())
+                if not _path_is_allowed(rel_file, allowed)
+                and hit.counts[key]
+                > (then[entry_id][rel_file].counts[key] if rel_file in then[entry_id] else 0)
+            ]
             issues.append(
-                f"retired word {entry['term']!r} (-> {entry['replaced_by']!r}) in "
-                f"{rel_file}: {found[rel_file]}"
-            )
-        for rel_file in sorted(listed - set(found)):
-            issues.append(
-                f"{NAMES_REGISTRY_REL}: [retired.{entry_id}].allowed_paths lists {rel_file}, "
-                f"which no longer uses {entry['term']!r}"
+                f"retired word {entry['term']!r} (-> {entry['replaced_by']!r}): {key!r} has "
+                f"{now_totals[key]} use(s), {then_totals[key]} at base {base_sha[:12]}. "
+                f"More uses in: {'; '.join(grew)}"
             )
     return issues
 
 
-_TOML_TABLE_HEADER_RE = re.compile(r"^\[([A-Za-z0-9_.]+)\]\s*(?:#.*)?$")
-
-
-def _render_allowed_paths(paths: list[str]) -> list[str]:
-    return ["allowed_paths = [\n", *(f"    {json.dumps(p)},\n" for p in paths), "]\n"]
-
-
-def rewrite_retired_paths(text: str, paths_by_id: dict[str, list[str]]) -> str:
-    """Rewrite the allowed_paths list of each [retired.<id>] table of registry/names.toml.
-
-    A list goes after the case_sensitive line, and an empty list goes away, because an
-    absent list means that no file may use the word.
-    """
-    lines = text.splitlines(keepends=True)
-    out: list[str] = []
-    current: str | None = None
-    written: set[str] = set()
-    i = 0
-    while i < len(lines):
-        line = lines[i]
-        header = _TOML_TABLE_HEADER_RE.match(line)
-        if header is not None:
-            name = header.group(1)
-            current = name.removeprefix("retired.") if name.startswith("retired.") else None
-        if current is not None and line.startswith("allowed_paths ="):
-            while not lines[i].rstrip().endswith("]"):
-                i += 1
-            i += 1
-            continue
-        out.append(line)
-        if current is not None and line.startswith("case_sensitive ="):
-            paths = paths_by_id.get(current, [])
-            if paths:
-                out.extend(_render_allowed_paths(paths))
-            written.add(current)
-        i += 1
-    missing = sorted(set(paths_by_id) - written)
-    if missing:
-        raise ValueError(f"{NAMES_REGISTRY_REL}: no case_sensitive line in [retired.{missing[0]}]")
-    result = "".join(out)
-    parsed = tomllib.loads(result)
-    for entry_id, paths in paths_by_id.items():
-        if parsed["retired"][entry_id].get("allowed_paths", []) != paths:
-            raise ValueError(f"{NAMES_REGISTRY_REL}: could not rewrite [retired.{entry_id}].allowed_paths")
-    return result
-
-
-def refresh_retired_paths(root: pathlib.Path) -> bool:
-    """Write the file list of each retired word from the tree. Return whether names.toml changed."""
-    path = root / NAMES_REGISTRY_REL
-    text = path.read_text(encoding="utf-8")
-    data = load_registry(root, "names")
-    uses = _scan_retired_uses(root, data["retired"])
-    new_text = rewrite_retired_paths(
-        text, {entry_id: sorted(found) for entry_id, found in uses.items()}
-    )
-    if new_text == text:
-        return False
-    path.write_text(new_text, encoding="utf-8", newline="\n")
-    return True
+def report_retired_uses(root: pathlib.Path, retired: dict[str, Any]) -> str:
+    """Return the remaining uses of each retired word in the working tree, for a person."""
+    uses = _scan_retired_texts(_iter_retired_tree_texts(root), retired)
+    lines: list[str] = []
+    for entry_id, entry in retired.items():
+        found = uses[entry_id]
+        allowed = entry.get("allowed_paths", [])
+        total = sum(_retired_totals(found, allowed).values())
+        rule = "no new use" if entry.get("renaming") else "no use"
+        lines.append(
+            f"[retired.{entry_id}] {entry['term']} -> {entry['replaced_by']} ({rule}): "
+            f"{total} use(s) outside allowed paths"
+        )
+        for rel_file, hit in sorted(found.items()):
+            mark = " [allowed path]" if _path_is_allowed(rel_file, allowed) else ""
+            lines.append(f"    {rel_file}: {hit.detail}{mark}")
+    return "\n".join(lines) + "\n"
 
 
 def _check_structured_separators(
@@ -3369,11 +3421,22 @@ def build_parser() -> argparse.ArgumentParser:
         help="write all generated files and managed blocks",
     )
     mode.add_argument(
-        "--refresh-retired",
+        "--check-retired",
         action="store_true",
         help=(
-            "write the file list of each retired word in registry/names.toml from the tree, "
-            "then the generated files of the names registry"
+            "fail when a retired word in rename has more uses in the tree than at the base commit"
+        ),
+    )
+    mode.add_argument(
+        "--retired-uses",
+        action="store_true",
+        help="print the uses of each retired word in the tree, with the files",
+    )
+    parser.add_argument(
+        "--base",
+        help=(
+            "base commit of --check-retired (default: the merge base of HEAD and origin/main). "
+            "CI passes the base of the pull request or of the merge group."
         ),
     )
     parser.add_argument(
@@ -3389,20 +3452,37 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     root = args.root.resolve()
 
+    retired_mode = args.check_retired or args.retired_uses
     try:
-        # Only registry/names.toml holds retired words, so the refresh mode takes no other registry.
-        if args.refresh_retired and args.registry not in (None, "names"):
-            raise ValueError("--refresh-retired applies only to the names registry")
+        # Only registry/names.toml holds retired words, thus these modes take no other registry.
+        if retired_mode and args.registry not in (None, "names"):
+            raise ValueError("--check-retired and --retired-uses apply only to the names registry")
+        if args.base is not None and not args.check_retired:
+            raise ValueError("--base applies only to --check-retired")
+        if retired_mode:
+            retired = load_registry(root, "names")["retired"]
+            if args.retired_uses:
+                sys.stdout.write(report_retired_uses(root, retired))
+                return 0
+            base_sha = resolve_retired_base(root, args.base)
+            issues = check_retired_against_base(root, retired, base_sha)
+            if issues:
+                for issue in issues:
+                    print(f"registry: names: {issue}", file=sys.stderr)
+                print(
+                    "Use the replacement of each retired word. "
+                    "`python3 tools/registry.py --retired-uses` lists the remaining uses.",
+                    file=sys.stderr,
+                )
+                return 1
+            renaming = sum(1 for entry in retired.values() if entry.get("renaming"))
+            print(
+                f"No retired word has more uses than at base {base_sha[:12]} "
+                f"({renaming} word(s) in rename)."
+            )
+            return 0
         selected = resolve_registries(root, args.registry)
         include_index = args.registry is None
-        if args.refresh_retired:
-            changed = [NAMES_REGISTRY_REL] if refresh_retired_paths(root) else []
-            changed += write_registries(root, ["names"], include_index=False)
-            if changed:
-                print(f"Updated {len(changed)} file(s): {', '.join(changed)}")
-            else:
-                print("The file lists of the retired words are already up to date.")
-            return 0
         if args.write:
             changed = write_registries(root, selected, include_index=include_index)
             if changed:
@@ -3411,7 +3491,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"All generated registry files are already up to date ({', '.join(selected)}).")
             return 0
         issues = check_registries(root, selected, include_index=include_index)
-    except (FileNotFoundError, ValueError, tomllib.TOMLDecodeError) as exc:
+    except (FileNotFoundError, ValueError, tomllib.TOMLDecodeError, subprocess.CalledProcessError) as exc:
         notes = getattr(exc, "__notes__", ())
         detail = f"{notes[0]}: {exc}" if notes else str(exc)
         print(f"registry: {detail}", file=sys.stderr)
@@ -3424,11 +3504,10 @@ def main(argv: list[str] | None = None) -> int:
             "Run `python3 tools/registry.py --write` to regenerate the copies.",
             file=sys.stderr,
         )
-        if any(issue.startswith(("names: retired word", f"names: {NAMES_REGISTRY_REL}: [retired.")) for issue in issues):
+        if any(issue.startswith("names: retired word") for issue in issues):
             print(
-                "Use the replacement of each retired word. A pull request that renames runs "
-                "`python3 tools/registry.py --refresh-retired` to shorten the file lists, and a list "
-                "grows only when a file must keep an old public name until its rename.",
+                "Use the replacement of each retired word. A file that keeps the word by design "
+                "goes in the allowed_paths of its entry in registry/names.toml.",
                 file=sys.stderr,
             )
         return 1

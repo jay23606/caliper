@@ -1259,8 +1259,6 @@ copies = [{ file = "src/protocol/base/machine_budget.h", pattern = "CALIPER_HIST
             "web/src/element.ts",
             "customElements.define('caliper-view', class extends HTMLElement {});\n",
         )
-        self._write(self.root, "docs/legacy.md", "Historical applet migration note.\n")
-        self._write(self.root, "src/compat_ids.cpp", 'const char* kCompat = "dev.caliper.compat";\n')
 
         self._write(
             self.root,
@@ -2031,7 +2029,7 @@ copies = []
 term = "applet"
 retired_on = "2026-11-28"
 case_sensitive = false
-allowed_paths = ["docs/legacy.md"]
+allowed_paths = ["docs/legacy.md", "docs/archive"]
 summary = "Old name for an instrument."
 source = "Renamed during ABI epoch 4."
 status = "retired"
@@ -2068,6 +2066,29 @@ summary = "Old reverse-DNS manifest prefix."
 source = "Moved to ai.caliperapp."
 status = "retired"
 replaced_by = "ai.caliperapp."
+copies = []
+
+[retired.live_view]
+term = "live view"
+retired_on = "2026-12-21"
+case_sensitive = false
+renaming = true
+summary = "Old name for a stream."
+source = "Renamed to stream."
+status = "retired"
+replaced_by = "stream"
+copies = []
+
+[retired.view_reply]
+term = "view reply"
+names = ["ViewReply", "view_reply"]
+retired_on = "2026-12-21"
+case_sensitive = true
+renaming = true
+summary = "Old name for a stream reply."
+source = "Renamed with the stream."
+status = "retired"
+replaced_by = "stream reply"
 copies = []
 """
 
@@ -2124,9 +2145,6 @@ class NamesRegistryTest(RegistryFixtureMixin, unittest.TestCase):
             "web/src/element.ts",
             "customElements.define('caliper-view', class extends HTMLElement {});\n",
         )
-        # The two files on the file lists of SAMPLE_NAMES_TOML, which still use their retired words.
-        self._write(root, "docs/legacy.md", "Historical applet migration note.\n")
-        self._write(root, "src/compat_ids.cpp", 'const char* kCompat = "dev.caliper.compat";\n')
 
     def test_snake_to_pascal_helper(self):
         self.assertEqual(registry.snake_to_pascal("http_api"), "HttpApi")
@@ -2316,19 +2334,26 @@ class NamesRegistryTest(RegistryFixtureMixin, unittest.TestCase):
         )
         self.assertIn("## Retired Names\n", naming_doc)
         self.assertIn(
-            "| Retired Word | Replacement | Retired Date | Scanned As | Files | Reason |",
+            "| Retired Word | Replacement | Retired Date | Scanned As | Rule | Allowed Paths | Reason |",
             naming_doc,
         )
         self.assertIn(
-            "| applet | instrument | 2026-11-28 | Prose and interface text | 1 | Old name for an instrument. |",
+            "| applet | instrument | 2026-11-28 | Prose and interface text | No Use | "
+            "`docs/legacy.md`, `docs/archive` | Old name for an instrument. |",
             naming_doc,
         )
         self.assertIn(
-            "| spec | blueprint | 2026-11-28 | Prose and interface text | 0 | Old name for a blueprint. |",
+            "| spec | blueprint | 2026-11-28 | Prose and interface text | No Use | — | Old name for a blueprint. |",
             naming_doc,
         )
         self.assertIn(
-            "| dev.caliper. | ai.caliperapp. | 2026-11-28 | `dev.caliper.` | 1 | Old reverse-DNS manifest prefix. |",
+            "| dev.caliper. | ai.caliperapp. | 2026-11-28 | `dev.caliper.` | No Use | `src/compat_ids.cpp` | "
+            "Old reverse-DNS manifest prefix. |",
+            naming_doc,
+        )
+        self.assertIn(
+            "| view reply | stream reply | 2026-12-21 | `ViewReply`, `view_reply` | No New Use | — | "
+            "Old name for a stream reply. |",
             naming_doc,
         )
 
@@ -2924,7 +2949,9 @@ const char* old_id = "dev.caliper.fenced";
 ```
 """,
         )
-        # A file on the file list of applet (staged in setUp) must NOT be reported.
+        # Allowed paths (exact file and directory prefix) must NOT be reported for applet.
+        self._write(self.root, "docs/legacy.md", "Historical applet migration note.\n")
+        self._write(self.root, "docs/archive/old.md", "Archived applet reference.\n")
 
         # --- Retired names in user-facing code strings ---
         self._write(
@@ -2947,8 +2974,9 @@ const char* old_id = "dev.caliper.fenced";
             'export const LABEL = "Open Caliper LIB docs";\n'
             'export const OK = "open caliper lib docs";\n',
         )
-        # Test files are scanned like other files, because a test that keeps an old name keeps
-        # the old name alive in the next change.
+        # Allowed path for dev.caliper. must NOT be reported. Test files are scanned like other
+        # files, because a test that keeps an old name keeps the old name alive in the next change.
+        self._write(self.root, "src/compat_ids.cpp", 'const char* kCompat = "dev.caliper.compat";\n')
         self._write(self.root, "src/tests/test_ui.cpp", 'const char* kTest = "Test applet msg";\n')
         self._write(self.root, "sdk/python/test_helper.py", 'MSG = "Test applet msg"\n')
         self._write(self.root, "web/src/wasm.spec.ts", 'export const M = "Test applet msg";\n')
@@ -3074,10 +3102,11 @@ add_executable(alias_tool ALIAS caliper)
             self.assertIn(
                 f"retired word 'applet' (-> 'instrument') in {test_file}: 1 interface string(s)", stderr
             )
-        self.assertIn("--refresh-retired` to shorten the file lists", stderr)
+        self.assertIn("goes in the allowed_paths of its entry", stderr)
 
-        # Listed files, generated pages, comments and the prose of fenced blocks must NOT be reported.
+        # Allowed paths, generated pages, comments and the prose of fenced blocks must NOT be reported.
         self.assertNotIn("docs/legacy.md", stderr)
+        self.assertNotIn("docs/archive/old.md", stderr)
         self.assertNotIn("docs/reference/naming.md", stderr)
         self.assertNotIn("src/compat_ids.cpp", stderr)
         self.assertNotIn("docs/guide.md: line 3,", stderr)
@@ -3168,101 +3197,125 @@ copies = [{ file = "src/env_use.cpp", pattern = "CALIPER_SINGLE" }]
         )
         self.assertNotIn("CALIPER_SINGLE", stderr)
 
-    def test_new_use_outside_file_list_fails_and_refresh_writes_exact_lists(self):
+    def _git(self, root: Path, *args: str) -> str:
+        # A test repository with no global or system Git settings, thus no signing and no hooks.
+        env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+        return subprocess.run(
+            ["git", "-C", str(root), "-c", "user.name=Test", "-c", "user.email=test", *args],
+            capture_output=True,
+            check=True,
+            env=env,
+            text=True,
+        ).stdout.strip()
+
+    def _commit_base(self) -> str:
+        self._git(self.root, "init", "-q")
+        self._git(self.root, "add", "-A")
+        self._git(self.root, "commit", "-q", "-m", "Base")
+        return self._git(self.root, "rev-parse", "HEAD")
+
+    def test_check_retired_fails_on_a_new_use_and_passes_a_move_or_a_removal(self):
         code, _, stderr = self._run_main(["--root", str(self.root), "--write", "names"])
         self.assertEqual(code, 0, stderr)
-        code, _, stderr = self._run_main(["--root", str(self.root), "--check", "names"])
-        self.assertEqual(code, 0, stderr)
+        self._write(self.root, "docs/streams.md", "A live view shows the data.\n")
+        self._write(self.root, "src/reply.cpp", "ViewReply a;\nViewReply b;\nview_reply(a);\n")
+        base = self._commit_base()
 
-        # Negative proof: a new use of a retired name in a file outside its list fails the check.
-        self._write(self.root, "src/new_loader.cpp", 'const char* kId = "dev.caliper.new";\n')
-        self._write(self.root, "tests/test_new.py", 'MSG = "Open the applet page"\n')
-        code, _, stderr = self._run_main(["--root", str(self.root), "--check", "names"])
+        def check_retired() -> tuple[int, str, str]:
+            return self._run_main(["--root", str(self.root), "--check-retired", "--base", base])
+
+        code, stdout, stderr = check_retired()
+        self.assertEqual(code, 0, stderr)
+        self.assertIn(f"No retired word has more uses than at base {base[:12]} (2 word(s) in rename).", stdout)
+
+        # Negative proof: a new use on top of the base fails, in a new file and in a commit.
+        self._write(self.root, "docs/other.md", "Open the live view.\n")
+        self._git(self.root, "add", "-A")
+        self._git(self.root, "commit", "-q", "-m", "New use")
+        code, _, stderr = check_retired()
         self.assertEqual(code, 1)
         self.assertIn(
-            "retired word 'dev.caliper.' (-> 'ai.caliperapp.') in src/new_loader.cpp: 'dev.caliper.' at line 1",
+            f"retired word 'live view' (-> 'stream'): 'live view' has 2 use(s), 1 at base {base[:12]}. "
+            "More uses in: docs/other.md (line 1)",
             stderr,
         )
-        self.assertIn(
-            "retired word 'applet' (-> 'instrument') in tests/test_new.py: 1 interface string(s)", stderr
-        )
+        self.assertIn("--retired-uses` lists the remaining uses", stderr)
+        self._git(self.root, "reset", "-q", "--hard", base)
 
-        # A listed file that no longer uses its word fails too, so a rename shortens the list.
-        self._write(self.root, "src/compat_ids.cpp", 'const char* kCompat = "ai.caliperapp.compat";\n')
+        # Each name counts alone: a use of view_reply in place of a ViewReply still fails.
+        self._write(self.root, "src/reply.cpp", "ViewReply a;\nview_reply(a);\nview_reply(b);\n")
+        code, _, stderr = check_retired()
+        self.assertEqual(code, 1)
+        self.assertIn("'view_reply' has 2 use(s), 1 at base", stderr)
+        self.assertIn("More uses in: src/reply.cpp ('ViewReply', 'view_reply' at line 1,2,3)", stderr)
+
+        # A moved file and a split file keep the counts, thus the check passes with no registry edit.
+        (self.root / "src/reply.cpp").unlink()
+        self._write(self.root, "src/net/reply_a.cpp", "ViewReply a;\nview_reply(a);\n")
+        self._write(self.root, "src/net/reply_b.cpp", "ViewReply b;\n")
+        (self.root / "docs/streams.md").rename(self.root / "docs/moved.md")
+        code, _, stderr = check_retired()
+        self.assertEqual(code, 0, stderr)
+
+        # A removed use lowers the count, and the check passes.
+        self._write(self.root, "docs/moved.md", "A stream shows the data.\n")
+        self._write(self.root, "src/net/reply_b.cpp", "StreamReply b;\n")
+        code, _, stderr = check_retired()
+        self.assertEqual(code, 0, stderr)
+
+        # A retired word in its final form is not part of this check, because --check forbids each use.
+        self._write(self.root, "docs/applet.md", "An applet.\n")
+        code, _, stderr = check_retired()
+        self.assertEqual(code, 0, stderr)
         code, _, stderr = self._run_main(["--root", str(self.root), "--check", "names"])
         self.assertEqual(code, 1)
-        self.assertIn(
-            "registry/names.toml: [retired.dev_prefix].allowed_paths lists src/compat_ids.cpp, "
-            "which no longer uses 'dev.caliper.'",
-            stderr,
-        )
+        self.assertIn("retired word 'applet' (-> 'instrument') in docs/applet.md: line 1", stderr)
 
-        # --refresh-retired writes each list from the tree: it adds the new files, removes the
-        # stale file, drops a list that becomes empty, and keeps the rest of names.toml.
-        before = (self.root / "registry/names.toml").read_text(encoding="utf-8")
-        code, stdout, stderr = self._run_main(["--root", str(self.root), "--refresh-retired"])
+    def test_check_retired_fails_when_it_cannot_find_the_base(self):
+        code, _, stderr = self._run_main(["--root", str(self.root), "--write", "names"])
         self.assertEqual(code, 0, stderr)
-        self.assertIn("registry/names.toml", stdout)
-        after = (self.root / "registry/names.toml").read_text(encoding="utf-8")
-        data = tomllib.loads(after)
-        self.assertEqual(
-            data["retired"]["applet"]["allowed_paths"], ["docs/legacy.md", "tests/test_new.py"]
-        )
-        self.assertEqual(data["retired"]["dev_prefix"]["allowed_paths"], ["src/new_loader.cpp"])
-        self.assertNotIn("allowed_paths", data["retired"]["spec"])
-        def without_lists(text: str) -> list[str]:
-            return [
-                line
-                for line in text.splitlines()
-                if "allowed_paths" not in line and not line.startswith('    "') and line != "]"
-            ]
-
-        self.assertEqual(without_lists(before), without_lists(after))
-        code, _, stderr = self._run_main(["--root", str(self.root), "--check", "names"])
-        self.assertEqual(code, 0, stderr)
-
-        # A second refresh changes nothing.
-        code, stdout, stderr = self._run_main(["--root", str(self.root), "--refresh-retired"])
-        self.assertEqual(code, 0, stderr)
-        self.assertIn("already up to date", stdout)
-
-        # The mode belongs to the names registry only.
-        code, _, stderr = self._run_main(["--root", str(self.root), "--refresh-retired", "versions"])
+        # Outside a Git checkout there is no base, and the check fails.
+        code, _, stderr = self._run_main(["--root", str(self.root), "--check-retired"])
         self.assertEqual(code, 2)
-        self.assertIn("--refresh-retired applies only to the names registry", stderr)
+        self.assertIn("Run `git fetch origin main`, or pass --base <commit>.", stderr)
 
-    def test_registered_copy_of_retired_word_stays_off_the_file_list(self):
-        applet_block = SAMPLE_NAMES_TOML[SAMPLE_NAMES_TOML.index("[retired.applet]") :]
-        applet_block = applet_block[: applet_block.index("copies = []")]
-        names_toml = SAMPLE_NAMES_TOML.replace(
-            applet_block + "copies = []",
-            applet_block
-            + "copies = [{ file = \"src/legacy_test.cpp\", pattern = '\\[applet\\] is refused' }]",
-        )
-        self.assertNotEqual(names_toml, SAMPLE_NAMES_TOML)
-        self._stage_names_repo(self.root, names_toml=names_toml)
-        self._write(self.root, "src/legacy_test.cpp", 'const char* kOld = "[applet] is refused";\n')
-        code, _, stderr = self._run_main(["--root", str(self.root), "--write", "names"])
+        base = self._commit_base()
+        # A checkout with no origin/main fails in the same way.
+        code, _, stderr = self._run_main(["--root", str(self.root), "--check-retired"])
+        self.assertEqual(code, 2)
+        self.assertIn("HEAD has no merge base with origin/main", stderr)
+        # A base that the checkout does not hold fails and tells how to fetch it.
+        missing = "0123456789abcdef0123456789abcdef01234567"
+        code, _, stderr = self._run_main(["--root", str(self.root), "--check-retired", "--base", missing])
+        self.assertEqual(code, 2)
+        self.assertIn(f"Run `git fetch origin {missing}`", stderr)
+        # With origin/main, the merge base is the default.
+        self._git(self.root, "update-ref", "refs/remotes/origin/main", base)
+        code, stdout, stderr = self._run_main(["--root", str(self.root), "--check-retired"])
         self.assertEqual(code, 0, stderr)
-        # The registered copy is a use that stays, so the file needs no place on the list.
-        code, _, stderr = self._run_main(["--root", str(self.root), "--check", "names"])
-        self.assertEqual(code, 0, stderr)
+        self.assertIn(f"at base {base[:12]}", stdout)
 
-        # A second use in the same file is not part of the copy, and it fails the check.
-        self._write(
-            self.root,
-            "src/legacy_test.cpp",
-            'const char* kOld = "[applet] is refused";\nconst char* kNew = "Open the applet page";\n',
-        )
-        code, _, stderr = self._run_main(["--root", str(self.root), "--check", "names"])
-        self.assertEqual(code, 1)
-        self.assertIn(
-            "retired word 'applet' (-> 'instrument') in src/legacy_test.cpp: 1 interface string(s)", stderr
-        )
-        self.assertEqual(
-            registry._mask_copies('x = "[applet] is refused"\n', [re.compile(r"\[applet\] is")]),
-            'x = "[      ]    refused"\n',
-        )
+        # --base belongs to --check-retired, and the retired modes belong to the names registry.
+        code, _, stderr = self._run_main(["--root", str(self.root), "--check", "--base", base])
+        self.assertEqual(code, 2)
+        self.assertIn("--base applies only to --check-retired", stderr)
+        code, _, stderr = self._run_main(["--root", str(self.root), "--retired-uses", "versions"])
+        self.assertEqual(code, 2)
+        self.assertIn("apply only to the names registry", stderr)
+
+    def test_retired_uses_lists_each_word_with_its_count_and_files(self):
+        self._write(self.root, "docs/legacy.md", "Historical applet migration note.\n")
+        self._write(self.root, "docs/streams.md", "A live view.\n\nAnother live view.\n")
+        self._write(self.root, "src/reply.cpp", "ViewReply a;\n")
+        code, stdout, stderr = self._run_main(["--root", str(self.root), "--retired-uses"])
+        self.assertEqual(code, 0, stderr)
+        self.assertIn("[retired.applet] applet -> instrument (no use): 0 use(s) outside allowed paths\n"
+                      "    docs/legacy.md: line 1 [allowed path]\n", stdout)
+        self.assertIn("[retired.live_view] live view -> stream (no new use): 2 use(s) outside allowed paths\n"
+                      "    docs/streams.md: line 1,3\n", stdout)
+        self.assertIn("[retired.view_reply] view reply -> stream reply (no new use): 1 use(s) outside allowed "
+                      "paths\n    src/reply.cpp: 'ViewReply' at line 1\n", stdout)
+        self.assertIn("[retired.spec] spec -> blueprint (no use): 0 use(s) outside allowed paths\n", stdout)
 
     def test_retired_names_match_whole_tokens_only(self):
         positions = registry._retired_name_positions
@@ -3302,46 +3355,7 @@ copies = [{ file = "src/env_use.cpp", pattern = "CALIPER_SINGLE" }]
         scanned = {rel for _, rel in registry._iter_retired_scan_files(self.root)}
         self.assertNotIn("registry/names.toml", scanned)
         self.assertNotIn(registry.NAMES_DOC_REL, scanned)
-        self.assertIn("docs/legacy.md", scanned)
-
-    def test_rewrite_retired_paths_keeps_other_text(self):
-        text = (
-            "# Head comment.\n"
-            "[retired.a]\n"
-            'term = "a"\n'
-            "case_sensitive = false\n"
-            'allowed_paths = ["old.md"]\n'
-            'summary = "A."\n'
-            "\n"
-            "[retired.b]\n"
-            'term = "b"\n'
-            "case_sensitive = true\n"
-            "allowed_paths = [\n"
-            '    "x.md",\n'
-            '    "y.md",\n'
-            "]\n"
-            'summary = "B."\n'
-        )
-        result = registry.rewrite_retired_paths(text, {"a": ["n1.md", "n2.md"], "b": []})
-        self.assertEqual(
-            result,
-            "# Head comment.\n"
-            "[retired.a]\n"
-            'term = "a"\n'
-            "case_sensitive = false\n"
-            "allowed_paths = [\n"
-            '    "n1.md",\n'
-            '    "n2.md",\n'
-            "]\n"
-            'summary = "A."\n'
-            "\n"
-            "[retired.b]\n"
-            'term = "b"\n'
-            "case_sensitive = true\n"
-            'summary = "B."\n',
-        )
-        with self.assertRaisesRegex(ValueError, r"no case_sensitive line in \[retired\.c\]"):
-            registry.rewrite_retired_paths(text + '\n[retired.c]\nterm = "c"\n', {"c": ["z.md"]})
+        self.assertIn("web/src/element.ts", scanned)
 
     def test_examples_add_executable_exempted_while_root_and_src_fail(self):
         code, _, stderr = self._run_main(["--root", str(self.root), "--write", "names"])

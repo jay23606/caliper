@@ -12,7 +12,9 @@ The repository defines canonical names once in `registry/names.toml`. [Naming](.
 
 One term names one concept in code, commands, formats, docs and the interface. `registry/names.toml` decides each term, and `tools/registry.py` generates the Terms table of the [Glossary](../reference/glossary.md#terms) from it. A new term goes into the registry before code uses it. The thing that a person opens in Caliper App is an instrument, and its kind is `library` or `blueprint`. An instrument id has the form `ai.caliperapp.<name>`, and Caliper Py keeps the import name `import caliper`.
 
-Each retired word in the registry has the term that replaces it and the list of files that still use it. `tools/registry.py --check` fails when a file outside that list uses the word, tests included, and when a listed file no longer uses it. A pull request that renames runs `tools/registry.py --refresh-retired`, which writes each list from the tree, and the list becomes shorter. A list grows only when a file must keep an old public name until the pull request that renames it. A use that stays by design, such as a test that checks the refusal of an old key, is a registered copy of the entry in the registry and is not on the list.
+Each retired word in the registry has the term that replaces it. The scan reads the text files that Git tracks, tests included. A word with the rule No Use has no use outside its allowed paths, which list the files that keep the word by design, such as a test that checks the refusal of an old key. `tools/registry.py --check` fails on any other use.
+
+A word with the rule No New Use still has uses that the rename items of the plan remove. `tools/registry.py --check-retired` counts the uses of each name at the base commit and in the tree, and it fails when a count rises. Thus a new use fails, and a move, a split or a removal passes with no registry edit. `tools/registry.py --retired-uses` lists the remaining uses and their files. When the uses of a word reach zero on main, the rename removes `renaming = true` from its entry, and the word gets the rule No Use.
 
 ## Domain Vocabulary
 

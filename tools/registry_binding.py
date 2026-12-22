@@ -39,7 +39,7 @@ _REGISTRY_META: dict[str, tuple[str, str]] = {
     ),
     "names": (
         "Names and Terms",
-        "Product names, identifier rules, shared strings, glossary terms, and retired words with the files that still use them.",
+        "Product names, identifier rules, shared strings, glossary terms, and retired words with their replacements.",
     ),
     "limits": (
         "Product Limits",
