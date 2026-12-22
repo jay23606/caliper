@@ -52,7 +52,7 @@ One reference states the structure, the code rules and the plan, and every other
 
 ### Ordered Layers
 
-The source tree moves into the eight layer folders of [System Architecture](../development/system-architecture.md#layers), and the interfaces for other code move to `sdk/`. A script moves each file with `git mv` and changes the includes and the CMake source lists. A check runs the script again on the base and compares the result with the pull request. Tests move with their modules, other tests go to the four folders of `tests/` that [Testing](../development/testing.md#test-structure) names, and fixtures go to `support/` under `tests/`. The move rewrites no test and deletes no code, and it completes the cleanup of the top-level layout. Today the layer folders do not exist, and [Module Map](../development/module-map.md) lists the current folders.
+The source tree moves into the eight layer folders of [System Architecture](../development/system-architecture.md#layers), and the interfaces for other code move to `sdk/`. A script moves each file with `git mv` and changes the includes and the CMake source lists. A check runs the script again on the base and compares the result with the pull request. Tests move with their modules, other tests go to the four folders of `tests/` that [Testing](../development/testing.md#test-structure) names, and fixtures go to `support/` under `tests/`. The move rewrites no test and deletes no code, and it completes the cleanup of the top-level layout. The layer folders exist, and [Module Map](../development/module-map.md) lists the modules in them.
 
 - **A Person Can.** A contributor finds each module in the folder of its layer and knows from the folder what the module can use.
 - **Source.** Architecture property 2.
